@@ -97,7 +97,7 @@
 
   // ---------- 行動 ----------
   const paused = () => ['bag-overlay', 'menu', 'map-overlay', 'banner', 'sell-overlay', 'bulletin-overlay', 'results-overlay'].some(id => !$(id).hidden);
-  const pressAction = () => { if (game.fs.phase === 'idle') cast(); };
+  const pressAction = () => { if (game.fs.phase === 'idle' && !$('btn-action').hidden) cast(); };
 
   // 狙う向き: 3Dではカメラの正面（キャラはキャスト時にそちらを向く）
   const aimDir = () => { if (!use3d) return game.face; const f = R3.camForward(); return { x: f.x, y: f.y }; };
@@ -478,6 +478,10 @@
   function updateUi() {
     const fs = game.fs, fishing = fs.phase !== 'idle';
     $('btn-action').classList.toggle('reeling', fishing);
+    // 「なげる」ボタンは、水辺（竿の届く範囲に水がある場所）にいるときだけ表示。釣り中はリールのボタンとして常に表示
+    let water = game.big || !!game.boat;
+    if (!water && !game.riding) { const rg = 3 + C.rodOf(state).power; for (let k = 0; k < 16 && !water; k++) { const a = k * Math.PI / 8; if (game.area.findCastTarget(game.x, game.y, { x: Math.cos(a), y: Math.sin(a) }, rg)) water = true; } }
+    $('btn-action').hidden = !fishing && !water; game.farWater = !fishing && !water;
     $('pad-label').textContent = fishing ? 'まわす' : 'なげる';
     const b = nearestBoat(); $('btn-board').hidden = fishing || game.riding || !(game.boat || b || game.big);
     $('btn-bike').hidden = fishing || !state.ownedBike || !(game.riding || nearBike()); $('btn-bike').textContent = game.riding ? 'バイクをおりる' : 'バイクにのる';
