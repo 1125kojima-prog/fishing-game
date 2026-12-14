@@ -11,10 +11,10 @@
   function newState() {
     return {
       coins: 0,
-      ownedRods: ['keiryu'], ownedBaits: ['mimizu'],
+      ownedRods: ['keiryu'], ownedBike: false, ownedBaits: ['mimizu', 'spoon'], lastBait: { bait: 'mimizu', lure: 'spoon' },
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
-      clock: 6, day: 1, waypoints: ['home', 'stream_gate', 'biglake_gate', 'amazon_gate', 'sand_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
+      clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
       ad: null,    // ホテルの掲示板の広告 { type:'bigboat' } / { type:'tourney', kind:'size'|'count', area }
       entry: null, // 釣り大会の参加登録 { kind, area, day }（開催日の朝に始まる）
       event: null, // 開催中の釣り大会
@@ -25,12 +25,15 @@
 
   const rodOf = s => byId(D.RODS, s.rod);
   const locOf = s => byId(D.LOCATIONS, s.location);
-  const canFish = s => rodOf(s).power >= locOf(s).minPower;
+  const canFish = s => true;   // どの竿でもどこでも投げられる（強い竿ほど遠くまで飛び、大物に耐える）
 
+  const familyOf = id => { const b = byId(D.BAITS, id); return b ? b.family : id; };
+  // ルアーの色が今の時間帯・天気に合っていれば少し有利（時間×1.4 / 天気×1.3）
+  function colorBonus(s) { const b = byId(D.BAITS, s.bait); if (!b || b.kind !== 'lure') return 1; return (b.times.includes(s.time) ? 1.4 : 1) * (b.weather.includes(s.weather) ? 1.3 : 1); }
   function fishWeights(s) {
     return D.FISH.filter(fi => fi.locs.includes(s.location)).map(fi => ({
       fish: fi,
-      w: RARITY_WEIGHT[fi.rarity] * (fi.baits.includes(s.bait) ? BAIT_BONUS : 1)
+      w: RARITY_WEIGHT[fi.rarity] * (fi.baits.includes(familyOf(s.bait)) ? BAIT_BONUS : 1) * colorBonus(s)
         * (fi.times.includes(s.time) ? TIME_BONUS : 1)
         * (fi.weather.includes(s.weather) ? WEATHER_BONUS : 1),
     }));
@@ -74,6 +77,8 @@
     return { items, total };
   }
 
+  const BIKE_PRICE = 500;
+  function buyBike(s) { if (s.ownedBike || s.coins < BIKE_PRICE) return false; s.coins -= BIKE_PRICE; s.ownedBike = true; return true; }
   function buy(s, kind, id) {
     const item = byId(kind === 'rod' ? D.RODS : D.BAITS, id);
     const owned = kind === 'rod' ? s.ownedRods : s.ownedBaits;
@@ -120,7 +125,7 @@
 
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
 
-  root.GameCore = { newState, rodOf, locOf, canFish, fishWeights, rollFish, rollSize,
+  root.GameCore = { BIKE_PRICE, buyBike, newState, rodOf, locOf, canFish, fishWeights, rollFish, rollSize,
     hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);

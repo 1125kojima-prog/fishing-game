@@ -5,7 +5,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; fon
 #minimap { position: fixed; left: 8px; top: 8px; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 2px 6px #0007; cursor: pointer; }
 #hud { position: fixed; top: 8px; left: 156px; right: 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
   color: #fff; text-shadow: 0 1px 3px #000; font-size: 14px; }
-#hud #btn-menu { margin-left: auto; }
+#hud #btn-bag { margin-left: auto; font-size: 22px; padding: 4px 12px; border-radius: 14px; border: 2px solid #fff; background: #f2b84b; }
+#hud #btn-menu { margin-left: 0; }
+#bag-overlay { z-index: 5; }
+#bag-overlay .panel { position: relative; background: #fff8e6; border-radius: 14px; padding: 14px; width: min(560px, 94vw); max-height: 86vh; overflow: auto; }
+/* 閉じるボタンは一番上の右端に固定（リストが長くてもスクロールで隠れない） */
+.x-close { position: sticky; top: 0; float: right; z-index: 3; width: 48px; height: 48px; margin: 0 0 6px 8px; border-radius: 50%; border: 3px solid #fff; background: #e8727a; color: #fff; font-size: 28px; line-height: 1; font-weight: bold; box-shadow: 0 2px 6px #0005; cursor: pointer; }
+#tabs { padding-right: 56px; }
+#bag-tabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+#bag-tabs button { padding: 8px 14px; border-radius: 16px; border: 2px solid #c98a4b; background: #fff; font-weight: bold; }
+#bag-tabs button.active { background: #c98a4b; color: #fff; }
+.bag-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px; margin: 4px 0; border-radius: 10px; border: 2px solid #ddd; background: #fff; }
+.bag-item.equipped { border-color: #e8727a; background: #fff1f1; }
+.bag-chip { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #0003; flex: none; }
 #message { position: fixed; top: 112px; left: 8px; right: 8px; text-align: center; color: #fff; text-shadow: 0 1px 3px #000; font-size: 16px; pointer-events: none; }
 #meters { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); width: min(70vw, 360px); color: #fff; text-shadow: 0 1px 3px #000; }
 .meter { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; } .meter span { width: 70px; }
@@ -20,6 +32,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; fon
 #btn-action.reeling { background: #4aa3df; }
 #pad-ring { position: absolute; inset: 8px; border-radius: 50%; border: 4px dashed rgba(255,255,255,.7); }
 #pad-label { position: relative; pointer-events: none; }
+#bait-bar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+#bait-bar button { padding: 10px 16px; border-radius: 18px; border: 2px solid #fff; color: #fff; font-weight: bold; font-size: 15px; background: #8a6bd0; }
+#bait-bar button.lure { background: #e8727a; }
 #btn-board { padding: 8px 18px; border-radius: 18px; border: 2px solid #fff; background: #5bbf7a; color: #fff; font-weight: bold; }
 #banner { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px;
   background: rgba(10,15,40,.82); color: #fff; font-size: 22px; white-space: pre-line; pointer-events: none; }
@@ -36,6 +51,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; fon
 #result { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); font-size: 18px; text-align: center; pointer-events: none; }
 .rarity-uncommon { border-color: #4a4; } .rarity-rare { border-color: #48c; } .rarity-legendary { border-color: #d90; }
 
+.colors { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.colors button { padding: 4px 8px; }
+#btn-bike { padding: 8px 16px; border-radius: 18px; border: 2px solid #fff; background: #f2b84b; color: #fff; font-weight: bold; }
+#btn-shop { padding: 8px 16px; border-radius: 18px; border: 2px solid #fff; background: #4aa3df; color: #fff; font-weight: bold; }
 #btn-counter { padding: 8px 16px; border-radius: 18px; border: 2px solid #fff; background: #e8727a; color: #fff; font-weight: bold; }
 /* 売却画面: 魚が右からスライドイン → 次へで左へスライドアウト */
 #sell-overlay { background: rgba(10,15,40,.7); z-index: 5; }

@@ -20,14 +20,14 @@ for (const l of D.LOCATIONS) {
   s.location = l.id; const got = new Set(); for (let i = 0; i < 4000; i++) got.add(C.rollFish(s).id);
   got.forEach(id => assert(D.FISH.find(f => f.id === id).locs.includes(l.id)));
 }
-s.location = 'lake'; const cnt = b => { s.bait = b; let n = 0; for (let i = 0; i < 5000; i++) if (C.rollFish(s).id === 'bass') n++; return n; };
+s.location = 'stream'; const cnt = b => { s.bait = b; let n = 0; for (let i = 0; i < 5000; i++) if (C.rollFish(s).id === 'bass') n++; return n; };
 assert(cnt('worm') > cnt('mimizu') * 1.5);
 const st = C.newState(); st.location = 'sand'; st.bait = 'mimizu';
 const rate = (t, w) => { st.time = t; st.weather = w; let n = 0; for (let i = 0; i < 6000; i++) if (C.rollFish(st).id === 'mebaru') n++; return n; };
 assert(rate('night', 'rainy') > rate('noon', 'sunny') * 2);
 
 // ---- 竿・売却・購入・図鑑 ----
-s.location = 'offshore'; s.rod = 'keiryu'; assert(!C.canFish(s));
+s.location = 'offshore'; s.rod = 'keiryu'; assert(C.canFish(s));
 const fi = D.FISH[0]; const r = C.recordCatch(s, fi, 20); assert(r.isNew && s.coins === 0 && s.cooler.length === 1);
 const sold = C.sellAll(s); assert(sold.total === r.coins && s.coins === r.coins && s.cooler.length === 0 && sold.items.length === 1);
 assert(!C.recordCatch(s, fi, 10).isNew);
@@ -52,13 +52,13 @@ const lure = D.BAITS.find(b => b.id === 'minnow'), live = D.BAITS.find(b => b.id
 assert(F.biteFactor(lure, 1) > F.biteFactor(lure, 0) && F.biteFactor(live, 0) > F.biteFactor(live, 2));
 
 // ---- エリア（別マップ）----
-assert(W.order.length === 8);
+assert(W.order.length === 7);
 for (const id of W.order) {
   const a = W.areas[id];
   a.waypoints.forEach(w => assert(a.canStand(w.x, w.y, 'foot'), id + ' wp ' + w.id));
   a.createBoats().forEach(b => assert(a.canStand(b.x, b.y, 'boat'), id + ' boat ' + b.id));
   assert(a.spawn && a.canStand(a.spawn.x, a.spawn.y, 'foot'), id + ' spawn');
-  if (id !== 'town') { assert(a.W >= 160 && a.H >= 120, id + ' is big'); assert(a.waypoints.length >= 5, id + ' waypoints'); }
+  assert(a.W >= 160 && a.H >= 120, id + ' is big'); assert(a.waypoints.length >= 5, id + ' waypoints');
 }
 W.START_WAYPOINTS.forEach(id => assert(W.allWaypoints.find(w => w.id === id), 'start wp ' + id));
 assert(new Set(W.allWaypoints.map(w => w.id)).size === W.allWaypoints.length, 'unique wp ids');
@@ -75,7 +75,7 @@ assert(sand.tileAtPx(bb.x, bb.y) === 'o' && sand.findCastTarget(bb.x, bb.y, { x:
 for (let y = 3; y < 135; y += 4) for (let x = 3; x < 235; x += 4) { if (!sand.canStand(x * 32, y * 32, 'foot')) continue; for (const f of [{ x: 1, y: 0 }, { x: 0.7, y: 0.7 }, { x: 0.7, y: -0.7 }]) { const t = sand.findCastTarget(x * 32, y * 32, f, 8); assert(!t || t.zone !== 'offshore'); } }
 // ゾーンが想定どおり
 const zonesOf = id => new Set(Object.values(W.areas[id].zones));
-assert(zonesOf('stream').has('stream') && zonesOf('stream').has('lake') && zonesOf('amazon').has('amazon') && zonesOf('tropical').has('tropical') && zonesOf('sand').has('sand'));
+assert(zonesOf('stream').has('stream') && zonesOf('amazon').has('amazon') && zonesOf('tropical').has('tropical') && zonesOf('sand').has('sand'));
 // 同じ地図が毎回できる（シード固定）
 assert(JSON.stringify(require('./js/world.js').areas.amazon.grid) === JSON.stringify(W.areas.amazon.grid));
 
@@ -85,8 +85,7 @@ let evs = 0; for (let t = 0; t < 600; t += 0.5) { const e = C.tick(sc, 0.5); if 
 assert(C.isNight(sc) && sc.clock >= 19 && sc.clock < 19.1);
 C.sleep(sc); assert(sc.day === 2 && sc.time === 'morning' && sc.clock === 6);
 assert(C.slotOf(23) === 'night' && C.slotOf(2) === 'night' && C.slotOf(12) === 'noon');
-assert(!W.areas.town.canStand((W.areas.town.hotel.c + 0.5) * 32, (W.areas.town.hotel.r + 0.5) * 32, 'foot'), 'hotel is solid');
-assert(!W.areas.town.canStand((W.areas.town.bulletin.c + 0.5) * 32, (W.areas.town.bulletin.r + 0.5) * 32, 'foot'), 'board is solid');
+for (const id of W.order) { const A = W.areas[id]; assert(!A.canStand((A.hotel.c + 0.5) * 32, (A.hotel.r + 0.5) * 32, 'foot'), id + ' hotel is solid'); assert(!A.canStand((A.bulletin.c + 0.5) * 32, (A.bulletin.r + 0.5) * 32, 'foot'), id + ' board is solid'); assert(A.canStand(A.home.x, A.home.y, 'foot'), id + ' home'); assert(!A.canStand((A.shop.c + 0.5) * 32, (A.shop.r + 0.5) * 32, 'foot') && A.canStand(A.shopPos.x, A.shopPos.y, 'foot'), id + ' shop'); }
 
 // ---- 掲示板の広告 ----
 const sad = C.newState();

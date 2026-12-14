@@ -2,7 +2,7 @@
 // エリアごとの配色・木の種類は area.theme（world.js）で指定する。
 (function (root) {
   const Wd = root.GameWorld, T = Wd.T;
-  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', x: '#3d8fae', y: '#5fb0c8', q: '#9a9da8', c: '#cfd2d6', a: '#f3e2b0', d: '#d9a86a', tree: 'round' };
+  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', f: '#4aa3e0', x: '#3d8fae', y: '#5fb0c8', q: '#9a9da8', c: '#cfd2d6', a: '#f3e2b0', d: '#d9a86a', tree: 'round' };
   const th = (area, k) => (area.theme && area.theme[k]) || DEF[k];
 
   function drawTree(ctx, style, x, y, size) {
@@ -39,13 +39,14 @@
     } else if (ch === '#') drawTree(ctx, th(area, 'tree'), x, y, size);
   }
 
-  function drawHotel(ctx, size, h) {
+  function drawHotel(ctx, size, h, label, wall, roof) {
+    label = label || 'HOTEL'; wall = wall || '#fff3d6'; roof = roof || '#e8727a';
     const x = h.c * size, y = h.r * size, w = h.w * size, hh = h.h * size;
-    ctx.fillStyle = '#fff3d6'; ctx.fillRect(x, y + hh * .3, w, hh * .7);
-    ctx.fillStyle = '#e8727a'; ctx.beginPath(); ctx.moveTo(x - 4, y + hh * .35); ctx.lineTo(x + w / 2, y - hh * .1); ctx.lineTo(x + w + 4, y + hh * .35); ctx.fill();
+    ctx.fillStyle = wall; ctx.fillRect(x, y + hh * .3, w, hh * .7);
+    ctx.fillStyle = roof; ctx.beginPath(); ctx.moveTo(x - 4, y + hh * .35); ctx.lineTo(x + w / 2, y - hh * .1); ctx.lineTo(x + w + 4, y + hh * .35); ctx.fill();
     ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + w / 2 - size * .3, y + hh - size * .8, size * .6, size * .8);
     ctx.fillStyle = '#fff'; ctx.font = `bold ${size * .4}px sans-serif`; ctx.textAlign = 'center';
-    ctx.fillText('HOTEL', x + w / 2, y + hh * .55); ctx.textAlign = 'start';
+    ctx.fillText(label, x + w / 2, y + hh * .55); ctx.textAlign = 'start';
   }
 
   // ホテルの掲示板。広告が出ている間は光って「!」が跳ねる
@@ -60,28 +61,49 @@
 
   // 地形だけを1枚の画像にする（ミニマップ・大きな地図用）。px = 1タイルの大きさ
   function buildBase(area, px) {
+    // 1タイル=1ピクセルで色を塗り（陰影・岸のハイライト付き）、なめらかに拡大する（ブロック状にならない）
+    const small = document.createElement('canvas'); small.width = area.W; small.height = area.H;
+    const sctx = small.getContext('2d'), img = sctx.createImageData(area.W, area.H), hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const isW = ch => Wd.WATER.includes(ch), nz = (c, r) => { let h = Math.imul(c, 374761393) ^ Math.imul(r, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 - 0.5; };
+    for (let r = 0; r < area.H; r++) for (let c = 0; c < area.W; c++) {
+      const ch = area.tileAt(c, r), water = isW(ch); let col, k = 1 + nz(c, r) * 0.06;
+      if (ch === '#') { col = hex(area.theme.tree === 'palm' ? '#3fae5a' : area.theme.tree === 'jungle' ? '#2a7040' : area.theme.tree === 'pine' ? '#2f7a52' : '#3f8a4c'); k *= 0.92 + nz(c + 7, r) * 0.1; }
+      else if (water || 'adqc'.includes(ch)) col = hex(th(area, ch));
+      else col = hex(th(area, 'grass')[0]);
+      if (water) { let land = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!isW(area.tileAt(c + dx, r + dy))) land++; k *= land ? 1.1 + land * 0.012 : 1; }
+      else { let wat = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (isW(area.tileAt(c + dx, r + dy))) wat++; if (wat && ch !== 'd') k *= 1.05; }
+      const i = (r * area.W + c) * 4; img.data[i] = Math.min(255, col[0] * k); img.data[i + 1] = Math.min(255, col[1] * k); img.data[i + 2] = Math.min(255, col[2] * k); img.data[i + 3] = 255;
+    }
+    sctx.putImageData(img, 0, 0);
     const cv = document.createElement('canvas'); cv.width = area.W * px; cv.height = area.H * px;
-    const ctx = cv.getContext('2d');
-    for (let r = 0; r < area.H; r++) for (let c = 0; c < area.W; c++) drawTile(ctx, area, area.tileAt(c, r), c, r, px, 0, false);
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(small, 0, 0, cv.width, cv.height);
     if (area.hotel) { ctx.fillStyle = '#e8727a'; ctx.fillRect(area.hotel.c * px, area.hotel.r * px, area.hotel.w * px, area.hotel.h * px); }
+    if (area.shop) { ctx.fillStyle = '#4aa3df'; ctx.fillRect(area.shop.c * px, area.shop.r * px, area.shop.w * px, area.shop.h * px); }
     return cv;
   }
 
   function drawMarkers(ctx, area, px, game, state, showPlayer) {
     const k = px / T;
     area.waypoints.forEach(w => {
-      const on = state.waypoints.includes(w.id), x = w.x * k, y = w.y * k, s = Math.max(4, px * 1.4);
-      ctx.fillStyle = on ? '#31e0ff' : '#9aa4ad'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+      const on = state.waypoints.includes(w.id), x = w.x * k, y = w.y * k, s = Math.max(11, px * 2);
+      ctx.fillStyle = on ? '#31e0ff' : '#9aa4ad'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, px * 0.45);
       ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * .7, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * .7, y); ctx.closePath(); ctx.fill(); ctx.stroke();
     });
     if (state.event && state.event.area === area.id && area.spawn) { // 大会の会場マーク
       ctx.fillStyle = '#ffb703'; ctx.font = `bold ${Math.max(12, px * 4)}px sans-serif`; ctx.fillText('🏆', area.spawn.x * k - 6, area.spawn.y * k - 10);
     }
+    // 建物名（原神のマップ風に、建物の上に文字）
+    const fsz = Math.max(13, ctx.canvas.width / 38); ctx.font = 'bold ' + fsz + 'px sans-serif'; ctx.textBaseline = 'bottom'; ctx.lineJoin = 'round'; ctx.lineWidth = fsz * 0.28;
+    [[area.hotel, 'ホテル', '#e8727a', 'right'], [area.shop, '釣具屋', '#4aa3df', 'left']].forEach(([bd, name, col, align]) => {   // 隣り合う2軒の文字が重ならないよう左右にずらす
+      if (!bd) return; ctx.textAlign = align; const x = (bd.c + bd.w / 2) * px + (align === 'right' ? fsz * 0.2 : -fsz * 0.2), y = bd.r * px - fsz * 0.2;
+      ctx.strokeStyle = '#fff'; ctx.strokeText(name, x, y); ctx.fillStyle = col; ctx.fillText(name, x, y);
+    });
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
     if (!showPlayer) return;
-    game.boats.forEach(b => { ctx.fillStyle = '#a0652b'; ctx.fillRect(b.x * k - 2, b.y * k - 1.5, 4, 3); });
-    const x = game.x * k, y = game.y * k, a = Math.atan2(game.face.y, game.face.x), s = Math.max(4, px * 1.6);
+    game.boats.forEach(b => { ctx.fillStyle = '#a0652b'; ctx.fillRect(b.x * k - px * .7, b.y * k - px * .5, px * 1.4, px); });
+    const x = game.x * k, y = game.y * k, a = Math.atan2(game.face.y, game.face.x), s = Math.max(10, px * 2.4);
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    ctx.fillStyle = '#ff4d5e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
+    ctx.fillStyle = '#ff4d5e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.2, px * 0.4);
     ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .7, s * .7); ctx.lineTo(-s * .4, 0); ctx.lineTo(-s * .7, -s * .7); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
@@ -103,6 +125,7 @@
     const r0 = Math.max(0, Math.floor((cy - vh / 2) / T)), r1 = Math.min(area.H - 1, Math.ceil((cy + vh / 2) / T));
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) drawTile(ctx, area, area.tileAt(c, r), c, r, T, t, true);
     if (area.hotel) drawHotel(ctx, T, area.hotel);
+    if (area.shop) drawHotel(ctx, T, area.shop, '釣具', '#dff3ff', '#4aa3df');
     if (area.bulletin) drawBoard(ctx, T, area.bulletin, state, t);
     area.waypoints.forEach(w => { // ワープポイント
       if (w.x < cx - vw / 2 - 40 || w.x > cx + vw / 2 + 40 || w.y < cy - vh / 2 - 40 || w.y > cy + vh / 2 + 40) return;

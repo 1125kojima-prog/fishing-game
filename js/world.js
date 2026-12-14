@@ -1,7 +1,7 @@
 // エリア（別マップ）と移動判定。DOM非依存。
 // タイル: '.'草地 '#'木 'r'川 'p'池 's'海 'o'沖 'w'浅い南国の海 'm'深い南国の海 'a'砂 'd'桟橋 'h'ホテル 'b'掲示板
 (function (root) {
-  const T = 32, WATER = 'rpsowmkxy';   // k=北の湖 x=磯の海 y=港の海
+  const T = 32, WATER = 'rpsowmkxyf';   // k=北の湖 x=磯の海 y=港の海
 
   function makeArea(id, name, W, H, opts = {}) {
     const grid = Array.from({ length: H }, () => Array(W).fill('.'));
@@ -91,16 +91,8 @@
     return A;
   }
 
-  // ---- ホテルの町（拠点。釣り場なし）----
-  const town = makeArea('town', 'ホテルの町', 30, 20);
-  town.border(); town.rect(13, 6, 13, 17, 'a'); town.rect(4, 10, 25, 10, 'a');
-  town.rect(12, 4, 14, 5, 'h'); town.set(10, 6, 'b');
-  town.trees([[3, 3], [5, 14], [24, 4], [26, 15], [8, 8], [20, 13], [16, 16], [6, 5], [22, 8]]);
-  town.hotel = { c: 12, r: 4, w: 3, h: 2 }; town.bulletin = { c: 10, r: 6 };
-  town.spawn = town.addWaypoint('home', 'ホテル前', 13, 7);
-
   // ---- 渓流エリア（山あいの川と池が点在する広い谷）----
-  const stream = addTools(makeArea('stream', '渓流', 180, 140, { zones: { r: 'stream', p: 'lake' }, boatWater: 'r' }));
+  const stream = addTools(makeArea('stream', '渓流', 180, 140, { zones: { r: 'stream', p: 'stream' }, boatWater: 'r' }));
   stream.forest(0.66, 3, 8, 0.6);
   for (let y = 1; y < 139; y += 0.5) { stream.disk(60 + 24 * Math.sin(y / 22 + 0.5) + 8 * Math.sin(y / 7), y, 2.4, 'r'); stream.disk(140 + 16 * Math.sin(y / 18 + 2) + 6 * Math.sin(y / 6), y, 2.1, 'r'); }
   for (let x = 1; x < 179; x += 0.5) stream.disk(x, 75 + 18 * Math.sin(x / 26) + 7 * Math.sin(x / 9), 1.9, 'r');
@@ -125,9 +117,9 @@
   amazon.placeBoats(8);
 
   // ---- 砂浜エリア（日本の海岸。沖は大型ボートで）----
-  const sand = addTools(makeArea('sand', '砂浜', 240, 140, { zones: { s: 'sand', o: 'offshore' } }));
+  const sand = addTools(makeArea('sand', '砂浜', 240, 140, { zones: { s: 'sand', f: 'sandfar', o: 'offshore' } }));
   const coast = y => 96 + 14 * Math.sin(y / 19) + 6 * Math.sin(y / 6);
-  for (let r = 1; r < 139; r++) { const cx = coast(r); for (let c = 1; c < 239; c++) sand.grid[r][c] = c < cx - 6 ? '.' : c <= cx ? 'a' : c < cx + 55 ? 's' : 'o'; }
+  for (let r = 1; r < 139; r++) { const cx = coast(r); for (let c = 1; c < 239; c++) sand.grid[r][c] = c < cx - 6 ? '.' : c <= cx ? 'a' : c < cx + 6 ? 's' : c < cx + 55 ? 'f' : 'o'; }
   sand.forest(0.68, 9, 9, 0.6); sand.border();
   sand.placeWaypoints('sand', ['砂浜', '北の砂浜', '南の砂浜', '夕日ヶ浜', '岩礁の見える浜', '灯台の浜', '漁港のそば', '松林の浜'], [96, 70]);
   sand.bigBoat = { x: 195 * T, y: 70 * T };
@@ -174,11 +166,29 @@
   harbor.placeWaypoints('harbor', ['港の入口', '第一埠頭', '岸壁の南', '防波堤の根元', '漁協のそば', '灯台の見える岸'], [86, 60]);
   [20, 45, 70, 95, 120].forEach((r, i) => harbor.addWaypoint('harbor_pier' + (i + 1), '第' + (i + 1) + '埠頭の先', 130, r + 1));
 
-  const areas = { town, stream, biglake, amazon, sand, rocks, harbor, tropical };
-  const order = ['town', 'stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
+  // ---- 各エリアにホテル（カウンター・掲示板つき）。入口のワープポイントの近くの空き地に建てる ----
+  [stream, biglake, amazon, sand, rocks, harbor, tropical].forEach(A => {
+    const g = A.spawn, gc = Math.floor(g.x / T), gr = Math.floor(g.y / T), landOk = ch => '.aqc#'.includes(ch);
+    let best = null, bd = 1e9;
+    for (let r = gr - 12; r <= gr + 12; r++) for (let c = gc - 12; c <= gc + 12; c++) {
+      let ok = true;
+      for (let dy = -1; dy <= 6 && ok; dy++) for (let dx = -3; dx <= 9 && ok; dx++) if (!landOk(A.tileAt(c + dx, r + dy))) ok = false;
+      const d = Math.hypot(c + 1 - gc, r + 2 - gr); if (ok && d >= 4 && d < bd) { bd = d; best = [c, r]; }
+    }
+    if (!best) throw new Error('no hotel spot ' + A.id);
+    const [c, r] = best;
+    for (let dy = -1; dy <= 6; dy++) for (let dx = -3; dx <= 9; dx++) { const ch = A.tileAt(c + dx, r + dy); if (ch === '#') A.grid[r + dy][c + dx] = '.'; }
+    A.rect(c, r, c + 2, r + 1, 'h'); A.set(c - 2, r + 2, 'b'); A.rect(c + 6, r, c + 8, r + 1, 'g');   // g=釣具屋
+    A.hotel = { c, r, w: 3, h: 2 }; A.bulletin = { c: c - 2, r: r + 2 };
+    A.home = { x: (c + 1.5) * T, y: (r + 3.5) * T };
+    A.bike = { x: (c - 0.6) * T, y: (r + 1.2) * T };   // バイクの駐輪場所（ホテルの横）
+    A.shop = { c: c + 6, r, w: 3, h: 2 }; A.shopPos = { x: (c + 7.5) * T, y: (r + 3.5) * T };
+  });
+  const areas = { stream, biglake, amazon, sand, rocks, harbor, tropical };
+  const order = ['stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
   const allWaypoints = order.flatMap(id => areas[id].waypoints);
   // 最初から使えるワープポイント（各エリアの入口）
-  const START_WAYPOINTS = ['home', 'stream_gate', 'biglake_gate', 'amazon_gate', 'sand_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'];
+  const START_WAYPOINTS = ['stream_gate', 'biglake_gate', 'amazon_gate', 'sand_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'];
 
   root.GameWorld = { T, WATER, areas, order, allWaypoints, START_WAYPOINTS };
   if (typeof module !== 'undefined') module.exports = root.GameWorld;

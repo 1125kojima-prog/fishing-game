@@ -9,20 +9,24 @@
   const names = (ids, list) => ids.map(i => C.byId(list, i).name).join('・');
 
   let state = load();
-  function load() { try { return Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { return C.newState(); } }
+  function load() {
+    try { const s = Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' }; return s; }
+    catch (e) { return C.newState(); }
+  }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
-  const game = { area: Wd.areas.town, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [],
+  const game = { area: Wd.areas.sand, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [], riding: false, bikePark: {},
     fs: F.create(), castDir: { x: 0, y: 1 }, aim: null };
   const boatsOf = a => game.boatsByArea[a.id] || (game.boatsByArea[a.id] = a.createBoats());
-  const mini = { px: 3, base: null, areaId: null };
+  const DPR = Math.min(Math.max(devicePixelRatio || 1, 2), 3);   // 地図は高解像度で描く（画面が低解像度でも縮小してなめらかに）
+  const mini = { px: 3 * DPR, base: null, areaId: null };
+  { const mc = $('minimap'); mc.style.width = mc.width + 'px'; mc.style.height = mc.height + 'px'; mc.width *= DPR; mc.height *= DPR; }
   function switchArea(id, x, y) {
-    const a = Wd.areas[id]; game.area = a; game.boats = boatsOf(a); game.boat = null; game.big = false; game.x = x; game.y = y;
+    const a = Wd.areas[id]; game.area = a; game.boats = boatsOf(a); game.boat = null; game.big = false; game.riding = false; game.x = x; game.y = y;
     game.fs.phase = 'idle'; game.fs.result = null; mini.base = null;
-    if (id === 'town') game.face = { x: 0, y: -1 }; // 町ではホテルの方を向いて始まる
     renderHud();
   }
-  { const h = Wd.areas.town.spawn; switchArea('town', h.x, h.y); }
+  { const h = Wd.areas.sand.home; switchArea('sand', h.x, h.y); game.face = { x: 0, y: -1 }; } // 砂浜のホテル前から始まる
 
   // ---------- メッセージ ----------
   let msgTimer = 0;
@@ -40,7 +44,7 @@
     if (k === ' ' || k === 'enter') { if (!paused()) pressAction(); }
     if (k === 'b') toggleBoat();
     if (k === 'm') toggleMap();
-    if (k === 'escape') ['menu', 'map-overlay', 'bulletin-overlay'].forEach(id => { $(id).hidden = true; });
+    if (k === 'escape') ['bag-overlay', 'menu', 'map-overlay', 'bulletin-overlay'].forEach(id => { $(id).hidden = true; });
   });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 
@@ -92,24 +96,37 @@
   }
 
   // ---------- 行動 ----------
-  const paused = () => ['menu', 'map-overlay', 'banner', 'sell-overlay', 'bulletin-overlay', 'results-overlay'].some(id => !$(id).hidden);
+  const paused = () => ['bag-overlay', 'menu', 'map-overlay', 'banner', 'sell-overlay', 'bulletin-overlay', 'results-overlay'].some(id => !$(id).hidden);
   const pressAction = () => { if (game.fs.phase === 'idle') cast(); };
 
+  // 狙う向き: 3Dではカメラの正面（キャラはキャスト時にそちらを向く）
+  const aimDir = () => { if (!use3d) return game.face; const f = R3.camForward(); return { x: f.x, y: f.y }; };
   function cast() {
-    const rod = C.rodOf(state);
-    const tg = game.area.findCastTarget(game.x, game.y, game.face, 3 + rod.power, game.big);
+    if (game.riding) { say('バイクをおりてからキャストしよう'); return; }
+    const rod = C.rodOf(state), dir = aimDir();
+    const tg = game.area.findCastTarget(game.x, game.y, dir, 3 + rod.power, game.big);
     if (!tg) { say('水の方を向いてキャストしよう'); return; }
     state.location = tg.zone;
     if (!C.canFish(state)) { say(`この竿では${C.locOf(state).name}は厳しい…もっと強い竿が必要。`); return; }
-    game.castDir = { x: game.face.x, y: game.face.y };
+    game.castDir = { x: dir.x, y: dir.y }; game.face = { x: dir.x, y: dir.y };
     F.begin(game.fs, state, tg.dist);
     say(C.locOf(state).name + 'にキャスト！ 右のボタンをぐるぐる回して巻こう', 4);
   }
 
   const nearestBoat = () => game.big ? null : game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
-  function toggleBoat() {
+  // ---------- バイク（500コインで購入。どのエリアでも使える。ホテルの横に止まっている）----------
+  const BIKE_SPEED = 2.3;
+  const bikeSpot = () => game.bikePark[game.area.id] || game.area.bike;
+  const nearBike = () => { const b = bikeSpot(); return state.ownedBike && !game.boat && !game.big && Math.hypot(b.x - game.x, b.y - game.y) < T * 2.4; };
+  function toggleBike() {
     if (paused() || game.fs.phase !== 'idle') return;
-    if (game.big) { const h = Wd.areas.town.spawn; switchArea('town', h.x, h.y); say('大型ボートで港に戻り、ホテルへ帰った'); return; }
+    if (game.riding) { game.riding = false; game.bikePark[game.area.id] = { x: game.x, y: game.y, yaw: Math.atan2(game.face.x, game.face.y) }; say('バイクをおりた'); return; }
+    if (!nearBike()) return; game.riding = true; say('バイクにのった！ スティックで走る。釣るときはおりよう');
+  }
+  $('btn-bike').onclick = toggleBike;
+  function toggleBoat() {
+    if (paused() || game.fs.phase !== 'idle' || game.riding) return;
+    if (game.big) { const h = game.area.home; switchArea(game.area.id, h.x, h.y); say('大型ボートで港に戻り、ホテルへ帰った'); return; }
     if (game.boat) {
       const land = game.area.findLanding(game.x, game.y, game.face);
       if (!land) { say('ここでは降りられない（岸に近づこう）'); return; }
@@ -121,14 +138,14 @@
   }
 
   function move(dt) {
-    game.moving = false; game.camFollow = false;
+    game.moving = false;
     const s = moveInput(), len = Math.hypot(s.x, s.y); if (len < 0.12) return;
     let nx = s.x / len, ny = s.y / len;
-    if (use3d) { // 3D: スティックの「上」＝カメラの向き（背後視点）
+    if (use3d) { // 3D: スティックの「上」＝カメラの奥方向（カメラは自動では回らない）
       const f = R3.camForward(); nx = f.x * -s.y + -f.y * s.x; ny = f.y * -s.y + f.x * s.x;
-      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; game.camFollow = -s.y / len > 0.3; // 前に進むときだけカメラが追従
+      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
     }
-    const sp = (game.boat ? 95 : 125) * Math.min(1, len) * dt, mode = game.boat ? 'boat' : 'foot';
+    const sp = (game.boat ? 95 : 125) * (game.riding ? BIKE_SPEED : 1) * Math.min(1, len) * dt, mode = game.boat ? 'boat' : 'foot';
     game.face = { x: nx, y: ny };
     if (game.big) return; // 大型ボートの上では向きだけ変えられる
     game.moving = true;
@@ -156,7 +173,7 @@
 
   // 夜になったら拠点（ホテル）に戻って、釣った魚を売り、朝まで休む
   function goToHotel() {
-    const h = Wd.areas.town.spawn; switchArea('town', h.x, h.y);
+    const h = game.area.home; switchArea(game.area.id, h.x, h.y);
     if (state.cooler.length) openSale(sleepAndBanner); else sleepAndBanner();
   }
   function sleepAndBanner() {
@@ -167,7 +184,7 @@
       else state.entry = null;
     }
     save(); renderHud();
-    banner(`夜になったのでホテルに戻りました。\nぐっすり眠って…\n\nDay ${state.day} の朝です${extra}`, 3800);
+    banner(`夜になったのでホテルに戻りました。（${game.area.name}）\nぐっすり眠って…\n\nDay ${state.day} の朝です${extra}`, 3800);
     if (!extra && state.ad) setTimeout(() => say('ホテルの掲示板に広告が出ている！', 6), 3900);
   }
 
@@ -230,12 +247,28 @@
     const old = sale.card;
     setTimeout(() => { old.remove(); sale.busy = false; if (sale.i < sale.items.length - 1) showFish(++sale.i); else showSummary(); }, 450);
   };
+  // 餌 ⇄ ルアー の切り替え（持っている中から選ぶ）
+  const baitKind = () => C.byId(D.BAITS, state.bait).kind;
+  const ownedOf = k => D.BAITS.filter(b => b.kind === k && state.ownedBaits.includes(b.id));
+  function setBait(id) { const k = C.byId(D.BAITS, id).kind; state.bait = id; (state.lastBait = state.lastBait || {})[k === 'lure' ? 'lure' : 'bait'] = id; save(); renderHud(); }
+  $('btn-kind').onclick = () => {
+    if (paused() || game.fs.phase !== 'idle') return;
+    const to = baitKind() === 'lure' ? 'bait' : 'lure', list = ownedOf(to);
+    if (!list.length) { say((to === 'lure' ? 'ルアー' : '餌') + 'をまだ持っていない（メニューのショップで買える）'); return; }
+    const last = (state.lastBait || {})[to === 'lure' ? 'lure' : 'bait']; setBait(list.some(b => b.id === last) ? last : list[0].id);
+    say(C.byId(D.BAITS, state.bait).name + ' に切り替えた');
+  };
+  $('btn-next').onclick = () => {
+    if (paused() || game.fs.phase !== 'idle') return;
+    const list = ownedOf(baitKind()); if (list.length < 2) { say('同じ種類で他に持っているものがない'); return; }
+    setBait(list[(list.findIndex(b => b.id === state.bait) + 1) % list.length].id); say(C.byId(D.BAITS, state.bait).name + ' に切り替えた');
+  };
   $('btn-counter').onclick = () => { if (!paused() && game.fs.phase === 'idle') openSale(null); };
 
   // ---------- ホテルの掲示板（大型ボート釣り・釣り大会の広告）----------
   function bigBoatState() {
     const fee = C.BIGBOAT_FEE, minPower = C.byId(D.LOCATIONS, 'offshore').minPower;
-    const noRod = C.rodOf(state).power < minPower, noCoin = state.coins < fee;
+    const noRod = false, noCoin = state.coins < fee;
     return { fee, minPower, noRod, noCoin, ok: !noRod && !noCoin };
   }
   const posterHtml = (h, lines) => '<div class="poster"><h3>' + h + '</h3>' + lines.map(l => '<p>' + l + '</p>').join('') + '</div>';
@@ -249,7 +282,7 @@
     if (!ad) { body.innerHTML = html + '<p>いまは新しい広告がありません。時間がたつと貼られるかも？</p>'; return; }
     if (ad.type === 'bigboat') {
       const b = bigBoatState();
-      html += posterHtml('⚓ 大型ボート釣りツアー ⚓', ['沖合の大物を狙おう！<br>マダイ・ヒラメ・ブリ・カツオ・クロマグロ', `参加費 ${b.fee}コイン ／ 必要: 竿パワー${b.minPower}以上（船竿）<br>※この時間帯だけの募集`])
+      html += posterHtml('⚓ 大型ボート釣りツアー ⚓', ['沖合の大物を狙おう！<br>マダイ・ヒラメ・ブリ・カツオ・クロマグロ', `参加費 ${b.fee}コイン ／ 竿はどれでもOK（強い竿ほど大物に強い）<br>※この時間帯だけの募集`])
         + (b.noRod ? note('いまの竿では参加できません（道具で船竿を買おう）') : b.noCoin ? note('コインが足りません') : '');
       go.hidden = false; go.textContent = '出発する'; go.disabled = !b.ok; go.onclick = () => {
         const s = bigBoatState(); if (!s.ok) return;
@@ -259,8 +292,7 @@
     } else {
       const a = Wd.areas[ad.area], lo = C.byId(D.LOCATIONS, Object.values(a.zones).find(z => z !== 'offshore')).minPower;
       html += posterHtml(`🏆 ${a.name} 釣り大会（${Tn.KIND_NAME[ad.kind]}）`, [Tn.KIND_RULE[ad.kind], `開催: 参加登録の翌朝 6:00〜18:00（半日）／会場: ${a.name}エリア`,
-        `賞金 1位${Tn.PRIZES[0]}・2位${Tn.PRIZES[1]}・3位${Tn.PRIZES[2]}コイン（参加賞${Tn.PARTICIPATION}）<br>参加は自由です。ボットの釣り人たちと競おう！`])
-        + (C.rodOf(state).power < lo ? note(`会場には竿パワー${lo}以上がおすすめ`) : '');
+        `賞金 1位${Tn.PRIZES[0]}・2位${Tn.PRIZES[1]}・3位${Tn.PRIZES[2]}コイン（参加賞${Tn.PARTICIPATION}）<br>参加は自由です。ボットの釣り人たちと競おう！`]);
       go.hidden = false; go.textContent = state.entry ? '登録ずみ' : '参加登録する（無料）'; go.disabled = !!state.entry || !!state.event;
       go.onclick = () => { if (state.entry || state.event) return; state.entry = { kind: ad.kind, area: ad.area, day: state.day + 1 }; state.ad = null; save(); renderBulletin(); say('大会に参加登録した！ 明日の朝6時に会場へ向かう（夜はホテルで眠ろう）', 6); };
     }
@@ -270,14 +302,14 @@
   $('btn-bulletin-close').onclick = () => { $('bulletin-overlay').hidden = true; };
 
   // ---------- 地図とワープ ----------
-  let mapArea = 'town', mapPx = 3, mapBase = null, selectedWp = null;
+  let mapArea = 'sand', mapPx = 3, mapBase = null, selectedWp = null;
   const areaUnlocked = id => Wd.areas[id].waypoints.some(w => state.waypoints.includes(w.id));
   function toggleMap() { if ($('map-overlay').hidden) openMap(); else $('map-overlay').hidden = true; }
   function openMap() { if (!$('menu').hidden) return; mapArea = game.area.id; selectedWp = null; $('map-overlay').hidden = false; buildMap(); }
   function buildMap() {
-    const a = Wd.areas[mapArea], cv = $('map-canvas'), maxW = Math.min(innerWidth * 0.86, 900), maxH = innerHeight * 0.4;
-    mapPx = Math.max(2, Math.min(12, Math.floor(maxW / a.W), Math.floor(maxH / a.H)));
-    cv.width = a.W * mapPx; cv.height = a.H * mapPx; mapBase = R.buildBase(a, mapPx);
+    const a = Wd.areas[mapArea], cv = $('map-canvas'), maxW = Math.min(innerWidth * 0.9, 1300), maxH = innerHeight * 0.52;
+    mapPx = Math.max(2, Math.min(36, maxW * DPR / a.W, maxH * DPR / a.H));
+    cv.width = Math.round(a.W * mapPx); cv.height = Math.round(a.H * mapPx); cv.style.width = cv.width / DPR + 'px'; mapBase = R.buildBase(a, mapPx);
     const tabs = $('map-tabs'); tabs.innerHTML = '';
     Wd.order.forEach(id => {
       const b = document.createElement('button'); b.textContent = Wd.areas[id].name; b.className = (id === mapArea ? 'active ' : '') + (areaUnlocked(id) ? '' : 'locked');
@@ -347,10 +379,27 @@
   }
   function renderShop() {
     $('shop-list').innerHTML = '';
-    [['rod', D.RODS], ['bait', D.BAITS]].forEach(([kind, list]) => list.forEach(it => {
+    { const d = document.createElement('div'); d.className = 'card'; d.textContent = `[乗り物] バイク — 走って移動が速くなる。一度買えばどのエリアでも使える（ホテルの横に止まっている）。`;
+      const b = document.createElement('button'); b.textContent = state.ownedBike ? '所持済み' : C.BIKE_PRICE + 'コイン'; b.disabled = state.ownedBike || state.coins < C.BIKE_PRICE;
+      b.onclick = () => { if (C.buyBike(state)) { save(); renderAll(); renderHud(); say('バイクを買った！ ホテルの横に止めてある', 5); } };
+      d.appendChild(b); $('shop-list').appendChild(d); }
+    // ルアーは種類ごとに1枚にまとめ、色ごとのボタンで買う
+    D.BAITS.filter(b => b.kind === 'lure' && b.family === b.id).forEach(base => {
+      const d = document.createElement('div'); d.className = 'card';
+      d.textContent = `[ルアー] ${base.name}（対応サイズ ${base.size}） — ${base.desc} `;
+      const row = document.createElement('div'); row.className = 'colors';
+      D.BAITS.filter(x => x.family === base.id).forEach(it => {
+        const owned = state.ownedBaits.includes(it.id), b = document.createElement('button');
+        b.style.borderLeft = '10px solid ' + it.hex; b.textContent = it.colorName + ' ' + (owned ? '所持済み' : it.price + 'コイン');
+        b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, 'bait', it.id)) { save(); renderAll(); } };
+        row.appendChild(b);
+      });
+      d.appendChild(row); $('shop-list').appendChild(d);
+    });
+    [['rod', D.RODS], ['bait', D.BAITS.filter(b => b.kind !== 'lure')]].forEach(([kind, list]) => list.forEach(it => {
       const owned = (kind === 'rod' ? state.ownedRods : state.ownedBaits).includes(it.id);
       const d = document.createElement('div'); d.className = 'card';
-      d.textContent = `[${kind === 'rod' ? '竿' : it.kind === 'lure' ? 'ルアー' : '餌'}] ${it.name} — ${it.desc} `;
+      d.textContent = `[${kind === 'rod' ? '竿' : it.kind === 'lure' ? 'ルアー' : '餌'}] ${it.name}${it.size ? '（対応サイズ ' + it.size + '）' : ''} — ${it.desc} `;
       const b = document.createElement('button'); b.textContent = owned ? '所持済み' : it.price + 'コイン';
       b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { save(); renderAll(); } };
       d.appendChild(b); $('shop-list').appendChild(d);
@@ -360,7 +409,36 @@
     document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
     ['equip', 'book', 'shop'].forEach(t => $('tab-' + t).hidden = t !== b.dataset.tab);
   });
-  $('btn-menu').onclick = () => { if (!$('banner').hidden) return; renderAll(); $('menu').hidden = false; };
+  // ---------- バッグ（所持品をカテゴリーごとに見る・装備する）----------
+  let bagTab = 'rod';
+  const BAG_TABS = [['rod', '竿'], ['bait', '餌'], ['lure', 'ルアー'], ['fish', 'クーラーの魚']];
+  function renderBag() {
+    const tabs = $('bag-tabs'), body = $('bag-body'); tabs.innerHTML = ''; body.innerHTML = '';
+    BAG_TABS.forEach(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.classList.toggle('active', id === bagTab); b.onclick = () => { bagTab = id; renderBag(); }; tabs.appendChild(b); });
+    const idle = game.fs.phase === 'idle';
+    const item = (text, equipped, chip, onclick) => { const b = document.createElement('button'); b.className = 'bag-item' + (equipped ? ' equipped' : '');
+      if (chip) { const c = document.createElement('span'); c.className = 'bag-chip'; c.style.background = chip; b.appendChild(c); }
+      b.appendChild(document.createTextNode(text + (equipped ? '　【装備中】' : ''))); b.onclick = onclick; body.appendChild(b); };
+    if (bagTab === 'rod') D.RODS.filter(r => state.ownedRods.includes(r.id)).forEach(r => item(r.name + ' — ' + r.desc, state.rod === r.id, null, () => { if (!idle) return; state.rod = r.id; save(); renderBag(); }));
+    else if (bagTab === 'bait') D.BAITS.filter(b => b.kind === 'bait' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '（対応サイズ ' + b.size + '）— ' + b.desc, state.bait === b.id, null, () => { if (idle) setBait(b.id); renderBag(); }));
+    else if (bagTab === 'lure') D.BAITS.filter(b => b.kind === 'lure' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '（対応サイズ ' + b.size + '）', state.bait === b.id, b.hex, () => { if (idle) setBait(b.id); renderBag(); }));
+    else {
+      if (!state.cooler.length) body.textContent = 'クーラーは空です。';
+      const by = {}; state.cooler.forEach(c => { (by[c.id] = by[c.id] || []).push(c.size); });
+      Object.keys(by).forEach(id => { const f = C.byId(D.FISH, id), d = document.createElement('div'); d.className = 'card'; d.textContent = f.name + ' × ' + by[id].length + '（' + by[id].map(s => s + 'cm').join('、') + '）'; body.appendChild(d); });
+    }
+    if (!body.children.length) body.textContent = 'まだ持っていません。';
+    if (!idle && bagTab !== 'fish') { const n = document.createElement('p'); n.textContent = '※ 釣り中は持ち替えられません'; body.prepend(n); }
+  }
+  $('btn-bag').onclick = () => { if (!paused()) { renderBag(); $('bag-overlay').hidden = false; } };
+  $('btn-bag-close').onclick = () => { $('bag-overlay').hidden = true; };
+  function openMenu(tab, shopMode) {
+    if (!$('banner').hidden) return; renderAll(); $('tab-btn-shop').hidden = !shopMode;
+    const t = tab || 'equip'; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x.dataset.tab === t));
+    ['equip', 'book', 'shop'].forEach(k => $('tab-' + k).hidden = k !== t); $('menu').hidden = false;
+  }
+  $('btn-menu').onclick = () => openMenu('equip', false);
+  $('btn-shop').onclick = () => { if (!paused() && game.fs.phase === 'idle') openMenu('shop', true); };
   $('btn-menu-close').onclick = () => { $('menu').hidden = true; };
   $('btn-board').onclick = toggleBoat;
 
@@ -398,19 +476,23 @@
 
   // 画面の状態（ボタンの文言など）
   function updateUi() {
-    const fs = game.fs, fishing = fs.phase !== 'idle', inTown = game.area.id === 'town';
+    const fs = game.fs, fishing = fs.phase !== 'idle';
     $('btn-action').classList.toggle('reeling', fishing);
     $('pad-label').textContent = fishing ? 'まわす' : 'なげる';
-    const b = nearestBoat(); $('btn-board').hidden = fishing || !(game.boat || b || game.big);
+    const b = nearestBoat(); $('btn-board').hidden = fishing || game.riding || !(game.boat || b || game.big);
+    $('btn-bike').hidden = fishing || !state.ownedBike || !(game.riding || nearBike()); $('btn-bike').textContent = game.riding ? 'バイクをおりる' : 'バイクにのる';
     $('btn-board').textContent = game.big ? 'もどる（港へ）' : game.boat ? 'おりる' : 'のる';
-    const home = Wd.areas.town.spawn; $('btn-counter').hidden = fishing || !inTown || Math.hypot(home.x - game.x, home.y - game.y) > T * 2.8;
+    const home = game.area.home; $('btn-counter').hidden = fishing || !home || Math.hypot(home.x - game.x, home.y - game.y) > T * 2.8;
     const bd = game.area.bulletin; $('btn-bulletin').hidden = fishing || !bd || Math.hypot((bd.c + 0.5) * T - game.x, (bd.r + 0.5) * T - game.y) > T * 2.6;
+    const sp = game.area.shopPos; $('btn-shop').hidden = fishing || !sp || Math.hypot(sp.x - game.x, sp.y - game.y) > T * 2.8;
+    const bt = C.byId(D.BAITS, state.bait); $('bait-bar').hidden = fishing;
+    $('btn-kind').textContent = (bt.kind === 'lure' ? 'ルアー：' : '餌：') + bt.name; $('btn-kind').classList.toggle('lure', bt.kind === 'lure');
     $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';
     $('meters').hidden = fs.phase !== 'fight'; $('arch').hidden = fs.phase !== 'fight';
     if (fs.phase === 'fight') { drawArch(fs.tension); $('bar-dist').style.width = Math.max(0, 100 - (fs.fishDist / fs.maxDist) * 100) + '%'; }
     if (fishing) say(fs.msg, 1); else if (msgTimer <= 0) $('message').textContent = '';
     game.aim = null;
-    if (!fishing) { const tg = game.area.findCastTarget(game.x, game.y, game.face, 3 + C.rodOf(state).power, game.big); if (tg) game.aim = tg; }
+    if (!fishing) { const tg = game.area.findCastTarget(game.x, game.y, aimDir(), 3 + C.rodOf(state).power, game.big); if (tg) game.aim = tg; }
   }
 
   // ---------- ループ ----------
@@ -419,12 +501,12 @@
   if (!use3d) { const n = cv.cloneNode(false); cv.parentNode.replaceChild(n, cv); cv = n; ctx = cv.getContext('2d'); }
   function resize() { const d = devicePixelRatio || 1; if (use3d) R3.resize(innerWidth, innerHeight, d); else { cv.width = innerWidth * d; cv.height = innerHeight * d; } }
   addEventListener('resize', resize); resize();
-  // カメラ操作: 画面をドラッグで回す / Q・E。止まっているときは、カメラの向きにキャラも向く（狙いを付けやすい）
-  const faceCam = () => { if (game.fs.phase === 'idle') { const f = R3.camForward(); game.face = { x: f.x, y: f.y }; } };
+  // カメラ操作（原神風）: 画面のどこかをドラッグすると、キャラの周りをカメラが回る（左右=向き、上下=見下ろし/見上げ）。
+  // カメラは勝手には回らない。キャラは歩く向きを向き、キャストするときだけカメラの正面を向く。Q/E でも回せる。
   if (use3d) {
-    let od = null;
-    cv.addEventListener('pointerdown', e => { if (paused()) return; od = e.pointerId; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener('pointermove', e => { if (e.pointerId !== od) return; R3.orbit(e.movementX * 0.006); faceCam(); });
+    let od = null, lx = 0, ly = 0;
+    cv.addEventListener('pointerdown', e => { if (paused() || od !== null) return; od = e.pointerId; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => { if (e.pointerId !== od) return; R3.orbit(-(e.clientX - lx) * 0.0055, (e.clientY - ly) * 0.0045); lx = e.clientX; ly = e.clientY; });
     const end = e => { if (e.pointerId === od) od = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   }
   let last = performance.now(), hudT = 0, miniT = 0, t0 = last;
@@ -439,7 +521,7 @@
   }
   function update(dt) {
     msgTimer -= dt;
-    if (use3d && (keys.has('q') || keys.has('e'))) { R3.orbit(((keys.has('q') ? 1 : 0) - (keys.has('e') ? 1 : 0)) * 1.8 * dt); faceCam(); }
+    if (use3d && (keys.has('q') || keys.has('e'))) { R3.orbit(((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * 1.8 * dt, 0); }
     if (game.fs.phase === 'idle') game.reelV = 0;
     const ev = C.tick(state, dt); if (ev.slotChanged) { save(); if (state.ad) say('ホテルの掲示板に新しい広告が出た！', 5); }
     if (state.event) { Tn.tickBots(state.event, state.clock); if (state.clock >= state.event.end) finishEvent(); }

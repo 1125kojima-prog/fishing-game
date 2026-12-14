@@ -13,6 +13,7 @@
   <canvas id="minimap" width="132" height="92" title="タップで地図（M）"></canvas>
   <div id="hud">
     <span id="area"></span><span id="datetime"></span><span id="env"></span><span id="coins"></span><span id="cooler"></span><span id="progress"></span>
+    <button id="btn-bag" aria-label="バッグ">🎒</button>
     <button id="btn-menu">メニュー</button>
   </div>
   <div id="event-hud" hidden></div>
@@ -26,7 +27,10 @@
   <div id="pad-area">
     <button id="btn-bulletin" hidden>掲示板</button>
     <button id="btn-counter" hidden>カウンター（魚を売る）</button>
+    <button id="btn-shop" hidden>釣具屋（道具を買う）</button>
+    <button id="btn-bike" hidden>バイクにのる</button>
     <button id="btn-board" hidden>のる</button>
+    <div id="bait-bar"><button id="btn-kind">餌</button><button id="btn-next">つぎ ▶</button></div>
     <div id="btn-action"><div id="pad-ring"></div><span id="pad-label">なげる</span></div>
   </div>
 
@@ -45,19 +49,19 @@
 
   <div id="bulletin-overlay" class="overlay" hidden>
     <div class="panel">
+      <button id="btn-bulletin-close" class="x-close" aria-label="とじる">×</button>
       <h2>ホテルの掲示板</h2>
       <div id="bulletin-body"></div>
       <button id="btn-bulletin-go">出発する</button>
-      <button id="btn-bulletin-close">とじる</button>
     </div>
   </div>
 
   <div id="results-overlay" class="overlay" hidden>
     <div class="panel">
+      <button id="btn-results-close" class="x-close" aria-label="とじる">×</button>
       <h2 id="results-title">結果発表</h2>
       <div id="results-body"></div>
       <p id="results-prize"></p>
-      <button id="btn-results-close">OK</button>
     </div>
   </div>
 
@@ -71,12 +75,22 @@
     </div>
   </div>
 
+  <div id="bag-overlay" class="overlay" hidden>
+    <div class="panel">
+      <button id="btn-bag-close" class="x-close" aria-label="とじる">×</button>
+      <h2>🎒 バッグ</h2>
+      <div id="bag-tabs"></div>
+      <div id="bag-body"></div>
+    </div>
+  </div>
+
   <div id="menu" class="overlay" hidden>
     <div class="panel">
+      <button id="btn-menu-close" class="x-close" aria-label="とじる">×</button>
       <nav id="tabs">
         <button data-tab="equip" class="active">そうび</button>
         <button data-tab="book">魚図鑑</button>
-        <button data-tab="shop">道具</button>
+        <button data-tab="shop" id="tab-btn-shop" hidden>道具</button>
       </nav>
       <section id="tab-equip">
         <div class="row"><label>竿 <select id="sel-rod"></select></label></div>
@@ -85,7 +99,6 @@
       </section>
       <section id="tab-book" hidden><div id="book-list"></div></section>
       <section id="tab-shop" hidden><div id="shop-list"></div></section>
-      <button id="btn-menu-close">とじる</button>
     </div>
   </div>
 

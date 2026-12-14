@@ -4,7 +4,7 @@
   const THREE = root.THREE, Wd = root.GameWorld, T = Wd.T, U = 1 / T;
   const R3 = { ready: false };
   let renderer, scene, camera, hemi, sun, rain;
-  const cam = { yaw: 0, dist: 5.4, height: 3.2, init: false };
+  const cam = { yaw: 0, pitch: 0.42, dist: 5.6, init: false, pivot: new THREE.Vector3() };   // 原神風のオービットカメラ
   const areaViews = {};      // area.id -> { group, hotel, board, waypoints }
   let curArea = null, prevPhase = 'idle', castStart = -9, castDist0 = 0, splashT = -9;
   const WATER_Y = -0.35;
@@ -15,7 +15,7 @@
   const hash = (x, y, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
   // ---- 配色（エリアの theme で上書き）----
-  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', x: '#3d8fae', y: '#5fb0c8', a: '#f3e2b0', d: '#d9a86a', q: '#9a9da8', c: '#cfd2d6', tree: 'round' };
+  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', f: '#4aa3e0', x: '#3d8fae', y: '#5fb0c8', a: '#f3e2b0', d: '#d9a86a', q: '#9a9da8', c: '#cfd2d6', tree: 'round' };
   const th = (area, k) => (area.theme && area.theme[k]) || DEF[k];
 
   // ---- トゥーン用マテリアル ----
@@ -84,16 +84,17 @@
 
     // ホテル・掲示板（町）
     let board = null;
-    if (area.hotel) {
-      const h = area.hotel, cx = h.c + h.w / 2, cz = h.r + h.h / 2, g = new THREE.Group();
-      const body = part(new THREE.BoxGeometry(h.w, 1.6, h.h), 0xfff3d6); body.position.set(cx, 0.8, cz); g.add(body);
-      const roof = part(new THREE.ConeGeometry(Math.max(h.w, h.h) * 0.78, 1.1, 4), 0xe8727a); roof.rotation.y = Math.PI / 4; roof.position.set(cx, 2.15, cz); g.add(roof);
+    [[area.hotel, 'HOTEL', 0xfff3d6, 0xe8727a, '#e8727a'], [area.shop, '釣具', 0xdff3ff, 0x4aa3df, '#4aa3df']].forEach(([h, label, wallC, roofC, signC]) => {
+      if (!h) return;
+      const cx = h.c + h.w / 2, cz = h.r + h.h / 2, g = new THREE.Group();
+      const body = part(new THREE.BoxGeometry(h.w, 1.6, h.h), wallC); body.position.set(cx, 0.8, cz); g.add(body);
+      const roof = part(new THREE.ConeGeometry(Math.max(h.w, h.h) * 0.78, 1.1, 4), roofC); roof.rotation.y = Math.PI / 4; roof.position.set(cx, 2.15, cz); g.add(roof);
       const door = part(new THREE.BoxGeometry(0.7, 1.0, 0.1), 0x8a5a2b); door.position.set(cx, 0.5, h.r + h.h + 0.03); g.add(door);
       const sc = document.createElement('canvas'); sc.width = 256; sc.height = 96; const sx = sc.getContext('2d');
-      sx.fillStyle = '#e8727a'; sx.fillRect(0, 0, 256, 96); sx.fillStyle = '#fff'; sx.font = 'bold 60px sans-serif'; sx.textAlign = 'center'; sx.fillText('HOTEL', 128, 68);
+      sx.fillStyle = signC; sx.fillRect(0, 0, 256, 96); sx.fillStyle = '#fff'; sx.font = 'bold 60px sans-serif'; sx.textAlign = 'center'; sx.fillText(label, 128, 68);
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) })); sign.position.set(cx, 1.35, h.r + h.h + 0.04); g.add(sign);
       group.add(g);
-    }
+    });
     if (area.bulletin) {
       const b = area.bulletin, g = new THREE.Group(); g.position.set(b.c + 0.5, 0, b.r + 0.5);
       [-0.38, 0.38].forEach(x => { const p = part(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), 0x8a5a2b); p.position.set(x, 0.65, 0); g.add(p); });
@@ -153,6 +154,19 @@
     P.body = body; P.root = root3; return root3;
   }
 
+  // ===== バイク =====
+  function buildBike() {
+    const g = new THREE.Group();
+    const wheel = z => { const w = part(new THREE.TorusGeometry(0.27, 0.07, 8, 16), 0x2b2b3a); w.rotation.y = Math.PI / 2; w.position.set(0, 0.34, z); g.add(w); };
+    wheel(0.5); wheel(-0.5);
+    const frame = part(new THREE.BoxGeometry(0.16, 0.14, 0.95), 0xe8727a); frame.position.set(0, 0.5, 0); g.add(frame);
+    const tank = part(new THREE.CapsuleGeometry(0.11, 0.25, 4, 8), 0xf2b84b); tank.rotation.x = Math.PI / 2; tank.position.set(0, 0.64, 0.15); g.add(tank);
+    const seat = part(new THREE.BoxGeometry(0.22, 0.07, 0.4), 0x3a3a52); seat.position.set(0, 0.62, -0.25); g.add(seat);
+    const bar = part(new THREE.CylinderGeometry(0.025, 0.025, 0.56, 6), 0x9aa4b0); bar.rotation.z = Math.PI / 2; bar.position.set(0, 0.86, 0.48); g.add(bar);
+    const fork = part(new THREE.CylinderGeometry(0.025, 0.025, 0.55, 6), 0x9aa4b0); fork.position.set(0, 0.6, 0.5); fork.rotation.x = -0.25; g.add(fork);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff3a8 })); lamp.position.set(0, 0.8, 0.6); g.add(lamp);
+    return g;
+  }
   // ===== ボート =====
   function buildSmallBoat() {
     const g = new THREE.Group();
@@ -220,7 +234,7 @@
   };
   R3.resize = function (w, h, dpr) { if (!R3.ready) return; renderer.setPixelRatio(dpr || 1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   R3.camForward = () => ({ x: Math.sin(cam.yaw), y: Math.cos(cam.yaw) });
-  R3.orbit = d => { cam.yaw += d; };
+  R3.orbit = (dyaw, dpitch) => { cam.yaw += dyaw; cam.pitch = Math.min(1.3, Math.max(-0.08, cam.pitch + (dpitch || 0))); };
 
   const tmp = new V3(), tipPos = new V3(), lurePos = new V3(), camTarget = new V3(), lookAt = new V3();
 
@@ -229,7 +243,7 @@
     const v = areaViews[area.id] || (areaViews[area.id] = buildTerrain(area));
     scene.add(v.group); curArea = area;
     Object.values(R3.boats).forEach(b => { scene.remove(b); }); R3.boats = {};
-    cam.yaw = Math.atan2(game.face.x, game.face.y); cam.init = false;
+    cam.yaw = Math.atan2(game.face.x, game.face.y); cam.pitch = 0.42; cam.init = false;
   }
 
   R3.render = function (game, state, t, dt) {
@@ -254,6 +268,11 @@
     if (area.bigBoat && game.big) { let m = R3.boats.__big; if (!m) { m = R3.boats.__big = buildBigBoat(); scene.add(m); } m.visible = true; wantIds.add('__big'); m.position.set(area.bigBoat.x * U, WATER_Y + 0.3 + Math.sin(t * 1.1) * 0.05, area.bigBoat.y * U); m.rotation.y = Math.atan2(game.face.x, game.face.y); }
     else if (R3.boats.__big) R3.boats.__big.visible = false;
 
+    // --- バイク（乗っているときは一緒に動く。降りたらその場／ホテルの横に止まる）---
+    if (!R3.bike) { R3.bike = buildBike(); scene.add(R3.bike); }
+    const park = game.bikePark[area.id] || (area.bike && { x: area.bike.x, y: area.bike.y, yaw: Math.PI }), bk = R3.bike;
+    bk.visible = !!state.ownedBike && (game.riding || !!park);
+    if (bk.visible) { if (game.riding) { bk.position.set(game.x * U, 0, game.y * U); bk.rotation.y = P.root.rotation.y; } else { bk.position.set(park.x * U, 0, park.y * U); bk.rotation.y = park.yaw; } }
     // --- プレイヤー ---
     const fyaw = Math.atan2(game.face.x, game.face.y), px = game.x * U, pz = game.y * U;
     const onBoat = !!game.boat, groundY = game.big ? 0.3 : onBoat ? WATER_Y + 0.2 : (area.tileAtPx(game.x, game.y) === 'd' ? 0.06 : 0);
@@ -265,6 +284,7 @@
     P.armL.rotation.x = moving && !onBoat ? Math.sin(ph) * 0.7 : 0.1;
     P.head.rotation.y = Math.sin(t * 0.7) * 0.05;
     if (onBoat || game.big) { P.legL.rotation.x = P.legR.rotation.x = -1.2; }
+    if (game.riding) { P.legL.rotation.x = P.legR.rotation.x = -0.9; P.body.position.y = 0.55; P.armL.rotation.x = -0.9; P.armR.rotation.x = -0.9; }
 
     // --- 竿・リール・ライン・ルアー ---
     const phase = fs.phase, fishing = phase === 'retrieve' || phase === 'fight';
@@ -284,6 +304,7 @@
     P.spin.rotation.x += (fishing ? (game.reelV || 0) : 0) * Math.PI * 2 * dt;     // リールのハンドルが回る
     P.root.updateMatrixWorld(true); P.tip.getWorldPosition(tipPos);
 
+    { const bt = root.GameData.BAITS.find(b => b.id === state.bait); if (bt && bt.hex && fx.lureHex !== bt.hex) { fx.lureHex = bt.hex; fx.lure.children[0].children[0].material.color.set(bt.hex); } }
     fx.lure.visible = fx.line.visible = fishing;
     fx.fish.visible = phase === 'fight';
     if (fishing) {
@@ -308,18 +329,17 @@
     if (fx.aim.visible) { fx.aim.position.set(game.aim.x * U, WATER_Y + 0.04, game.aim.y * U); fx.aim.scale.setScalar(1 + Math.sin(t * 5) * 0.12); }
 
     // --- 背後からのカメラ ---
-    const ctrl = game.camFollow;                                    // 前進中は進行方向へ、釣り中は水の方へ向く
-    if (fishing) cam.yaw += angDiff(cam.yaw, Math.atan2(game.castDir.x, game.castDir.y)) * Math.min(1, 1.6 * dt);
-    else if (ctrl) cam.yaw += angDiff(cam.yaw, fyaw) * Math.min(1, 2.2 * dt);
-    const fx0 = Math.sin(cam.yaw), fz0 = Math.cos(cam.yaw), hgt = cam.height * (phase === 'fight' ? 0.9 : 1);
-    let dist = cam.dist * (phase === 'fight' ? 0.9 : 1);
-    for (let k = 0; k < 8; k++) { // 建物・木にカメラが埋まるときは手前に寄る
-      const ch = area.tileAt(Math.floor(px - fx0 * dist), Math.floor(pz - fz0 * dist));
-      if (ch !== '#' && ch !== 'h' && ch !== 'b') break; dist = Math.max(1.4, dist - 0.8);
+    // カメラは勝手に回らない。注視点（キャラの胸あたり）だけをなめらかに追う。向きはドラッグ/Q・Eの入力どおりに即反映
+    camTarget.set(px, groundY + 1.15, pz);
+    if (!cam.init) { cam.pivot.copy(camTarget); cam.init = true; } else cam.pivot.lerp(camTarget, 1 - Math.exp(-14 * dt));
+    const cp = Math.cos(cam.pitch), sp2 = Math.sin(cam.pitch), fx0 = Math.sin(cam.yaw), fz0 = Math.cos(cam.yaw);
+    let dist = cam.dist * (phase === 'fight' ? 0.92 : 1);
+    for (let k = 0; k < 10; k++) { // 建物・木・地面に埋まるときは手前に寄る
+      const cx = cam.pivot.x - fx0 * cp * dist, cz = cam.pivot.z - fz0 * cp * dist, cy = cam.pivot.y + sp2 * dist, ch = area.tileAt(Math.floor(cx), Math.floor(cz));
+      if (cy > groundY + 0.35 && ch !== '#' && ch !== 'h' && ch !== 'b' && ch !== 'g') break; dist = Math.max(1.3, dist - 0.5);
     }
-    camTarget.set(px - fx0 * dist, groundY + hgt, pz - fz0 * dist);
-    if (!cam.init) { camera.position.copy(camTarget); cam.init = true; } else camera.position.lerp(camTarget, 1 - Math.exp(-9 * dt));
-    lookAt.set(px + fx0 * 1.8, groundY + 0.95, pz + fz0 * 1.8); camera.lookAt(lookAt);
+    camera.position.set(cam.pivot.x - fx0 * cp * dist, Math.max(groundY + 0.35, cam.pivot.y + sp2 * dist), cam.pivot.z - fz0 * cp * dist);
+    camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1, cam.pivot.z);
 
     // --- 雨 ---
     rain.visible = state.weather === 'rainy';
