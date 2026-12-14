@@ -52,13 +52,13 @@ const lure = D.BAITS.find(b => b.id === 'minnow'), live = D.BAITS.find(b => b.id
 assert(F.biteFactor(lure, 1) > F.biteFactor(lure, 0) && F.biteFactor(live, 0) > F.biteFactor(live, 2));
 
 // ---- エリア（別マップ）----
-assert(W.order.length === 8);
+assert(W.order.length === 7);
 for (const id of W.order) {
   const a = W.areas[id];
   a.waypoints.forEach(w => assert(a.canStand(w.x, w.y, 'foot'), id + ' wp ' + w.id));
   a.createBoats().forEach(b => assert(a.canStand(b.x, b.y, 'boat'), id + ' boat ' + b.id));
   assert(a.spawn && a.canStand(a.spawn.x, a.spawn.y, 'foot'), id + ' spawn');
-  if (id !== 'town') { assert(a.W >= 160 && a.H >= 120, id + ' is big'); assert(a.waypoints.length >= 5, id + ' waypoints'); }
+  assert(a.W >= 160 && a.H >= 120, id + ' is big'); assert(a.waypoints.length >= 5, id + ' waypoints');
 }
 W.START_WAYPOINTS.forEach(id => assert(W.allWaypoints.find(w => w.id === id), 'start wp ' + id));
 assert(new Set(W.allWaypoints.map(w => w.id)).size === W.allWaypoints.length, 'unique wp ids');
@@ -85,8 +85,7 @@ let evs = 0; for (let t = 0; t < 600; t += 0.5) { const e = C.tick(sc, 0.5); if 
 assert(C.isNight(sc) && sc.clock >= 19 && sc.clock < 19.1);
 C.sleep(sc); assert(sc.day === 2 && sc.time === 'morning' && sc.clock === 6);
 assert(C.slotOf(23) === 'night' && C.slotOf(2) === 'night' && C.slotOf(12) === 'noon');
-assert(!W.areas.town.canStand((W.areas.town.hotel.c + 0.5) * 32, (W.areas.town.hotel.r + 0.5) * 32, 'foot'), 'hotel is solid');
-assert(!W.areas.town.canStand((W.areas.town.bulletin.c + 0.5) * 32, (W.areas.town.bulletin.r + 0.5) * 32, 'foot'), 'board is solid');
+for (const id of W.order) { const A = W.areas[id]; assert(!A.canStand((A.hotel.c + 0.5) * 32, (A.hotel.r + 0.5) * 32, 'foot'), id + ' hotel is solid'); assert(!A.canStand((A.bulletin.c + 0.5) * 32, (A.bulletin.r + 0.5) * 32, 'foot'), id + ' board is solid'); assert(A.canStand(A.home.x, A.home.y, 'foot'), id + ' home'); }
 
 // ---- 掲示板の広告 ----
 const sad = C.newState();

@@ -91,14 +91,6 @@
     return A;
   }
 
-  // ---- ホテルの町（拠点。釣り場なし）----
-  const town = makeArea('town', 'ホテルの町', 30, 20);
-  town.border(); town.rect(13, 6, 13, 17, 'a'); town.rect(4, 10, 25, 10, 'a');
-  town.rect(12, 4, 14, 5, 'h'); town.set(10, 6, 'b');
-  town.trees([[3, 3], [5, 14], [24, 4], [26, 15], [8, 8], [20, 13], [16, 16], [6, 5], [22, 8]]);
-  town.hotel = { c: 12, r: 4, w: 3, h: 2 }; town.bulletin = { c: 10, r: 6 };
-  town.spawn = town.addWaypoint('home', 'ホテル前', 13, 7);
-
   // ---- 渓流エリア（山あいの川と池が点在する広い谷）----
   const stream = addTools(makeArea('stream', '渓流', 180, 140, { zones: { r: 'stream', p: 'stream' }, boatWater: 'r' }));
   stream.forest(0.66, 3, 8, 0.6);
@@ -175,7 +167,6 @@
   [20, 45, 70, 95, 120].forEach((r, i) => harbor.addWaypoint('harbor_pier' + (i + 1), '第' + (i + 1) + '埠頭の先', 130, r + 1));
 
   // ---- 各エリアにホテル（カウンター・掲示板つき）。入口のワープポイントの近くの空き地に建てる ----
-  town.home = { x: town.spawn.x, y: town.spawn.y };
   [stream, biglake, amazon, sand, rocks, harbor, tropical].forEach(A => {
     const g = A.spawn, gc = Math.floor(g.x / T), gr = Math.floor(g.y / T), landOk = ch => '.aqc#'.includes(ch);
     let best = null, bd = 1e9;
@@ -191,11 +182,11 @@
     A.hotel = { c, r, w: 3, h: 2 }; A.bulletin = { c: c - 2, r: r + 2 };
     A.home = { x: (c + 1.5) * T, y: (r + 3.5) * T };
   });
-  const areas = { town, stream, biglake, amazon, sand, rocks, harbor, tropical };
-  const order = ['town', 'stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
+  const areas = { stream, biglake, amazon, sand, rocks, harbor, tropical };
+  const order = ['stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
   const allWaypoints = order.flatMap(id => areas[id].waypoints);
   // 最初から使えるワープポイント（各エリアの入口）
-  const START_WAYPOINTS = ['home', 'stream_gate', 'biglake_gate', 'amazon_gate', 'sand_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'];
+  const START_WAYPOINTS = ['stream_gate', 'biglake_gate', 'amazon_gate', 'sand_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'];
 
   root.GameWorld = { T, WATER, areas, order, allWaypoints, START_WAYPOINTS };
   if (typeof module !== 'undefined') module.exports = root.GameWorld;

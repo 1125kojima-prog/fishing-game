@@ -14,7 +14,7 @@
       ownedRods: ['keiryu'], ownedBaits: ['mimizu'],
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
-      clock: 6, day: 1, waypoints: ['home', 'stream_gate', 'biglake_gate', 'amazon_gate', 'sand_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
+      clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
       ad: null,    // ホテルの掲示板の広告 { type:'bigboat' } / { type:'tourney', kind:'size'|'count', area }
       entry: null, // 釣り大会の参加登録 { kind, area, day }（開催日の朝に始まる）
       event: null, // 開催中の釣り大会

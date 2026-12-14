@@ -12,17 +12,16 @@
   function load() { try { return Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { return C.newState(); } }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
-  const game = { area: Wd.areas.town, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [],
+  const game = { area: Wd.areas.sand, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [],
     fs: F.create(), castDir: { x: 0, y: 1 }, aim: null };
   const boatsOf = a => game.boatsByArea[a.id] || (game.boatsByArea[a.id] = a.createBoats());
   const mini = { px: 3, base: null, areaId: null };
   function switchArea(id, x, y) {
     const a = Wd.areas[id]; game.area = a; game.boats = boatsOf(a); game.boat = null; game.big = false; game.x = x; game.y = y;
     game.fs.phase = 'idle'; game.fs.result = null; mini.base = null;
-    if (id === 'town') game.face = { x: 0, y: -1 }; // 町ではホテルの方を向いて始まる
     renderHud();
   }
-  { const h = Wd.areas.town.spawn; switchArea('town', h.x, h.y); }
+  { const h = Wd.areas.sand.home; switchArea('sand', h.x, h.y); game.face = { x: 0, y: -1 }; } // 砂浜のホテル前から始まる
 
   // ---------- メッセージ ----------
   let msgTimer = 0;
@@ -156,7 +155,7 @@
 
   // 夜になったら拠点（ホテル）に戻って、釣った魚を売り、朝まで休む
   function goToHotel() {
-    const h = game.area.home || Wd.areas.town.home; switchArea(game.area.home ? game.area.id : 'town', h.x, h.y);
+    const h = game.area.home; switchArea(game.area.id, h.x, h.y);
     if (state.cooler.length) openSale(sleepAndBanner); else sleepAndBanner();
   }
   function sleepAndBanner() {
@@ -270,7 +269,7 @@
   $('btn-bulletin-close').onclick = () => { $('bulletin-overlay').hidden = true; };
 
   // ---------- 地図とワープ ----------
-  let mapArea = 'town', mapPx = 3, mapBase = null, selectedWp = null;
+  let mapArea = 'sand', mapPx = 3, mapBase = null, selectedWp = null;
   const areaUnlocked = id => Wd.areas[id].waypoints.some(w => state.waypoints.includes(w.id));
   function toggleMap() { if ($('map-overlay').hidden) openMap(); else $('map-overlay').hidden = true; }
   function openMap() { if (!$('menu').hidden) return; mapArea = game.area.id; selectedWp = null; $('map-overlay').hidden = false; buildMap(); }
@@ -398,7 +397,7 @@
 
   // 画面の状態（ボタンの文言など）
   function updateUi() {
-    const fs = game.fs, fishing = fs.phase !== 'idle', inTown = game.area.id === 'town';
+    const fs = game.fs, fishing = fs.phase !== 'idle';
     $('btn-action').classList.toggle('reeling', fishing);
     $('pad-label').textContent = fishing ? 'まわす' : 'なげる';
     const b = nearestBoat(); $('btn-board').hidden = fishing || !(game.boat || b || game.big);
