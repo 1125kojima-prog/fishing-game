@@ -1,15 +1,32 @@
 // 描画（仮の図形）。アニメ調の見た目は design ブランチでここを差し替える。
+// エリアごとの配色・木の種類は area.theme（world.js）で指定する。
 (function (root) {
   const Wd = root.GameWorld, T = Wd.T;
-  const COL = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', d: '#d9a86a', a: '#f3e2b0', wall: '#6bbf6b' };
-  const HOTEL = { c: 22, r: 5, w: 3, h: 2 };
+  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', a: '#f3e2b0', d: '#d9a86a', tree: 'round' };
+  const th = (area, k) => (area.theme && area.theme[k]) || DEF[k];
 
-  function drawTile(ctx, ch, c, r, size, t, detail) {
-    const x = c * size, y = r * size;
-    ctx.fillStyle = 'rpsoda'.includes(ch) ? COL[ch] : COL.grass[(c + r) % 2];
+  function drawTree(ctx, style, x, y, size) {
+    if (style === 'palm') {
+      ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = size * .1; ctx.beginPath(); ctx.moveTo(x + size * .5, y + size * .95); ctx.quadraticCurveTo(x + size * .6, y + size * .5, x + size * .5, y + size * .3); ctx.stroke();
+      ctx.strokeStyle = '#3fae5a'; ctx.lineWidth = size * .12;
+      for (let i = 0; i < 5; i++) { const a = -Math.PI * .9 + i * Math.PI * .45; ctx.beginPath(); ctx.moveTo(x + size * .5, y + size * .3); ctx.quadraticCurveTo(x + size * .5 + Math.cos(a) * size * .3, y + size * .15 + Math.sin(a) * size * .25, x + size * .5 + Math.cos(a) * size * .5, y + size * .3 + Math.sin(a) * size * .3 + size * .12); ctx.stroke(); }
+    } else if (style === 'jungle') {
+      ctx.fillStyle = '#2f7f45'; ctx.beginPath(); ctx.arc(x + size / 2, y + size * .45, size * .48, 0, 7); ctx.fill();
+      ctx.fillStyle = '#3f9a55'; ctx.beginPath(); ctx.arc(x + size * .38, y + size * .38, size * .26, 0, 7); ctx.fill();
+      ctx.fillStyle = '#256a3a'; ctx.beginPath(); ctx.arc(x + size * .62, y + size * .55, size * .22, 0, 7); ctx.fill();
+    } else {
+      ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + size * .42, y + size * .55, size * .16, size * .35);
+      ctx.fillStyle = '#4f9a58'; ctx.beginPath(); ctx.arc(x + size / 2, y + size * .42, size * .38, 0, 7); ctx.fill();
+      ctx.fillStyle = '#62b56a'; ctx.beginPath(); ctx.arc(x + size * .42, y + size * .36, size * .2, 0, 7); ctx.fill();
+    }
+  }
+
+  function drawTile(ctx, area, ch, c, r, size, t, detail) {
+    const x = c * size, y = r * size, water = Wd.WATER.includes(ch);
+    ctx.fillStyle = (water || ch === 'a' || ch === 'd') ? th(area, ch) : th(area, 'grass')[(c + r) % 2];
     ctx.fillRect(x, y, size + 0.5, size + 0.5);
-    if (!detail) { if (ch === '#') { ctx.fillStyle = '#4f9a58'; ctx.fillRect(x, y, size, size); } return; }
-    if ('rpso'.includes(ch)) {
+    if (!detail) { if (ch === '#') { ctx.fillStyle = area.theme.tree === 'palm' ? '#3fae5a' : '#3f8a4c'; ctx.fillRect(x, y, size, size); } return; }
+    if (water) {
       const o = Math.sin(t * 2 + c * 1.3 + r * 0.7) * 3;
       ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(x + 8 + o, y + 16); ctx.lineTo(x + 20 + o, y + 16); ctx.stroke();
@@ -19,25 +36,21 @@
     } else if (ch === 'd') {
       ctx.strokeStyle = 'rgba(120,70,20,.5)'; ctx.lineWidth = 1;
       for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + i * size / 4, y); ctx.lineTo(x + i * size / 4, y + size); ctx.stroke(); }
-    } else if (ch === '#') {
-      ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + size * .42, y + size * .55, size * .16, size * .35);
-      ctx.fillStyle = '#4f9a58'; ctx.beginPath(); ctx.arc(x + size / 2, y + size * .42, size * .38, 0, 7); ctx.fill();
-      ctx.fillStyle = '#62b56a'; ctx.beginPath(); ctx.arc(x + size * .42, y + size * .36, size * .2, 0, 7); ctx.fill();
-    }
+    } else if (ch === '#') drawTree(ctx, th(area, 'tree'), x, y, size);
   }
 
-  function drawHotel(ctx, size) {
-    const x = HOTEL.c * size, y = HOTEL.r * size, w = HOTEL.w * size, h = HOTEL.h * size;
-    ctx.fillStyle = '#fff3d6'; ctx.fillRect(x, y + h * .3, w, h * .7);
-    ctx.fillStyle = '#e8727a'; ctx.beginPath(); ctx.moveTo(x - 4, y + h * .35); ctx.lineTo(x + w / 2, y - h * .1); ctx.lineTo(x + w + 4, y + h * .35); ctx.fill();
-    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + w / 2 - size * .3, y + h - size * .8, size * .6, size * .8);
+  function drawHotel(ctx, size, h) {
+    const x = h.c * size, y = h.r * size, w = h.w * size, hh = h.h * size;
+    ctx.fillStyle = '#fff3d6'; ctx.fillRect(x, y + hh * .3, w, hh * .7);
+    ctx.fillStyle = '#e8727a'; ctx.beginPath(); ctx.moveTo(x - 4, y + hh * .35); ctx.lineTo(x + w / 2, y - hh * .1); ctx.lineTo(x + w + 4, y + hh * .35); ctx.fill();
+    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + w / 2 - size * .3, y + hh - size * .8, size * .6, size * .8);
     ctx.fillStyle = '#fff'; ctx.font = `bold ${size * .4}px sans-serif`; ctx.textAlign = 'center';
-    ctx.fillText('HOTEL', x + w / 2, y + h * .55); ctx.textAlign = 'start';
+    ctx.fillText('HOTEL', x + w / 2, y + hh * .55); ctx.textAlign = 'start';
   }
 
   // ホテルの掲示板。広告が出ている間は光って「!」が跳ねる
-  function drawBoard(ctx, size, state, t) {
-    const B = Wd.BULLETIN, x = B.c * size, y = B.r * size;
+  function drawBoard(ctx, size, B, state, t) {
+    const x = B.c * size, y = B.r * size;
     ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + 4, y + 14, 4, size - 14); ctx.fillRect(x + size - 8, y + 14, 4, size - 14);
     ctx.fillStyle = '#c98a4b'; ctx.fillRect(x + 1, y + 3, size - 2, 17);
     ctx.fillStyle = state.ad ? '#fff176' : '#f6efe0'; ctx.fillRect(x + 5, y + 6, 10, 10);
@@ -46,23 +59,27 @@
   }
 
   // 地形だけを1枚の画像にする（ミニマップ・大きな地図用）。px = 1タイルの大きさ
-  function buildBase(px) {
-    const cv = document.createElement('canvas'); cv.width = Wd.W * px; cv.height = Wd.H * px;
+  function buildBase(area, px) {
+    const cv = document.createElement('canvas'); cv.width = area.W * px; cv.height = area.H * px;
     const ctx = cv.getContext('2d');
-    for (let r = 0; r < Wd.H; r++) for (let c = 0; c < Wd.W; c++) drawTile(ctx, Wd.tileAt(c, r), c, r, px, 0, false);
-    ctx.fillStyle = '#e8727a'; ctx.fillRect(HOTEL.c * px, HOTEL.r * px, HOTEL.w * px, HOTEL.h * px);
+    for (let r = 0; r < area.H; r++) for (let c = 0; c < area.W; c++) drawTile(ctx, area, area.tileAt(c, r), c, r, px, 0, false);
+    if (area.hotel) { ctx.fillStyle = '#e8727a'; ctx.fillRect(area.hotel.c * px, area.hotel.r * px, area.hotel.w * px, area.hotel.h * px); }
     return cv;
   }
 
-  function drawMarkers(ctx, px, game, state) {
+  function drawMarkers(ctx, area, px, game, state, showPlayer) {
     const k = px / T;
-    Wd.WAYPOINTS.forEach(w => {
-      const on = state.waypoints.includes(w.id), x = w.x * k, y = w.y * k, s = Math.max(4, px * 1.1);
+    area.waypoints.forEach(w => {
+      const on = state.waypoints.includes(w.id), x = w.x * k, y = w.y * k, s = Math.max(4, px * 1.4);
       ctx.fillStyle = on ? '#31e0ff' : '#9aa4ad'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * .7, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * .7, y); ctx.closePath(); ctx.fill(); ctx.stroke();
     });
+    if (state.event && state.event.area === area.id && area.spawn) { // 大会の会場マーク
+      ctx.fillStyle = '#ffb703'; ctx.font = `bold ${Math.max(12, px * 4)}px sans-serif`; ctx.fillText('🏆', area.spawn.x * k - 6, area.spawn.y * k - 10);
+    }
+    if (!showPlayer) return;
     game.boats.forEach(b => { ctx.fillStyle = '#a0652b'; ctx.fillRect(b.x * k - 2, b.y * k - 1.5, 4, 3); });
-    const x = game.x * k, y = game.y * k, a = Math.atan2(game.face.y, game.face.x), s = Math.max(4, px * 1.2);
+    const x = game.x * k, y = game.y * k, a = Math.atan2(game.face.y, game.face.x), s = Math.max(4, px * 1.6);
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     ctx.fillStyle = '#ff4d5e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .7, s * .7); ctx.lineTo(-s * .4, 0); ctx.lineTo(-s * .7, -s * .7); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -77,28 +94,28 @@
   }
 
   function draw(ctx, cw, ch, dpr, game, state, t) {
-    const Z = 1.6 * dpr, vw = cw / Z, vh = ch / Z, WW = Wd.W * T, WH = Wd.H * T;
+    const area = game.area, Z = 1.6 * dpr, vw = cw / Z, vh = ch / Z, WW = area.W * T, WH = area.H * T;
     const cx = WW <= vw ? WW / 2 : Math.min(WW - vw / 2, Math.max(vw / 2, game.x));
     const cy = WH <= vh ? WH / 2 : Math.min(WH - vh / 2, Math.max(vh / 2, game.y));
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1d2b3a'; ctx.fillRect(0, 0, cw, ch);
     ctx.setTransform(Z, 0, 0, Z, vw / 2 * Z - cx * Z, vh / 2 * Z - cy * Z);
-    const c0 = Math.max(0, Math.floor((cx - vw / 2) / T)), c1 = Math.min(Wd.W - 1, Math.ceil((cx + vw / 2) / T));
-    const r0 = Math.max(0, Math.floor((cy - vh / 2) / T)), r1 = Math.min(Wd.H - 1, Math.ceil((cy + vh / 2) / T));
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) drawTile(ctx, Wd.tileAt(c, r), c, r, T, t, true);
-    drawHotel(ctx, T); drawBoard(ctx, T, state, t);
-    // ワープポイント
-    Wd.WAYPOINTS.forEach(w => {
+    const c0 = Math.max(0, Math.floor((cx - vw / 2) / T)), c1 = Math.min(area.W - 1, Math.ceil((cx + vw / 2) / T));
+    const r0 = Math.max(0, Math.floor((cy - vh / 2) / T)), r1 = Math.min(area.H - 1, Math.ceil((cy + vh / 2) / T));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) drawTile(ctx, area, area.tileAt(c, r), c, r, T, t, true);
+    if (area.hotel) drawHotel(ctx, T, area.hotel);
+    if (area.bulletin) drawBoard(ctx, T, area.bulletin, state, t);
+    area.waypoints.forEach(w => { // ワープポイント
+      if (w.x < cx - vw / 2 - 40 || w.x > cx + vw / 2 + 40 || w.y < cy - vh / 2 - 40 || w.y > cy + vh / 2 + 40) return;
       const on = state.waypoints.includes(w.id), bob = Math.sin(t * 3) * 2;
       ctx.fillStyle = on ? 'rgba(49,224,255,.35)' : 'rgba(150,160,170,.3)'; ctx.beginPath(); ctx.ellipse(w.x, w.y + 8, 12, 6, 0, 0, 7); ctx.fill();
       ctx.fillStyle = on ? '#31e0ff' : '#9aa4ad'; ctx.beginPath(); ctx.moveTo(w.x, w.y - 18 + bob); ctx.lineTo(w.x + 7, w.y - 6 + bob); ctx.lineTo(w.x, w.y + 4 + bob); ctx.lineTo(w.x - 7, w.y - 6 + bob); ctx.closePath(); ctx.fill();
     });
-    // ボート
-    game.boats.forEach(b => {
+    game.boats.forEach(b => { // 小型ボート
       ctx.fillStyle = '#a0652b'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 20, 11, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#c98a4b'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 14, 6, 0, 0, 7); ctx.fill();
     });
-    if (game.big) { // 大型ボート
-      const B = Wd.BIG_BOAT;
+    if (game.big && area.bigBoat) { // 大型ボート
+      const B = area.bigBoat;
       ctx.fillStyle = '#e9eef5'; ctx.beginPath(); ctx.ellipse(B.x, B.y, 64, 26, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = '#4a6b8a'; ctx.lineWidth = 3; ctx.stroke();
       ctx.fillStyle = '#ff8a5c'; ctx.fillRect(B.x - 18, B.y - 40, 30, 22); ctx.fillStyle = '#fff'; ctx.fillRect(B.x - 12, B.y - 34, 8, 8); ctx.fillRect(B.x, B.y - 34, 8, 8);
@@ -117,12 +134,12 @@
     // プレイヤー
     const px = game.x, py = game.y, f = game.face;
     ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(px, py + 9, 9, 4, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#ffd36e'; ctx.beginPath(); ctx.arc(px, py + 1, 9, 0, 7); ctx.fill();            // 体
-    ctx.fillStyle = '#ffe6cf'; ctx.beginPath(); ctx.arc(px, py - 7, 8, 0, 7); ctx.fill();            // 頭
-    ctx.fillStyle = '#e8727a'; ctx.beginPath(); ctx.arc(px, py - 10, 8, Math.PI, 0); ctx.fill();     // 帽子
+    ctx.fillStyle = '#ffd36e'; ctx.beginPath(); ctx.arc(px, py + 1, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffe6cf'; ctx.beginPath(); ctx.arc(px, py - 7, 8, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e8727a'; ctx.beginPath(); ctx.arc(px, py - 10, 8, Math.PI, 0); ctx.fill();
     ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(px + f.x * 3 - 2.5, py - 6 + f.y * 2, 1.4, 0, 7); ctx.arc(px + f.x * 3 + 2.5, py - 6 + f.y * 2, 1.4, 0, 7); ctx.fill();
     if (fs.phase === 'fight' && Math.floor(t * 4) % 2 === 0) { ctx.fillStyle = '#ff3b3b'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', px, py - 24); ctx.textAlign = 'start'; }
-    // 時刻の色味
+    // 時刻・天気の色味
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const tn = tint(state.clock); if (tn) { ctx.fillStyle = tn; ctx.fillRect(0, 0, cw, ch); }
     if (state.weather === 'rainy') { ctx.strokeStyle = 'rgba(200,220,255,.5)'; ctx.lineWidth = 1; ctx.beginPath();

@@ -3,9 +3,11 @@
 // size: [最小cm, 最大cm]  difficulty: 1(易)〜5(難)  price: 基本売値(コイン)
 (function (root) {
   const LOCATIONS = [
-    { id: 'stream',   name: '渓流',       desc: '澄んだ水の山あいの川。',   minPower: 1 },
-    { id: 'lake',     name: '湖・野池',   desc: '穏やかな淡水の湖。',       minPower: 1 },
-    { id: 'harbor',   name: '砂浜',       desc: '砂浜から海へ投げて釣る。', minPower: 2 },
+    { id: 'stream',   name: '渓流',       desc: '澄んだ水の山あいの川。',     minPower: 1 },
+    { id: 'lake',     name: '池',         desc: '穏やかな淡水の池。',         minPower: 1 },
+    { id: 'sand',     name: '砂浜',       desc: '日本の海岸。砂浜から海へ投げて釣る。', minPower: 2 },
+    { id: 'amazon',   name: 'アマゾン川', desc: '密林を流れる南米の大河。',   minPower: 3 },
+    { id: 'tropical', name: 'ビーチ',     desc: '南国リゾートの透き通る海。', minPower: 3 },
     { id: 'offshore', name: '沖合',       desc: '大型ボートで出る外洋（ホテルの掲示板の広告から）。', minPower: 4 },
   ];
 
@@ -26,10 +28,12 @@
     { id: 'worm',     name: 'ワーム',         price: 220, desc: '柔らかい素材のルアー。' },
     { id: 'egi',      name: 'エギ',           price: 400, desc: 'イカ釣り専用の和製ルアー。' },
     { id: 'jig',      name: 'メタルジグ',     price: 600, desc: '金属製の重いルアー。沖の青物向け。' },
+    { id: 'popper',   name: 'ポッパー',       price: 500, desc: '水面でポコポコ音を立てるルアー。大型肉食魚向け。' },
+    { id: 'ebi',      name: '生きエビ',       price: 150, desc: '大型魚も好む生き餌。' },
   ];
 
   // ルアー（巻いて誘う）か、餌（止めて待つ）か
-  const LURES = ['minnow', 'spinner', 'worm', 'egi', 'jig'];
+  const LURES = ['minnow', 'spinner', 'worm', 'egi', 'jig', 'popper'];
   BAITS.forEach(b => { b.kind = LURES.includes(b.id) ? 'lure' : 'bait'; });
 
   const f = (id, name, sci, locs, rarity, size, baits, difficulty, price) =>
@@ -51,20 +55,37 @@
     f('raigyo',   'ライギョ',       'Channa argus',               ['lake'],   'rare',      [40, 90],  ['worm'],               4, 240),
     f('ito',      'イトウ',         'Hucho perryi',               ['lake'],   'legendary', [80, 150], ['minnow'],             5, 1200),
     // 港・堤防
-    f('aji',      'マアジ',         'Trachurus japonicus',        ['harbor'], 'common',    [12, 30],  ['okiami', 'aoimushi'], 1, 40),
-    f('iwashi',   'マイワシ',       'Sardinops melanostictus',    ['harbor'], 'common',    [10, 22],  ['okiami'],             1, 30),
-    f('saba',     'マサバ',         'Scomber japonicus',          ['harbor'], 'common',    [20, 45],  ['okiami', 'jig'],      2, 60),
-    f('mebaru',   'メバル',         'Sebastes inermis',           ['harbor'], 'uncommon',  [12, 28],  ['aoimushi', 'worm'],   2, 110),
-    f('kasago',   'カサゴ',         'Sebastiscus marmoratus',     ['harbor'], 'uncommon',  [12, 30],  ['aoimushi', 'worm'],   2, 120),
-    f('kisu',     'シロギス',       'Sillago japonica',           ['harbor'], 'uncommon',  [14, 28],  ['aoimushi'],           2, 100),
-    f('kurodai',  'クロダイ',       'Acanthopagrus schlegelii',   ['harbor'], 'rare',      [25, 55],  ['okiami', 'aoimushi'], 4, 260),
-    f('aori',     'アオリイカ',     'Sepioteuthis lessoniana',    ['harbor'], 'rare',      [20, 45],  ['egi'],                4, 280),
+    f('aji',      'マアジ',         'Trachurus japonicus',        ['sand'], 'common',    [12, 30],  ['okiami', 'aoimushi'], 1, 40),
+    f('iwashi',   'マイワシ',       'Sardinops melanostictus',    ['sand'], 'common',    [10, 22],  ['okiami'],             1, 30),
+    f('saba',     'マサバ',         'Scomber japonicus',          ['sand'], 'common',    [20, 45],  ['okiami', 'jig'],      2, 60),
+    f('mebaru',   'メバル',         'Sebastes inermis',           ['sand'], 'uncommon',  [12, 28],  ['aoimushi', 'worm'],   2, 110),
+    f('kasago',   'カサゴ',         'Sebastiscus marmoratus',     ['sand'], 'uncommon',  [12, 30],  ['aoimushi', 'worm'],   2, 120),
+    f('kisu',     'シロギス',       'Sillago japonica',           ['sand'], 'uncommon',  [14, 28],  ['aoimushi'],           2, 100),
+    f('kurodai',  'クロダイ',       'Acanthopagrus schlegelii',   ['sand'], 'rare',      [25, 55],  ['okiami', 'aoimushi'], 4, 260),
+    f('aori',     'アオリイカ',     'Sepioteuthis lessoniana',    ['sand'], 'rare',      [20, 45],  ['egi'],                4, 280),
     // 沖合
     f('madai',    'マダイ',         'Pagrus major',               ['offshore'], 'uncommon', [30, 80], ['okiami', 'jig'],      3, 350),
     f('hirame',   'ヒラメ',         'Paralichthys olivaceus',     ['offshore'], 'rare',     [40, 90], ['minnow', 'jig'],      4, 500),
     f('buri',     'ブリ',           'Seriola quinqueradiata',     ['offshore'], 'rare',     [60, 100],['jig'],                4, 600),
     f('katsuo',   'カツオ',         'Katsuwonus pelamis',         ['offshore'], 'uncommon', [40, 80], ['jig'],                3, 300),
     f('kuromaguro','クロマグロ',    'Thunnus orientalis',         ['offshore'], 'legendary',[120,280],['jig'],                5, 3000),
+    // アマゾン川
+    f('piranha',  'ピラニア',       'Pygocentrus nattereri',      ['amazon'], 'common',    [15, 35],  ['minnow', 'ebi'],      2, 70),
+    f('tambaqui', 'タンバキ',       'Colossoma macropomum',       ['amazon'], 'uncommon',  [40, 90],  ['worm', 'neriesa'],    3, 180),
+    f('peacock',  'ピーコックバス', 'Cichla temensis',            ['amazon'], 'rare',      [30, 70],  ['minnow', 'popper'],   4, 280),
+    f('arowana',  'シルバーアロワナ','Osteoglossum bicirrhosum',  ['amazon'], 'rare',      [50, 100], ['popper', 'minnow'],   4, 320),
+    f('redtail',  'レッドテールキャット','Phractocephalus hemioliopterus',['amazon'],'rare',[60, 130], ['ebi', 'mimizu'],      4, 350),
+    f('piraiba',  'ピライーバ',     'Brachyplatystoma filamentosum',['amazon'], 'rare',    [90, 200], ['ebi'],                5, 480),
+    f('arapaima', 'ピラルク',       'Arapaima gigas',             ['amazon'], 'legendary', [150, 300],['jig', 'ebi'],         5, 3500),
+    // ビーチ（南国）
+    f('sumeji',   'スズメダイ',     'Abudefduf vaigiensis',       ['tropical'], 'common',  [8, 18],   ['okiami', 'aoimushi'], 1, 25),
+    f('dazu',     'ダツ',           'Tylosurus crocodilus',       ['tropical'], 'common',  [50, 100], ['minnow', 'popper'],   2, 80),
+    f('hamafue',  'ハマフエフキ',   'Lethrinus nebulosus',        ['tropical'], 'uncommon',[30, 70],  ['okiami', 'ebi'],      3, 200),
+    f('barracuda','オニカマス',     'Sphyraena barracuda',        ['tropical'], 'uncommon',[50, 120], ['minnow', 'popper'],   3, 220),
+    f('omonhata', 'オオモンハタ',   'Epinephelus areolatus',      ['tropical'], 'rare',    [25, 60],  ['worm', 'ebi'],        4, 300),
+    f('isomaguro','イソマグロ',     'Gymnosarda unicolor',        ['tropical'], 'rare',    [70, 150], ['jig'],                5, 520),
+    f('gt',       'ロウニンアジ',   'Caranx ignobilis',           ['tropical'], 'rare',    [60, 150], ['popper', 'jig'],      5, 650),
+    f('napoleon', 'ナポレオンフィッシュ','Cheilinus undulatus',    ['tropical'], 'legendary',[100, 200],['ebi', 'okiami'],     5, 2800),
   ];
 
   // 時間帯・天気の仕組み。魚ごとの好み（合うと出やすい）。
@@ -91,6 +112,14 @@
     madai: { times: [M], weather: [C] },       hirame: { times: [M], weather: [C] },
     buri: { times: [M], weather: [C, R] },     katsuo: { times: [N], weather: [S] },
     kuromaguro: { times: [E], weather: [C] },
+    piranha: { times: [N], weather: [S] },     tambaqui: { times: [M, E], weather: [C] },
+    peacock: { times: [M], weather: [S] },     arowana: { times: [E, G], weather: [C, R] },
+    redtail: { times: [G], weather: [R] },     piraiba: { times: [G], weather: [R, C] },
+    arapaima: { times: [M], weather: [C] },    sumeji: { times: [N], weather: [S] },
+    dazu: { times: [M], weather: [S] },        hamafue: { times: [N, E], weather: [C] },
+    barracuda: { times: [E], weather: [C] },   omonhata: { times: [G], weather: [C] },
+    isomaguro: { times: [E], weather: [S, C] },gt: { times: [M], weather: [S] },
+    napoleon: { times: [N], weather: [S] },
   };
   FISH.forEach(fi => { fi.times = HABITS[fi.id].times; fi.weather = HABITS[fi.id].weather; });
 
