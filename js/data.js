@@ -63,6 +63,33 @@
     f('kuromaguro','クロマグロ',    'Thunnus orientalis',         ['offshore'], 'legendary',[120,280],['jig'],                5, 3000),
   ];
 
-  root.GameData = { LOCATIONS, RODS, BAITS, FISH };
+  // 時間帯・天気の仕組み。魚ごとの好み（合うと出やすい）。
+  const TIMES = [
+    { id: 'morning', name: '朝' }, { id: 'noon', name: '昼' },
+    { id: 'evening', name: '夕' }, { id: 'night', name: '夜' },
+  ];
+  const WEATHERS = [
+    { id: 'sunny', name: '晴れ', weight: 5 }, { id: 'cloudy', name: '曇り', weight: 3 },
+    { id: 'rainy', name: '雨', weight: 2 },
+  ];
+  const M = 'morning', N = 'noon', E = 'evening', G = 'night', S = 'sunny', C = 'cloudy', R = 'rainy';
+  const HABITS = {
+    iwana: { times: [M, E], weather: [C, R] }, yamame: { times: [M], weather: [S, C] },
+    amago: { times: [M, E], weather: [C] },    nijimasu: { times: [N], weather: [S] },
+    kawamutsu: { times: [N], weather: [S] },   bass: { times: [M, E], weather: [C] },
+    bluegill: { times: [N], weather: [S] },    koi: { times: [N], weather: [S, C] },
+    herabuna: { times: [M], weather: [C] },    wakasagi: { times: [M], weather: [C] },
+    raigyo: { times: [E], weather: [R] },      ito: { times: [G], weather: [R, C] },
+    aji: { times: [E, G], weather: [C] },      iwashi: { times: [M], weather: [S] },
+    saba: { times: [M], weather: [C] },        mebaru: { times: [G], weather: [C, R] },
+    kasago: { times: [G], weather: [C, R] },   kisu: { times: [N], weather: [S] },
+    kurodai: { times: [G], weather: [R] },     aori: { times: [E, G], weather: [C] },
+    madai: { times: [M], weather: [C] },       hirame: { times: [M], weather: [C] },
+    buri: { times: [M], weather: [C, R] },     katsuo: { times: [N], weather: [S] },
+    kuromaguro: { times: [E], weather: [C] },
+  };
+  FISH.forEach(fi => { fi.times = HABITS[fi.id].times; fi.weather = HABITS[fi.id].weather; });
+
+  root.GameData = { LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
   if (typeof module !== 'undefined') module.exports = root.GameData;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -25,4 +25,9 @@ s.location = 'offshore'; assert(!C.canFish(s));
 const fi = D.FISH[0]; const r = C.recordCatch(s, fi, 20); assert(r.isNew && s.coins > 0);
 assert(!C.recordCatch(s, fi, 10).isNew);
 s.coins = 300; assert(C.buy(s, 'rod', 'lure') && !C.buy(s, 'rod', 'lure') && !C.buy(s, 'rod', 'fune'));
+// 時間帯・天気で出現率が変わる／時間は一巡する
+const st = C.newState(); st.location = 'harbor'; st.bait = 'mimizu';
+const rate = (t, w) => { st.time = t; st.weather = w; let n = 0; for (let i = 0; i < 6000; i++) if (C.rollFish(st).id === 'mebaru') n++; return n; };
+assert(rate('night', 'rainy') > rate('noon', 'sunny') * 2);
+const t0 = st.time; for (let i = 0; i < 4; i++) C.advance(st); assert(st.time === t0);
 console.log('OK', C.progress(s));

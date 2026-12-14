@@ -45,7 +45,8 @@
     cancelAnimationFrame(raf); $('meter').hidden = true;
     const ok = current.pos >= current.start && current.pos <= current.start + current.width;
     phase = 'idle'; $('btn-action').textContent = 'キャスト';
-    if (!ok) { setMessage('逃げられた…'); return; }
+    C.advance(state);
+    if (!ok) { save(); render(); setMessage('逃げられた…'); return; }
     const { fish, size } = current, r = C.recordCatch(state, fish, size);
     save(); render();
     setMessage(fish.name + ' ' + size + 'cm を釣った！');
@@ -79,7 +80,8 @@
       const e = state.book[f.id], d = document.createElement('div');
       d.className = 'card rarity-' + f.rarity + (e ? '' : ' unknown');
       d.textContent = e
-        ? `${f.name}（${f.sci}） ${RARITY_JA[f.rarity]} / 釣った数 ${e.count} / 最大 ${e.maxSize}cm / ${f.locs.map(l => C.byId(D.LOCATIONS, l).name).join('・')}`
+        ? `${f.name}（${f.sci}） ${RARITY_JA[f.rarity]} / 釣った数 ${e.count} / 最大 ${e.maxSize}cm / ${f.locs.map(l => C.byId(D.LOCATIONS, l).name).join('・')}
+          / 好む時間 ${f.times.map(t => C.byId(D.TIMES, t).name).join('・')} / 好む天気 ${f.weather.map(t => C.byId(D.WEATHERS, t).name).join('・')}`
         : '？？？（未発見）';
       $('book-list').appendChild(d);
     });
@@ -101,6 +103,7 @@
   function render() {
     const p = C.progress(state);
     $('coins').textContent = state.coins + ' コイン'; $('progress').textContent = `図鑑 ${p.caught}/${p.total}`;
+    $('env').textContent = C.byId(D.TIMES, state.time).name + ' / ' + C.byId(D.WEATHERS, state.weather).name;
     renderSelectors(); renderBook(); renderShop();
   }
 

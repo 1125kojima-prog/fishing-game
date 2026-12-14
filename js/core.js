@@ -2,7 +2,9 @@
 (function (root) {
   const D = root.GameData || require('./data.js');
   const RARITY_WEIGHT = { common: 60, uncommon: 25, rare: 12, legendary: 3 };
-  const BAIT_BONUS = 3; // 好みの餌なら出現率3倍
+  const BAIT_BONUS = 3;      // 好みの餌なら出現率3倍
+  const TIME_BONUS = 2;      // 好みの時間帯なら2倍
+  const WEATHER_BONUS = 1.5; // 好みの天気なら1.5倍
 
   const byId = (list, id) => list.find(x => x.id === id);
 
@@ -11,6 +13,7 @@
       coins: 0,
       ownedRods: ['keiryu'], ownedBaits: ['mimizu'],
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
+      time: 'morning', weather: 'sunny',
       book: {}, // fishId -> { count, maxSize }
     };
   }
@@ -22,7 +25,9 @@
   function fishWeights(s) {
     return D.FISH.filter(fi => fi.locs.includes(s.location)).map(fi => ({
       fish: fi,
-      w: RARITY_WEIGHT[fi.rarity] * (fi.baits.includes(s.bait) ? BAIT_BONUS : 1),
+      w: RARITY_WEIGHT[fi.rarity] * (fi.baits.includes(s.bait) ? BAIT_BONUS : 1)
+        * (fi.times.includes(s.time) ? TIME_BONUS : 1)
+        * (fi.weather.includes(s.weather) ? WEATHER_BONUS : 1),
     }));
   }
 
@@ -66,9 +71,19 @@
     return true;
   }
 
+  // 1回の釣りが終わるごとに時間が進み、天気は変わることがある
+  function advance(s, rng = Math.random) {
+    const i = D.TIMES.findIndex(t => t.id === s.time);
+    s.time = D.TIMES[(i + 1) % D.TIMES.length].id;
+    if (rng() < 0.5) {
+      let r = rng() * D.WEATHERS.reduce((a, w) => a + w.weight, 0);
+      for (const w of D.WEATHERS) { r -= w.weight; if (r <= 0) { s.weather = w.id; break; } }
+    }
+  }
+
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
 
   root.GameCore = { newState, rodOf, locOf, canFish, fishWeights, rollFish, rollSize,
-    hitZoneWidth, sellPrice, recordCatch, buy, progress, byId };
+    hitZoneWidth, sellPrice, recordCatch, buy, advance, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);
