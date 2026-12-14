@@ -10,7 +10,8 @@
 
   let state = load();
   function load() {
-    try { const s = Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' }; return s; }
+    try { const s = Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
+      ['nohat', 'cap', 'vest', 'jeans', 'boots'].forEach(id => { if (!s.ownedClothes.includes(id)) s.ownedClothes.push(id); }); return s; }
     catch (e) { return C.newState(); }
   }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -405,6 +406,13 @@
       const b = document.createElement('button'); b.textContent = state.ownedBike ? '所持済み' : C.BIKE_PRICE + 'コイン'; b.disabled = state.ownedBike || state.coins < C.BIKE_PRICE;
       b.onclick = () => { if (C.buyBike(state)) { save(); renderAll(); renderHud(); say('バイクを買った！ ホテルの横に止めてある', 5); } };
       d.appendChild(b); $('shop-list').appendChild(d); }
+    // ウェア（服）: 部位ごとに並べる。買ったらバッグの「服」かクローゼットで着がえ
+    ['hat', 'top', 'bottom', 'shoes'].forEach(slot => D.CLOTHES.filter(c => c.slot === slot && c.price > 0).forEach(c => {
+      const d = document.createElement('div'); d.className = 'card'; const sw = document.createElement('span'); sw.className = 'bag-chip'; sw.style.display = 'inline-block'; sw.style.marginRight = '6px'; sw.style.background = '#' + c.color.toString(16).padStart(6, '0');
+      d.appendChild(sw); d.appendChild(document.createTextNode(`[ウェア・${D.SLOT_NAME[slot]}] ${c.name} `));
+      const owned = state.ownedClothes.includes(c.id), b = document.createElement('button'); b.textContent = owned ? '所持済み' : c.price + 'コイン'; b.disabled = owned || state.coins < c.price;
+      b.onclick = () => { if (C.buyCloth(state, c.id)) { C.wear(state, c.id); save(); renderAll(); renderHud(); say(c.name + ' を買って着てみた！', 4); } };
+      d.appendChild(b); $('shop-list').appendChild(d); }));
     // ルアーは種類ごとに1枚にまとめ、色ごとのボタンで買う
     D.BAITS.filter(b => b.kind === 'lure' && b.family === b.id).forEach(base => {
       const d = document.createElement('div'); d.className = 'card';
@@ -433,7 +441,7 @@
   });
   // ---------- バッグ（所持品をカテゴリーごとに見る・装備する）----------
   let bagTab = 'rod';
-  const BAG_TABS = [['rod', '竿'], ['bait', '餌'], ['lure', 'ルアー'], ['fish', 'クーラーの魚']];
+  const BAG_TABS = [['rod', '竿'], ['bait', '餌'], ['lure', 'ルアー'], ['wear', '服'], ['fish', 'クーラーの魚']];
   function renderBag() {
     const tabs = $('bag-tabs'), body = $('bag-body'); tabs.innerHTML = ''; body.innerHTML = '';
     BAG_TABS.forEach(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.classList.toggle('active', id === bagTab); b.onclick = () => { bagTab = id; renderBag(); }; tabs.appendChild(b); });
@@ -444,6 +452,10 @@
     if (bagTab === 'rod') D.RODS.filter(r => state.ownedRods.includes(r.id)).forEach(r => item(r.name + ' — ' + r.desc, state.rod === r.id, null, () => { if (!idle) return; state.rod = r.id; save(); renderBag(); }));
     else if (bagTab === 'bait') D.BAITS.filter(b => b.kind === 'bait' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '（対応サイズ ' + b.size + '）— ' + b.desc, state.bait === b.id, null, () => { if (idle) setBait(b.id); renderBag(); }));
     else if (bagTab === 'lure') D.BAITS.filter(b => b.kind === 'lure' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '（対応サイズ ' + b.size + '）', state.bait === b.id, b.hex, () => { if (idle) setBait(b.id); renderBag(); }));
+    else if (bagTab === 'wear') {
+      ['hat', 'top', 'bottom', 'shoes'].forEach(slot => { const h = document.createElement('h3'); h.textContent = D.SLOT_NAME[slot]; h.style.margin = '8px 0 2px'; body.appendChild(h);
+        D.CLOTHES.filter(c => c.slot === slot && state.ownedClothes.includes(c.id)).forEach(c => item(c.name, state.outfit[slot] === c.id, c.color != null ? '#' + c.color.toString(16).padStart(6, '0') : null, () => { if (C.wear(state, c.id)) { save(); renderBag(); } })); });
+    }
     else {
       if (!state.cooler.length) body.textContent = 'クーラーは空です。';
       const by = {}; state.cooler.forEach(c => { (by[c.id] = by[c.id] || []).push(c.size); });
@@ -532,6 +544,11 @@
   // カメラは勝手には回らない。キャラは歩く向きを向き、キャストするときだけカメラの正面を向く。Q/E でも回せる。
   if (use3d) {
     let od = null, lx = 0, ly = 0;
+    cv.addEventListener('wheel', e => { e.preventDefault(); R3.zoom(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
+    const touches = new Map(); let pinch = 0;
+    cv.addEventListener('pointerdown', e => { touches.set(e.pointerId, [e.clientX, e.clientY]); }, true);
+    cv.addEventListener('pointermove', e => { if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, [e.clientX, e.clientY]); if (touches.size === 2) { const [p, q] = [...touches.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (pinch) R3.zoom(pinch / d); pinch = d; } }, true);
+    const tEnd = e => { touches.delete(e.pointerId); pinch = 0; }; cv.addEventListener('pointerup', tEnd, true); cv.addEventListener('pointercancel', tEnd, true);
     cv.addEventListener('pointerdown', e => { if (paused() || od !== null) return; od = e.pointerId; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', e => { if (e.pointerId !== od) return; R3.orbit(-(e.clientX - lx) * 0.0055, (e.clientY - ly) * 0.0045); lx = e.clientX; ly = e.clientY; });
     const end = e => { if (e.pointerId === od) od = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);

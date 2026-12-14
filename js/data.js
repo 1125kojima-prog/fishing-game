@@ -182,6 +182,29 @@
     bora: { times: [N], weather: [S, C] },     karei: { times: [E], weather: [C] },
     suzuki: { times: [G, E], weather: [R, C] },
   };
+  // 服（釣具屋のウェアコーナー）。slot: hat/top/bottom/shoes。style で形、color/color2 で色が決まる
+  const CLOTHES = [
+    { id: 'nohat',   slot: 'hat', name: 'なし',               price: 0,    style: 'none' },
+    { id: 'cap',     slot: 'hat', name: 'ベースボールキャップ', price: 0,    style: 'cap', color: 0xe8727a, color2: 0xffffff },
+    { id: 'cap_navy',slot: 'hat', name: 'ネイビーキャップ',   price: 250,  style: 'cap', color: 0x2f3f6a, color2: 0xf2b84b },
+    { id: 'bucket',  slot: 'hat', name: 'バケットハット',     price: 300,  style: 'bucket', color: 0xc9b48a },
+    { id: 'straw',   slot: 'hat', name: '麦わら帽子',         price: 400,  style: 'straw', color: 0xf2d27a, color2: 0xe0503a },
+    { id: 'beanie',  slot: 'hat', name: 'ニット帽',           price: 350,  style: 'beanie', color: 0x5cc97a, color2: 0xffffff },
+    { id: 'vest',    slot: 'top', name: 'フィッシングベスト', price: 0,    style: 'vest', color: 0xffffff, color2: 0xf2b84b, sleeve: 'short' },
+    { id: 'tee',     slot: 'top', name: 'Tシャツ（空色）',    price: 200,  style: 'tee', color: 0x7cc8f6, collar: 0xffffff, sleeve: 'short' },
+    { id: 'border',  slot: 'top', name: 'マリンボーダー',     price: 450,  style: 'tee', tex: 'border', color: 0xffffff, color2: 0x2f5fb0, collar: 0x2f5fb0, sleeve: 'long' },
+    { id: 'aloha',   slot: 'top', name: 'アロハシャツ',       price: 500,  style: 'tee', tex: 'aloha', color: 0x2fa7a0, color2: 0xffffff, collar: 0xffffff, sleeve: 'short' },
+    { id: 'hoodie',  slot: 'top', name: 'パーカー',           price: 600,  style: 'hoodie', color: 0xff8a5c, color2: 0xe86a3c, sleeve: 'long' },
+    { id: 'jacket',  slot: 'top', name: 'フィッシングジャケット', price: 900, style: 'jacket', color: 0x3a3a52, color2: 0x2f7fd0, sleeve: 'long' },
+    { id: 'jeans',   slot: 'bottom', name: 'デニム',          price: 0,    style: 'long', color: 0x3c6fb5 },
+    { id: 'shorts',  slot: 'bottom', name: 'ハーフパンツ',    price: 300,  style: 'shorts', color: 0xc9b48a },
+    { id: 'cargo',   slot: 'bottom', name: 'カーゴパンツ',    price: 450,  style: 'cargo', color: 0x6b7a4a, color2: 0x5a6a3a },
+    { id: 'waders',  slot: 'bottom', name: 'ウェーダー',      price: 1200, style: 'waders', color: 0x4a5a3a },
+    { id: 'boots',   slot: 'shoes', name: 'ブーツ',           price: 0,    style: 'boots', color: 0x5a3b22 },
+    { id: 'sneaker', slot: 'shoes', name: 'スニーカー',       price: 300,  style: 'sneaker', color: 0xffffff, color2: 0xe8727a },
+    { id: 'sandals', slot: 'shoes', name: 'ビーチサンダル',   price: 200,  style: 'sandals', color: 0x7a5a3a, color2: 0x2fa7a0 },
+  ];
+  const SLOT_NAME = { hat: '帽子', top: 'トップス', bottom: 'ボトムス', shoes: 'くつ' };
   // ルアーのカラー（実在ルアーに多い定番色の系統。時間帯・天気で効きが変わる）
   const COLORS = [
     { id: 'chart',  name: 'チャート',   hex: '#d4ff3a', times: [],        weather: ['rainy', 'cloudy'] },
@@ -205,6 +228,6 @@
     add.forEach(x => { if (!fi.baits.includes(x)) fi.baits.push(x); }); });
   FISH.forEach(fi => { fi.times = HABITS[fi.id].times; fi.weather = HABITS[fi.id].weather; });
 
-  root.GameData = { LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
+  root.GameData = { CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
   if (typeof module !== 'undefined') module.exports = root.GameData;
 })(typeof window !== 'undefined' ? window : globalThis);

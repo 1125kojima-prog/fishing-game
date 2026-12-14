@@ -265,42 +265,125 @@
     return { group, board, wps, water };
   }
 
-  // ===== プレイヤー（トゥーン調の3Dキャラ）と竿・リール =====
-  const P = { root: null };
-  function buildPlayer() {
-    const root3 = new THREE.Group(), body = new THREE.Group(); body.position.y = 0.5; root3.add(body);
-    const skin = 0xffe0c4, vest = 0xffd36e, pants = 0x3c6fb5, capC = 0xe8727a;
-    const mkLeg = x => { const l = new THREE.Group(); l.position.set(x, 0, 0); const m = part(new THREE.CapsuleGeometry(0.085, 0.3, 4, 8), pants); m.position.y = -0.24; l.add(m); const boot = part(new THREE.SphereGeometry(0.1, 8, 6), 0x5a3b22); boot.position.set(0, -0.46, 0.03); boot.scale.set(1, 0.7, 1.3); l.add(boot); body.add(l); return l; };
-    P.legL = mkLeg(-0.1); P.legR = mkLeg(0.1);
-    const torso = part(new THREE.CapsuleGeometry(0.19, 0.26, 4, 10), vest); torso.position.y = 0.3; body.add(torso); P.torso = torso;
-    const belt = part(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 12), 0x5a3b22, { outline: false }); belt.position.y = 0.08; body.add(belt);
-    const pack = part(new THREE.BoxGeometry(0.3, 0.26, 0.16), 0x4aa3df); pack.position.set(0, 0.34, -0.24); body.add(pack);   // クーラーボックス
-    const head = new THREE.Group(); head.position.y = 0.78; body.add(head); P.head = head;
-    const face = part(new THREE.SphereGeometry(0.27, 16, 12), skin); head.add(face);
-    const hair = part(new THREE.SphereGeometry(0.285, 16, 12), 0x6b4a2f); hair.position.set(0, 0.02, -0.05); head.add(hair);
-    const cap = part(new THREE.SphereGeometry(0.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), capC); cap.position.y = 0.06; head.add(cap);
-    const brim = part(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 14, 1, false, -Math.PI / 2, Math.PI), capC); brim.rotation.x = 0; brim.position.set(0, 0.08, 0.2); head.add(brim);
-    [-0.1, 0.1].forEach(x => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0x222233 })); e.position.set(x, -0.02, 0.255); e.scale.set(1, 1.4, 0.6); head.add(e);
-      const bl = new THREE.Mesh(new THREE.CircleGeometry(0.045, 10), new THREE.MeshBasicMaterial({ color: 0xff9aa2, transparent: true, opacity: 0.7 })); bl.position.set(x * 1.6, -0.1, 0.245); head.add(bl); });
-    const mkArm = x => { const a = new THREE.Group(); a.position.set(x, 0.5, 0); const m = part(new THREE.CapsuleGeometry(0.06, 0.24, 4, 8), vest); m.position.y = -0.16; a.add(m); const hand = part(new THREE.SphereGeometry(0.065, 8, 6), skin); hand.position.y = -0.36; a.add(hand); body.add(a); return a; };
-    P.armL = mkArm(-0.26); P.armR = mkArm(0.26);
-    // --- 竿とリール ---
-    const rod = new THREE.Group(); rod.position.set(0.26, 0.2, 0.12); body.add(rod); P.rod = rod;
-    const grip = part(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 8), 0x2b2b3a); grip.rotation.x = Math.PI / 2; grip.position.z = 0.04; rod.add(grip);
-    const reel = new THREE.Group(); reel.position.set(0, -0.07, 0.12); rod.add(reel);
-    const rb = part(new THREE.CylinderGeometry(0.065, 0.065, 0.1, 14), 0xd8dde6); rb.rotation.z = Math.PI / 2; reel.add(rb);
-    const spin = new THREE.Group(); spin.position.set(0.08, 0, 0); reel.add(spin); P.spin = spin;
-    const arm = part(new THREE.BoxGeometry(0.02, 0.02, 0.15), 0x9aa4b0, { outline: false }); arm.position.z = 0.075; spin.add(arm);
-    const knob = part(new THREE.SphereGeometry(0.03, 8, 6), 0xff5a5a, { outline: false }); knob.position.set(0.02, 0, 0.15); spin.add(knob);
-    const N = 7, len = 0.3; P.segs = []; let parent = rod, z = 0.38;
+  // ===== プレイヤー（原神のようなアニメ調の3Dキャラ。約5.5頭身）と竿・リール =====
+  // outfit: { hat, top, bottom, shoes }（GameData.CLOTHES の id）。服を着がえるとモデルを作り直す
+  const P = { root: null, key: '' };
+  function faceTexture(eye) {
+    return canvasTex(256, 128, (x, w, h) => {
+      x.clearRect(0, 0, w, h);
+      const drawEye = cx => {
+        const cy = 60, k = 1.45;
+        x.fillStyle = '#ffffff'; x.beginPath(); x.ellipse(cx, cy, 16 * k, 21 * k, 0, 0, Math.PI * 2); x.fill();
+        const g = x.createLinearGradient(0, cy - 20 * k, 0, cy + 20 * k); g.addColorStop(0, '#141a33'); g.addColorStop(0.5, eye); g.addColorStop(1, '#d8f6ff');
+        x.fillStyle = g; x.beginPath(); x.ellipse(cx, cy + 3, 13 * k, 18 * k, 0, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#0e1222'; x.beginPath(); x.ellipse(cx, cy + 2, 6 * k, 9 * k, 0, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#ffffff'; x.beginPath(); x.ellipse(cx - 6 * k, cy - 8 * k, 5 * k, 6 * k, -0.3, 0, Math.PI * 2); x.fill(); x.beginPath(); x.arc(cx + 6 * k, cy + 9 * k, 2.8 * k, 0, Math.PI * 2); x.fill();
+        x.strokeStyle = '#1e1414'; x.lineCap = 'round'; x.lineWidth = 8; x.beginPath(); x.ellipse(cx, cy + 3, 17 * k, 21 * k, 0, Math.PI * 1.06, Math.PI * 1.94); x.stroke();   // まつげ（上の太い線）
+        x.lineWidth = 4; x.beginPath(); x.moveTo(cx + 15 * k, cy - 12 * k); x.lineTo(cx + 22 * k, cy - 17 * k); x.stroke();
+        x.lineWidth = 2.5; x.strokeStyle = 'rgba(60,30,30,0.6)'; x.beginPath(); x.ellipse(cx, cy + 3, 15 * k, 20 * k, 0, Math.PI * 0.25, Math.PI * 0.75); x.stroke();
+      };
+      drawEye(78); drawEye(178);
+      x.fillStyle = 'rgba(255,120,130,0.4)'; [52, 204].forEach(cx => { x.beginPath(); x.ellipse(cx, 104, 16, 8, 0, 0, Math.PI * 2); x.fill(); });
+      x.strokeStyle = '#a0484a'; x.lineWidth = 3.5; x.lineCap = 'round'; x.beginPath(); x.moveTo(118, 114); x.quadraticCurveTo(128, 121, 138, 114); x.stroke();
+    });
+  }
+  function buildPlayer(outfit) {
+    const D = root.GameData, C = (slot, def) => (D.CLOTHES || []).find(c => c.id === (outfit && outfit[slot])) || (D.CLOTHES || []).find(c => c.id === def) || {};
+    const hat = C('hat', 'cap'), top = C('top', 'vest'), bot = C('bottom', 'jeans'), shoes = C('shoes', 'boots');
+    const skin = 0xffe3cc, hairC = 0x5a3a28, HIP = 0.8;
+    const root3 = new THREE.Group(), body = new THREE.Group(); body.position.y = HIP; root3.add(body);
+    // --- 脚（太もも＋すね＋くつ）---
+    const longBottom = bot.style !== 'shorts';
+    const mkLeg = x => {
+      const l = new THREE.Group(); l.position.set(x, -0.02, 0); body.add(l);
+      const th = part(new THREE.CapsuleGeometry(0.075, 0.24, 4, 10), bot.color); th.position.y = -0.18; l.add(th);
+      const knee = new THREE.Group(); knee.position.y = -0.38; l.add(knee);
+      const sh = part(new THREE.CapsuleGeometry(0.06, 0.24, 4, 10), longBottom ? bot.color : skin); sh.position.y = -0.17; knee.add(sh);
+      if (bot.style === 'cargo') { const pk = part(new THREE.BoxGeometry(0.06, 0.1, 0.1), bot.color2, { outline: false }); pk.position.set(x > 0 ? 0.07 : -0.07, -0.2, 0); l.add(pk); }
+      const boot = shoes.style === 'sandals' ? part(new THREE.BoxGeometry(0.11, 0.03, 0.22), shoes.color) : part(new THREE.CapsuleGeometry(0.065, shoes.style === 'boots' ? 0.12 : 0.04, 4, 8), shoes.color);
+      if (shoes.style === 'sandals') { boot.position.set(0, -0.38, 0.03); const st = part(new THREE.BoxGeometry(0.1, 0.03, 0.03), shoes.color2, { outline: false }); st.position.set(0, -0.34, 0.06); knee.add(st); }
+      else if (shoes.style === 'boots') boot.position.set(0, -0.33, 0.01); else { boot.rotation.x = Math.PI / 2; boot.scale.set(1, 1.3, 0.8); boot.position.set(0, -0.37, 0.04); const sole = part(new THREE.BoxGeometry(0.12, 0.03, 0.22), shoes.color2, { outline: false }); sole.position.set(0, -0.41, 0.04); knee.add(sole); }
+      knee.add(boot); l.userData.knee = knee; return l;
+    };
+    P.legL = mkLeg(-0.09); P.legR = mkLeg(0.09);
+    const hips = part(new THREE.CylinderGeometry(0.15, 0.16, 0.16, 14), bot.color); hips.position.y = 0.02; body.add(hips);
+    if (bot.style === 'waders') { const bib = part(new THREE.BoxGeometry(0.26, 0.3, 0.2), bot.color); bib.position.y = 0.24; body.add(bib); }
+    // --- 胴（服）---
+    const torso = part(new THREE.CylinderGeometry(0.15, 0.135, 0.38, 14), top.color, top.tex ? { mat: { map: clothTex(top) } } : {}); torso.position.y = 0.28; body.add(torso); P.torso = torso;
+    const chest = part(new THREE.SphereGeometry(0.155, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), top.color, top.tex ? { mat: { map: clothTex(top) } } : {}); chest.position.y = 0.46; chest.scale.y = 0.6; body.add(chest);
+    if (top.style === 'vest' || top.style === 'jacket') {   // 前の開いたベスト／ジャケット（ポケットつき）
+      [-1, 1].forEach(s => { const v = part(new THREE.BoxGeometry(0.12, 0.36, 0.05), top.color2, { ol: 1.04 }); v.position.set(s * 0.085, 0.29, 0.13); v.rotation.y = s * 0.25; body.add(v);
+        const pk = part(new THREE.BoxGeometry(0.07, 0.06, 0.02), top.color2, { outline: false }); pk.position.set(s * 0.09, 0.22, 0.16); body.add(pk); });
+      const back = part(new THREE.BoxGeometry(0.3, 0.36, 0.05), top.color2, { ol: 1.04 }); back.position.set(0, 0.29, -0.13); body.add(back);
+    }
+    if (top.style === 'hoodie') { const hood = part(new THREE.TorusGeometry(0.11, 0.05, 6, 12), top.color2); hood.rotation.x = Math.PI / 2.4; hood.position.set(0, 0.5, -0.06); body.add(hood);
+      const pk = part(new THREE.BoxGeometry(0.18, 0.08, 0.03), top.color2, { outline: false }); pk.position.set(0, 0.18, 0.14); body.add(pk); }
+    const collar = part(new THREE.TorusGeometry(0.075, 0.025, 6, 14), top.collar || top.color2 || 0xffffff, { outline: false }); collar.rotation.x = Math.PI / 2; collar.position.y = 0.5; body.add(collar);
+    const belt = part(new THREE.CylinderGeometry(0.145, 0.145, 0.04, 14), 0x5a3b22, { outline: false }); belt.position.y = 0.1; body.add(belt);
+    const pack = part(new THREE.BoxGeometry(0.26, 0.24, 0.14), 0x4aa3df); pack.position.set(0, 0.3, -0.2); body.add(pack);   // クーラーボックス
+    const strap = part(new THREE.BoxGeometry(0.03, 0.42, 0.02), 0x3a3a52, { outline: false }); strap.position.set(0.06, 0.3, 0.15); strap.rotation.z = 0.45; body.add(strap);
+    // --- 首・頭 ---
+    const neck = part(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 10), skin, { outline: false }); neck.position.y = 0.55; body.add(neck);
+    const head = new THREE.Group(); head.position.y = 0.74; head.scale.setScalar(1.2); body.add(head); P.head = head;
+    const skinMat = { emissive: 0x5a3a28 }, face = part(new THREE.SphereGeometry(0.155, 20, 16), skin, { mat: skinMat }); face.scale.set(0.95, 1.05, 1); head.add(face);
+    const chin = part(new THREE.SphereGeometry(0.1, 12, 10), skin, { outline: false, mat: skinMat }); chin.position.set(0, -0.08, 0.04); chin.scale.set(1.05, 0.9, 1); head.add(chin);
+    const decal = new THREE.Mesh(new THREE.SphereGeometry(0.1585, 24, 16, Math.PI / 2 - 0.66, 1.32, Math.PI * 0.4, Math.PI * 0.3), new THREE.MeshBasicMaterial({ map: faceTexture(top.eye || '#3fa7c9'), transparent: true }));
+    decal.scale.set(0.95, 1.05, 1); head.add(decal);
+    // 髪（ベース＋前髪の束＋横髪＋後ろ髪）
+    const hb = part(new THREE.SphereGeometry(0.168, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairC); hb.position.y = 0.012; hb.scale.set(1, 1.05, 1.04); head.add(hb);
+    const back = part(new THREE.SphereGeometry(0.165, 16, 12), hairC); back.position.set(0, -0.02, -0.035); back.scale.set(1.02, 1.02, 0.95); head.add(back);
+    const strand = (x, y, z, rx, rz, len, wid) => { const g = new THREE.ConeGeometry(wid, len, 5); g.translate(0, -len / 2, 0); const m = part(g, hairC, { ol: 1.06 }); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.scale.z = 0.55; head.add(m); };
+    [[-0.1, 0.45, 0.075], [-0.05, 0.2, 0.09], [0.0, -0.05, 0.095], [0.055, -0.25, 0.085], [0.1, -0.45, 0.07]].forEach(([x, rz, len]) => strand(x, 0.1, 0.135, -0.75, rz, len, 0.042));   // 前髪（目にかからない長さ）
+    [-1, 1].forEach(s => strand(s * 0.15, 0.06, 0.02, 0, s * 0.12, 0.19, 0.038));   // 横髪
+    [[-0.08, 0.25], [0, 0], [0.08, -0.25]].forEach(([x, rz]) => strand(x, 0.02, -0.14, 0.5, rz, 0.15, 0.05));   // 後ろ髪
+    // 帽子
+    if (hat.style === 'cap') { const c = part(new THREE.SphereGeometry(0.172, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), hat.color); c.position.y = 0.04; c.scale.y = 0.95; head.add(c);
+      const br = part(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 16, 1, false, -Math.PI / 2, Math.PI), hat.color); br.position.set(0, 0.05, 0.13); br.rotation.x = 0.12; head.add(br);
+      const lg = new THREE.Mesh(new THREE.CircleGeometry(0.035, 12), new THREE.MeshBasicMaterial({ color: hat.color2 || 0xffffff })); lg.position.set(0, 0.13, 0.15); lg.rotation.x = -0.6; head.add(lg); }
+    else if (hat.style === 'bucket') { const c = part(new THREE.CylinderGeometry(0.15, 0.175, 0.12, 16), hat.color); c.position.y = 0.13; head.add(c); const br = part(new THREE.CylinderGeometry(0.175, 0.25, 0.05, 18, 1, true), hat.color); br.position.y = 0.06; head.add(br); }
+    else if (hat.style === 'straw') { const c = part(new THREE.CylinderGeometry(0.13, 0.16, 0.1, 16), hat.color); c.position.y = 0.14; head.add(c); const br = part(new THREE.CylinderGeometry(0.33, 0.33, 0.015, 22), hat.color); br.position.y = 0.09; head.add(br);
+      const rib = part(new THREE.CylinderGeometry(0.162, 0.162, 0.035, 16), hat.color2, { outline: false }); rib.position.y = 0.11; head.add(rib); }
+    else if (hat.style === 'beanie') { const c = part(new THREE.SphereGeometry(0.178, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), hat.color); c.position.y = 0.03; c.scale.y = 1.15; head.add(c);
+      const f = part(new THREE.CylinderGeometry(0.178, 0.178, 0.06, 16), hat.color2, { outline: false }); f.position.y = 0.04; head.add(f); const pom = part(new THREE.SphereGeometry(0.05, 8, 6), hat.color2); pom.position.y = 0.24; head.add(pom); }
+    // --- 腕（上腕＋前腕＋手）---
+    const longSleeve = top.sleeve === 'long';
+    const mkArm = x => { const a = new THREE.Group(); a.position.set(x, 0.44, 0); body.add(a);
+      const up = part(new THREE.CapsuleGeometry(0.05, 0.18, 4, 8), top.color); up.position.y = -0.12; a.add(up);
+      const fo = part(new THREE.CapsuleGeometry(0.044, 0.17, 4, 8), longSleeve ? top.color : skin); fo.position.y = -0.34; a.add(fo);
+      const hand = part(new THREE.SphereGeometry(0.05, 10, 8), skin, { mat: { emissive: 0x5a3a28 } }); hand.position.y = -0.48; hand.scale.set(0.9, 1.1, 0.8); a.add(hand); return a; };
+    P.armL = mkArm(-0.2); P.armR = mkArm(0.2);
+    // --- 竿とリール（右手）---
+    const rod = new THREE.Group(); rod.position.set(0.2, 0.16, 0.42); body.add(rod); P.rod = rod;
+    const grip = part(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8), 0x2b2b3a); grip.rotation.x = Math.PI / 2; grip.position.z = 0.02; rod.add(grip);
+    const cork = part(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 8), 0xc9a06a, { outline: false }); cork.rotation.x = Math.PI / 2; cork.position.z = -0.08; rod.add(cork);
+    const reel = new THREE.Group(); reel.position.set(0, -0.065, 0.1); rod.add(reel);
+    const rb = part(new THREE.CylinderGeometry(0.055, 0.055, 0.085, 16), 0xd8dde6); rb.rotation.z = Math.PI / 2; reel.add(rb);
+    const spool = part(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 16), 0xe8727a, { outline: false }); spool.rotation.x = Math.PI / 2; spool.position.z = 0.06; reel.add(spool);
+    const spin = new THREE.Group(); spin.position.set(0.07, 0, 0); reel.add(spin); P.spin = spin;
+    const arm = part(new THREE.BoxGeometry(0.018, 0.018, 0.13), 0x9aa4b0, { outline: false }); arm.position.z = 0.065; spin.add(arm);
+    const knob = part(new THREE.SphereGeometry(0.026, 8, 6), 0xff5a5a, { outline: false }); knob.position.set(0.02, 0, 0.13); spin.add(knob);
+    const N = 7, len = 0.3; P.segs = []; let parent = rod, z = 0.2;
     for (let i = 0; i < N; i++) {
       const s = new THREE.Group(); s.position.z = z; parent.add(s);
-      const r0 = lerp(0.024, 0.008, i / N), r1 = lerp(0.024, 0.008, (i + 1) / N), m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 6), toon(i % 2 ? 0x2b2b3a : 0x3a3a52)); m.rotation.x = Math.PI / 2; m.position.z = len / 2; s.add(m);
+      const r0 = lerp(0.02, 0.007, i / N), r1 = lerp(0.02, 0.007, (i + 1) / N), m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 6), toon(i % 2 ? 0x2b2b3a : 0x3a3a52)); m.rotation.x = Math.PI / 2; m.position.z = len / 2; s.add(m);
+      if (i % 2 === 1) { const gd = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 4, 8), toon(0xd8dde6)); gd.position.set(0, -0.02, len / 2); s.add(gd); }
       P.segs.push(s); parent = s; z = len;
     }
     P.tip = new THREE.Object3D(); P.tip.position.z = len; parent.add(P.tip);
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; root3.add(shadow); P.shadow = shadow;
-    P.body = body; P.root = root3; return root3;
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; root3.add(shadow); P.shadow = shadow;
+    P.body = body; P.root = root3; P.hip = HIP; return root3;
+  }
+  // 服の柄（アロハ・ボーダー）
+  const _clothTex = {};
+  function clothTex(top) {
+    if (_clothTex[top.id]) return _clothTex[top.id];
+    const hex = n => '#' + new THREE.Color(n).getHexString();
+    const t = canvasTex(128, 128, (x, w, h) => {
+      x.fillStyle = hex(top.color); x.fillRect(0, 0, w, h);
+      if (top.tex === 'border') { x.fillStyle = hex(top.color2); for (let i = 0; i < 8; i += 2) x.fillRect(0, i * 16, w, 9); }
+      if (top.tex === 'aloha') { const cols = ['#ffffff', '#ffe066', '#ff8fc0']; for (let i = 0; i < 14; i++) { const cx = (i * 47) % 128, cy = (i * 71) % 128; x.fillStyle = cols[i % 3]; for (let k = 0; k < 5; k++) { x.beginPath(); x.ellipse(cx + Math.cos(k * 1.26) * 6, cy + Math.sin(k * 1.26) * 6, 5, 3, k * 1.26, 0, 7); x.fill(); } x.fillStyle = '#e8a020'; x.beginPath(); x.arc(cx, cy, 2.5, 0, 7); x.fill(); } }
+    });
+    t.repeat.set(2, 1); _clothTex[top.id] = t; return t;
   }
 
   // ===== バイク =====
@@ -387,13 +470,15 @@
     const cloudC = document.createElement('canvas'); cloudC.width = 256; cloudC.height = 128; { const x = cloudC.getContext('2d'); x.fillStyle = '#fff'; [[70, 80, 40], [115, 62, 48], [165, 74, 44], [200, 88, 32], [100, 92, 36]].forEach(([cx, cy, r]) => { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); }); }
     const cloudTex = new THREE.CanvasTexture(cloudC); clouds = [];
     for (let i = 0; i < 9; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, fog: false, depthWrite: false, transparent: true, opacity: 0.92 })); const a = i / 9 * 6.28 + 0.3; sp.userData = { a, d: 85 + (i % 3) * 8, y: 22 + (i % 4) * 7, s: 0.6 + (i % 3) * 0.2 }; sp.scale.set(36 * sp.userData.s, 18 * sp.userData.s, 1); scene.add(sp); clouds.push(sp); }
-    buildPlayer(); scene.add(P.root); buildFx();
+    buildFx();
     const rg = new THREE.BufferGeometry(), rp = new Float32Array(700 * 3); for (let i = 0; i < rp.length; i += 3) { rp[i] = (Math.random() - .5) * 40; rp[i + 1] = Math.random() * 20; rp[i + 2] = (Math.random() - .5) * 40; }
     rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rain = new THREE.Points(rg, new THREE.PointsMaterial({ color: 0xbfd8ff, size: 0.08, transparent: true, opacity: 0.8 })); rain.visible = false; rain.frustumCulled = false; scene.add(rain);
     R3.boats = {}; R3.ready = true; return true;
   };
   R3.resize = function (w, h, dpr) { if (!R3.ready) return; renderer.setPixelRatio(dpr || 1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   R3.camForward = () => ({ x: Math.sin(cam.yaw), y: Math.cos(cam.yaw) });
+  R3.zoom = k => { cam.dist = Math.min(10, Math.max(2.2, cam.dist * k)); };   // ホイール／ピンチでズーム
+  R3.snap = () => { cam.init = false; };
   R3.orbit = (dyaw, dpitch) => { cam.yaw += dyaw; cam.pitch = Math.min(1.3, Math.max(-0.08, cam.pitch + (dpitch || 0))); };
 
   const tmp = new V3(), tipPos = new V3(), lurePos = new V3(), camTarget = new V3(), lookAt = new V3();
@@ -410,6 +495,7 @@
     if (!R3.ready) return;
     const area = game.area, fs = game.fs;
     if (curArea !== area) showArea(area, game);
+    { const key = JSON.stringify(state.outfit || {}); if (key !== P.key) { const old = P.root, ry = old ? old.rotation.y : 0; if (old) scene.remove(old); buildPlayer(state.outfit); P.root.rotation.y = ry; scene.add(P.root); P.key = key; } }
     const view = areaViews[area.id];
 
     // --- 時刻・天気 ---
@@ -453,11 +539,12 @@
     P.root.rotation.y += angDiff(P.root.rotation.y, fyaw) * Math.min(1, 14 * dt);
     const moving = !!game.moving && !game.big, ph = t * 11;
     P.legL.rotation.x = moving && !onBoat ? Math.sin(ph) * 0.8 : 0; P.legR.rotation.x = moving && !onBoat ? -Math.sin(ph) * 0.8 : 0;
-    P.body.position.y = 0.5 + (moving && !onBoat ? Math.abs(Math.sin(ph)) * 0.05 : Math.sin(t * 2) * 0.008) - (onBoat || game.big ? 0.12 : 0);
+    P.body.position.y = P.hip + (moving && !onBoat ? Math.abs(Math.sin(ph)) * 0.04 : Math.sin(t * 2) * 0.006) - (onBoat || game.big ? 0.3 : 0);
+    { const walk = moving && !onBoat && !game.riding; P.legL.userData.knee.rotation.x = walk ? Math.max(0, -Math.sin(ph)) * 1.1 : 0; P.legR.userData.knee.rotation.x = walk ? Math.max(0, Math.sin(ph)) * 1.1 : 0; }
     P.armL.rotation.x = moving && !onBoat ? Math.sin(ph) * 0.7 : 0.1;
     P.head.rotation.y = Math.sin(t * 0.7) * 0.05;
-    if (onBoat || game.big) { P.legL.rotation.x = P.legR.rotation.x = -1.2; }
-    if (game.riding) { P.legL.rotation.x = P.legR.rotation.x = -0.9; P.body.position.y = 0.55; P.armL.rotation.x = -0.9; P.armR.rotation.x = -0.9; }
+    if (onBoat || game.big) { P.legL.rotation.x = P.legR.rotation.x = -1.4; P.legL.userData.knee.rotation.x = P.legR.userData.knee.rotation.x = 1.4; }
+    if (game.riding) { P.legL.rotation.x = P.legR.rotation.x = -1.1; P.legL.userData.knee.rotation.x = P.legR.userData.knee.rotation.x = 1.2; P.body.position.y = 0.66; P.armL.rotation.x = -0.9; P.armR.rotation.x = -0.9; }
 
     // --- 竿・リール・ライン・ルアー ---
     const phase = fs.phase, fishing = phase === 'retrieve' || phase === 'fight';

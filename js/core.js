@@ -11,7 +11,7 @@
   function newState() {
     return {
       coins: 0,
-      ownedRods: ['keiryu'], ownedBike: false, ownedBaits: ['mimizu', 'spoon'], lastBait: { bait: 'mimizu', lure: 'spoon' },
+      ownedRods: ['keiryu'], ownedBike: false, ownedClothes: ['nohat', 'cap', 'vest', 'jeans', 'boots'], outfit: { hat: 'cap', top: 'vest', bottom: 'jeans', shoes: 'boots' }, ownedBaits: ['mimizu', 'spoon'], lastBait: { bait: 'mimizu', lure: 'spoon' },
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
       clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
@@ -77,6 +77,8 @@
     return { items, total };
   }
 
+  function buyCloth(s, id) { const c = byId(D.CLOTHES, id); if (!c || s.ownedClothes.includes(id) || s.coins < c.price) return false; s.coins -= c.price; s.ownedClothes.push(id); return true; }
+  function wear(s, id) { const c = byId(D.CLOTHES, id); if (!c || !s.ownedClothes.includes(id)) return false; s.outfit = Object.assign({}, s.outfit, { [c.slot]: id }); return true; }
   const BIKE_PRICE = 500;
   function buyBike(s) { if (s.ownedBike || s.coins < BIKE_PRICE) return false; s.coins -= BIKE_PRICE; s.ownedBike = true; return true; }
   function buy(s, kind, id) {
@@ -125,7 +127,7 @@
 
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
 
-  root.GameCore = { BIKE_PRICE, buyBike, newState, rodOf, locOf, canFish, fishWeights, rollFish, rollSize,
+  root.GameCore = { buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, locOf, canFish, fishWeights, rollFish, rollSize,
     hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);
