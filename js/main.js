@@ -99,13 +99,15 @@
   const paused = () => ['bag-overlay', 'menu', 'map-overlay', 'banner', 'sell-overlay', 'bulletin-overlay', 'results-overlay'].some(id => !$(id).hidden);
   const pressAction = () => { if (game.fs.phase === 'idle') cast(); };
 
+  // 狙う向き: 3Dではカメラの正面（キャラはキャスト時にそちらを向く）
+  const aimDir = () => { if (!use3d) return game.face; const f = R3.camForward(); return { x: f.x, y: f.y }; };
   function cast() {
-    const rod = C.rodOf(state);
-    const tg = game.area.findCastTarget(game.x, game.y, game.face, 3 + rod.power, game.big);
+    const rod = C.rodOf(state), dir = aimDir();
+    const tg = game.area.findCastTarget(game.x, game.y, dir, 3 + rod.power, game.big);
     if (!tg) { say('水の方を向いてキャストしよう'); return; }
     state.location = tg.zone;
     if (!C.canFish(state)) { say(`この竿では${C.locOf(state).name}は厳しい…もっと強い竿が必要。`); return; }
-    game.castDir = { x: game.face.x, y: game.face.y };
+    game.castDir = { x: dir.x, y: dir.y }; game.face = { x: dir.x, y: dir.y };
     F.begin(game.fs, state, tg.dist);
     say(C.locOf(state).name + 'にキャスト！ 右のボタンをぐるぐる回して巻こう', 4);
   }
@@ -125,12 +127,12 @@
   }
 
   function move(dt) {
-    game.moving = false; game.camFollow = false;
+    game.moving = false;
     const s = moveInput(), len = Math.hypot(s.x, s.y); if (len < 0.12) return;
     let nx = s.x / len, ny = s.y / len;
-    if (use3d) { // 3D: スティックの「上」＝カメラの向き（背後視点）
+    if (use3d) { // 3D: スティックの「上」＝カメラの奥方向（カメラは自動では回らない）
       const f = R3.camForward(); nx = f.x * -s.y + -f.y * s.x; ny = f.y * -s.y + f.x * s.x;
-      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; game.camFollow = -s.y / len > 0.3; // 前に進むときだけカメラが追従
+      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
     }
     const sp = (game.boat ? 95 : 125) * Math.min(1, len) * dt, mode = game.boat ? 'boat' : 'foot';
     game.face = { x: nx, y: ny };
@@ -474,7 +476,7 @@
     if (fs.phase === 'fight') { drawArch(fs.tension); $('bar-dist').style.width = Math.max(0, 100 - (fs.fishDist / fs.maxDist) * 100) + '%'; }
     if (fishing) say(fs.msg, 1); else if (msgTimer <= 0) $('message').textContent = '';
     game.aim = null;
-    if (!fishing) { const tg = game.area.findCastTarget(game.x, game.y, game.face, 3 + C.rodOf(state).power, game.big); if (tg) game.aim = tg; }
+    if (!fishing) { const tg = game.area.findCastTarget(game.x, game.y, aimDir(), 3 + C.rodOf(state).power, game.big); if (tg) game.aim = tg; }
   }
 
   // ---------- ループ ----------
@@ -483,12 +485,12 @@
   if (!use3d) { const n = cv.cloneNode(false); cv.parentNode.replaceChild(n, cv); cv = n; ctx = cv.getContext('2d'); }
   function resize() { const d = devicePixelRatio || 1; if (use3d) R3.resize(innerWidth, innerHeight, d); else { cv.width = innerWidth * d; cv.height = innerHeight * d; } }
   addEventListener('resize', resize); resize();
-  // カメラ操作: 画面をドラッグで回す / Q・E。止まっているときは、カメラの向きにキャラも向く（狙いを付けやすい）
-  const faceCam = () => { if (game.fs.phase === 'idle') { const f = R3.camForward(); game.face = { x: f.x, y: f.y }; } };
+  // カメラ操作（原神風）: 画面のどこかをドラッグすると、キャラの周りをカメラが回る（左右=向き、上下=見下ろし/見上げ）。
+  // カメラは勝手には回らない。キャラは歩く向きを向き、キャストするときだけカメラの正面を向く。Q/E でも回せる。
   if (use3d) {
-    let od = null;
-    cv.addEventListener('pointerdown', e => { if (paused()) return; od = e.pointerId; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener('pointermove', e => { if (e.pointerId !== od) return; R3.orbit(e.movementX * 0.006); faceCam(); });
+    let od = null, lx = 0, ly = 0;
+    cv.addEventListener('pointerdown', e => { if (paused() || od !== null) return; od = e.pointerId; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => { if (e.pointerId !== od) return; R3.orbit(-(e.clientX - lx) * 0.0055, (e.clientY - ly) * 0.0045); lx = e.clientX; ly = e.clientY; });
     const end = e => { if (e.pointerId === od) od = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   }
   let last = performance.now(), hudT = 0, miniT = 0, t0 = last;
@@ -503,7 +505,7 @@
   }
   function update(dt) {
     msgTimer -= dt;
-    if (use3d && (keys.has('q') || keys.has('e'))) { R3.orbit(((keys.has('q') ? 1 : 0) - (keys.has('e') ? 1 : 0)) * 1.8 * dt); faceCam(); }
+    if (use3d && (keys.has('q') || keys.has('e'))) { R3.orbit(((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * 1.8 * dt, 0); }
     if (game.fs.phase === 'idle') game.reelV = 0;
     const ev = C.tick(state, dt); if (ev.slotChanged) { save(); if (state.ad) say('ホテルの掲示板に新しい広告が出た！', 5); }
     if (state.event) { Tn.tickBots(state.event, state.clock); if (state.clock >= state.event.end) finishEvent(); }
