@@ -253,3 +253,23 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 @media (max-width: 600px) { .si-icon { width: 58px; height: 34px; } .icon { width: 54px; height: 27px; } }
 
 .rarity-epic { border-color: #a070e0 !important; background: linear-gradient(#fbf6ff, #f0e4ff); }
+
+/* 図鑑 */
+.book-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.book-filter .chip { border: 2px solid #c9b48a; background: #fffaf0; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; color: #5a4a30; }
+.book-filter .chip.on { background: #ffcf6a; border-color: #d89a2a; font-weight: bold; }
+.book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.book-card { position: relative; border: 3px solid #d8c8a8; border-radius: 14px; background: linear-gradient(#fffdf6, #f6eedc); padding: 6px 8px 8px; cursor: pointer; text-align: center; transition: transform .12s; }
+.book-card:hover { transform: translateY(-2px); }
+.book-card .bk-no { position: absolute; top: 4px; left: 8px; font-size: 11px; color: #9a8a6a; }
+.book-card .bk-art { height: 78px; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 60%, #e4f4ff, transparent 70%); border-radius: 10px; margin-top: 10px; }
+.book-card .bk-art svg { width: 100%; height: 100%; }
+.book-card .bk-name { font-weight: bold; font-size: 14px; margin-top: 4px; color: #3a3020; }
+.book-card.unknown { background: linear-gradient(#f0ede6, #e2ddd2); }
+.book-card.unknown .bk-name { color: #8a8478; }
+.book-card.open { grid-column: span 2; }
+.book-card .bk-info { font-size: 12px; text-align: left; margin-top: 6px; color: #4a4030; line-height: 1.5; }
+.book-card.rarity-uncommon { border-color: #8cc56a; } .book-card.rarity-rare { border-color: #9a86f0; }
+.book-card.rarity-epic { border-color: #b070f0; box-shadow: 0 0 8px #c890ff80; } .book-card.rarity-legendary { border-color: #f0b030; box-shadow: 0 0 10px #ffc84a90; }
+.fish-art svg { width: 100%; height: auto; }
+@media (max-width: 600px) { .book-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); } .book-card .bk-art { height: 60px; } }

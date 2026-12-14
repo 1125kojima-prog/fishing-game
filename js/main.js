@@ -250,13 +250,13 @@
 
   // ---------- カウンターで魚を売る ----------
   const FISH_COLOR = { common: '#8ecae6', uncommon: '#90be6d', rare: '#b39cff', epic: '#c77dff', legendary: '#ffb703' };
-  // 仮の魚イラスト（design ブランチで assets/fish/<id>.png などに差し替える）
-  const fishSvg = rar => `<svg viewBox="0 0 200 110"><path d="M175 55 L200 25 L200 85 Z" fill="${FISH_COLOR[rar]}" stroke="#345" stroke-width="3"/><ellipse cx="95" cy="55" rx="85" ry="42" fill="${FISH_COLOR[rar]}" stroke="#345" stroke-width="3"/><circle cx="45" cy="45" r="7" fill="#fff" stroke="#345" stroke-width="2"/><circle cx="43" cy="45" r="3" fill="#345"/><path d="M118 25 Q130 55 118 85" fill="none" stroke="#345" stroke-width="3" opacity=".4"/></svg>`;
+  // 魚のイラスト（js/fishart.js）。未発見はシルエット
+  const fishSvg = (f, sil) => window.GameFishArt ? GameFishArt.svg(f, { silhouette: !!sil }) : '';
   let sale = null;
   function makeCard(item) {
     const f = C.byId(D.FISH, item.id), d = document.createElement('div');
     d.className = 'sell-card rarity-' + f.rarity;
-    d.innerHTML = '<div class="fish-art">' + fishSvg(f.rarity) + '</div><div class="fish-name"></div><div class="fish-sub"></div>';
+    d.innerHTML = '<div class="fish-art">' + fishSvg(f) + '</div><div class="fish-name"></div><div class="fish-sub"></div>';
     d.querySelector('.fish-name').textContent = f.name; d.querySelector('.fish-sub').textContent = f.sci + ' / ' + RARITY_JA[f.rarity];
     return d;
   }
@@ -410,13 +410,32 @@
   [['sel-rod', 'rod'], ['sel-bait', 'bait']].forEach(([id, k]) => $(id).onchange = e => {
     if (game.fs.phase !== 'idle') { renderEquip(); return; } state[k] = e.target.value; save();
   });
+  // 図鑑: 場所で絞り込み、魚のイラストのカードを並べる。カードを押すとくわしい情報
+  let bookLoc = 'all';
   function renderBook() {
-    $('book-list').innerHTML = '';
-    D.FISH.forEach(f => {
-      const e = state.book[f.id], d = document.createElement('div');
-      d.className = 'card rarity-' + f.rarity + (e ? '' : ' unknown');
-      d.textContent = e ? `${f.name}（${f.sci}） ${RARITY_JA[f.rarity]} / 釣った数 ${e.count} / 最大 ${e.maxSize}cm / ${names(f.locs, D.LOCATIONS)} / 好む時間 ${names(f.times, D.TIMES)} / 好む天気 ${names(f.weather, D.WEATHERS)}` : '？？？（未発見）';
-      $('book-list').appendChild(d);
+    const list = $('book-list'); list.innerHTML = '';
+    const bar = document.createElement('div'); bar.className = 'book-filter';
+    [['all', 'すべて'], ...D.LOCATIONS.map(l => [l.id, l.name])].forEach(([id, nm]) => {
+      const fishes = D.FISH.filter(f => id === 'all' || f.locs.includes(id)), got = fishes.filter(f => state.book[f.id]).length;
+      const b = document.createElement('button'); b.className = 'chip' + (bookLoc === id ? ' on' : ''); b.textContent = `${nm} ${got}/${fishes.length}`;
+      b.onclick = () => { bookLoc = id; renderBook(); }; bar.appendChild(b);
+    });
+    list.appendChild(bar);
+    const grid = document.createElement('div'); grid.className = 'book-grid'; list.appendChild(grid);
+    D.FISH.filter(f => bookLoc === 'all' || f.locs.includes(bookLoc)).forEach(f => {
+      const e = state.book[f.id], d = document.createElement('div'), no = D.FISH.indexOf(f) + 1;
+      d.className = 'book-card rarity-' + f.rarity + (e ? '' : ' unknown');
+      d.innerHTML = `<div class="bk-no">No.${no}</div><div class="bk-art">${fishSvg(f, !e)}</div><div class="bk-name"></div>`;
+      d.querySelector('.bk-name').innerHTML = e ? f.name + ' ' + rarBadge(f.rarity) : '？？？';
+      d.onclick = () => {
+        const open = d.classList.toggle('open'), info = d.querySelector('.bk-info');
+        if (!open) { if (info) info.remove(); return; }
+        const p = document.createElement('div'); p.className = 'bk-info';
+        p.textContent = e ? `${f.sci} / 釣った数 ${e.count} / 最大 ${e.maxSize}cm（${f.size[0]}〜${f.size[1]}cm） / ${names(f.locs, D.LOCATIONS)} / 時間 ${names(f.times, D.TIMES)} / 天気 ${names(f.weather, D.WEATHERS)}`
+          : `まだ釣っていない。場所: ${names(f.locs, D.LOCATIONS)} / 時間 ${names(f.times, D.TIMES)}`;
+        d.appendChild(p);
+      };
+      grid.appendChild(d);
     });
   }
   function renderShop() {
@@ -616,5 +635,5 @@
   bindStick(); bindPad(); renderAll();
   say('スティックで移動して、水辺でなげよう！ 左上の地図からエリアへワープできる', 7);
   requestAnimationFrame(frame);
-  window.__game = { game, state: () => state, switchArea, finishEvent: () => finishEvent(), startEvent: () => startEvent() };
+  window.__game = { game, state: () => state, switchArea, startShowoff, finishEvent: () => finishEvent(), startEvent: () => startEvent() };
 })();

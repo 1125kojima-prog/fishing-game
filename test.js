@@ -128,3 +128,13 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   assert(F.ease({ rod: D.RODS.find(r => r.id === 'ryujin'), reel: D.REELS.find(r => r.id === 'ginrei') }) === 1, 'ease max');
   console.log('rare gear catch', low, '->', high); assert(high > low, 'legendary gear lands big fish more often ' + low + ' -> ' + high); }
 console.log('ALL OK');
+
+// 魚のイラスト: 全種類が壊れずに描け、個別指定の名前（id）がすべて実在する
+{
+  require('./js/fishart.js'); const A = globalThis.GameFishArt;
+  for (const fi of D.FISH) for (const o of [{}, { silhouette: true }, { mask: true }]) { const s = A.svg(fi, o); assert(s.startsWith('<svg') && !/NaN|undefined/.test(s), 'fish svg ' + fi.id); }
+  const src = require('fs').readFileSync(__dirname + '/js/fishart.js', 'utf8'), blk = src.slice(src.indexOf('const SPEC = {'), src.indexOf('const PALETTE'));
+  const ids = new Set(D.FISH.map(f => f.id)), unknown = [...blk.matchAll(/(\w+): \['/g)].map(m => m[1]).filter(k => !ids.has(k));
+  assert.deepStrictEqual(unknown, [], 'SPEC ids exist');
+  console.log('fish art', D.FISH.length, 'OK');
+}
