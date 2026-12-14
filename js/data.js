@@ -4,7 +4,6 @@
 (function (root) {
   const LOCATIONS = [
     { id: 'stream',   name: '渓流',       desc: '澄んだ水の山あいの川。',     minPower: 1 },
-    { id: 'lake',     name: '池',         desc: '穏やかな淡水の池。',         minPower: 1 },
     { id: 'harbor',   name: '港',         desc: '堤防と埠頭。足場が良く初心者向け。', minPower: 1 },
     { id: 'biglake',  name: '北の湖',     desc: '冷たく大きな湖。サケ・マス類の宝庫。', minPower: 2 },
     { id: 'rocks',    name: '磯',         desc: '岩場の荒磯。根魚と磯の大物。', minPower: 3 },
@@ -47,16 +46,16 @@
     f('iwana',    'イワナ',         'Salvelinus leucomaenis',     ['stream'], 'uncommon',  [15, 40],  ['mimizu', 'spinner'],  3, 120),
     f('yamame',   'ヤマメ',         'Oncorhynchus masou',         ['stream'], 'uncommon',  [12, 35],  ['mimizu', 'minnow'],   3, 110),
     f('amago',    'アマゴ',         'Oncorhynchus masou ishikawae',['stream'], 'rare',     [12, 30],  ['mimizu', 'spinner'],  4, 200),
-    f('nijimasu', 'ニジマス',       'Oncorhynchus mykiss',        ['stream', 'lake'], 'common', [20, 60], ['neriesa', 'spinner'], 2, 80),
+    f('nijimasu', 'ニジマス',       'Oncorhynchus mykiss',        ['stream'], 'common', [20, 60], ['neriesa', 'spinner'], 2, 80),
     f('kawamutsu','カワムツ',       'Candidia temminckii',        ['stream'], 'common',    [8, 18],   ['mimizu', 'neriesa'],  1, 30),
     // 湖・野池
-    f('bass',     'ブラックバス',   'Micropterus salmoides',      ['lake'],   'common',    [25, 60],  ['worm', 'minnow'],     3, 90),
-    f('bluegill', 'ブルーギル',     'Lepomis macrochirus',        ['lake'],   'common',    [10, 25],  ['mimizu', 'neriesa'],  1, 25),
-    f('koi',      'コイ',           'Cyprinus carpio',            ['lake'],   'uncommon',  [30, 90],  ['neriesa'],            3, 130),
-    f('herabuna','ヘラブナ',       'Carassius cuvieri',          ['lake'],   'uncommon',  [20, 45],  ['neriesa'],            2, 100),
-    f('wakasagi', 'ワカサギ',       'Hypomesus nipponensis',      ['lake'],   'common',    [6, 14],   ['neriesa'],            1, 35),
-    f('raigyo',   'ライギョ',       'Channa argus',               ['lake'],   'rare',      [40, 90],  ['worm'],               4, 240),
-    f('ito',      'イトウ',         'Hucho perryi',               ['lake'],   'legendary', [80, 150], ['minnow'],             5, 1200),
+    f('bass',     'ブラックバス',   'Micropterus salmoides',      ['stream'],   'common',    [25, 60],  ['worm', 'minnow'],     3, 90),
+    f('bluegill', 'ブルーギル',     'Lepomis macrochirus',        ['stream'],   'common',    [10, 25],  ['mimizu', 'neriesa'],  1, 25),
+    f('koi',      'コイ',           'Cyprinus carpio',            ['stream'],   'uncommon',  [30, 90],  ['neriesa'],            3, 130),
+    f('herabuna','ヘラブナ',       'Carassius cuvieri',          ['stream'],   'uncommon',  [20, 45],  ['neriesa'],            2, 100),
+    f('wakasagi', 'ワカサギ',       'Hypomesus nipponensis',      ['stream'],   'common',    [6, 14],   ['neriesa'],            1, 35),
+    f('raigyo',   'ライギョ',       'Channa argus',               ['stream'],   'rare',      [40, 90],  ['worm'],               4, 240),
+    f('ito',      'イトウ',         'Hucho perryi',               ['stream'],   'legendary', [80, 150], ['minnow'],             5, 1200),
     // 港・堤防
     f('aji',      'マアジ',         'Trachurus japonicus',        ['sand', 'harbor'], 'common',    [12, 30],  ['okiami', 'aoimushi'], 1, 40),
     f('iwashi',   'マイワシ',       'Sardinops melanostictus',    ['sand', 'harbor'], 'common',    [10, 22],  ['okiami'],             1, 30),

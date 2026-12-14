@@ -100,7 +100,7 @@
   town.spawn = town.addWaypoint('home', 'ホテル前', 13, 7);
 
   // ---- 渓流エリア（山あいの川と池が点在する広い谷）----
-  const stream = addTools(makeArea('stream', '渓流', 180, 140, { zones: { r: 'stream', p: 'lake' }, boatWater: 'r' }));
+  const stream = addTools(makeArea('stream', '渓流', 180, 140, { zones: { r: 'stream', p: 'stream' }, boatWater: 'r' }));
   stream.forest(0.66, 3, 8, 0.6);
   for (let y = 1; y < 139; y += 0.5) { stream.disk(60 + 24 * Math.sin(y / 22 + 0.5) + 8 * Math.sin(y / 7), y, 2.4, 'r'); stream.disk(140 + 16 * Math.sin(y / 18 + 2) + 6 * Math.sin(y / 6), y, 2.1, 'r'); }
   for (let x = 1; x < 179; x += 0.5) stream.disk(x, 75 + 18 * Math.sin(x / 26) + 7 * Math.sin(x / 9), 1.9, 'r');

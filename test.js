@@ -20,7 +20,7 @@ for (const l of D.LOCATIONS) {
   s.location = l.id; const got = new Set(); for (let i = 0; i < 4000; i++) got.add(C.rollFish(s).id);
   got.forEach(id => assert(D.FISH.find(f => f.id === id).locs.includes(l.id)));
 }
-s.location = 'lake'; const cnt = b => { s.bait = b; let n = 0; for (let i = 0; i < 5000; i++) if (C.rollFish(s).id === 'bass') n++; return n; };
+s.location = 'stream'; const cnt = b => { s.bait = b; let n = 0; for (let i = 0; i < 5000; i++) if (C.rollFish(s).id === 'bass') n++; return n; };
 assert(cnt('worm') > cnt('mimizu') * 1.5);
 const st = C.newState(); st.location = 'sand'; st.bait = 'mimizu';
 const rate = (t, w) => { st.time = t; st.weather = w; let n = 0; for (let i = 0; i < 6000; i++) if (C.rollFish(st).id === 'mebaru') n++; return n; };
@@ -75,7 +75,7 @@ assert(sand.tileAtPx(bb.x, bb.y) === 'o' && sand.findCastTarget(bb.x, bb.y, { x:
 for (let y = 3; y < 135; y += 4) for (let x = 3; x < 235; x += 4) { if (!sand.canStand(x * 32, y * 32, 'foot')) continue; for (const f of [{ x: 1, y: 0 }, { x: 0.7, y: 0.7 }, { x: 0.7, y: -0.7 }]) { const t = sand.findCastTarget(x * 32, y * 32, f, 8); assert(!t || t.zone !== 'offshore'); } }
 // ゾーンが想定どおり
 const zonesOf = id => new Set(Object.values(W.areas[id].zones));
-assert(zonesOf('stream').has('stream') && zonesOf('stream').has('lake') && zonesOf('amazon').has('amazon') && zonesOf('tropical').has('tropical') && zonesOf('sand').has('sand'));
+assert(zonesOf('stream').has('stream') && zonesOf('amazon').has('amazon') && zonesOf('tropical').has('tropical') && zonesOf('sand').has('sand'));
 // 同じ地図が毎回できる（シード固定）
 assert(JSON.stringify(require('./js/world.js').areas.amazon.grid) === JSON.stringify(W.areas.amazon.grid));
 
