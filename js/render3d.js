@@ -704,6 +704,8 @@
   R3.camForward = () => ({ x: Math.sin(cam.yaw), y: Math.cos(cam.yaw) });
   R3.zoom = k => { cam.dist = Math.min(10, Math.max(2.2, cam.dist * k)); };   // ホイール／ピンチでズーム
   R3.snap = () => { cam.init = false; };
+  // 次にエリアを表示するときのカメラの向き（yaw: 0 = 北向きの背後から、π = キャラの正面から）
+  R3.viewNext = (yaw, pitch) => { cam.pending = { yaw, pitch }; };
   R3.orbit = (dyaw, dpitch) => { cam.yaw += dyaw; cam.pitch = Math.min(1.3, Math.max(-0.08, cam.pitch + (dpitch || 0))); };
 
   const tmp = new V3(), tipPos = new V3(), lurePos = new V3(), camTarget = new V3(), lookAt = new V3();
@@ -713,7 +715,8 @@
     const v = areaViews[area.id] || (areaViews[area.id] = buildTerrain(area));
     scene.add(v.group); curArea = area;
     Object.values(R3.boats).forEach(b => { scene.remove(b); }); R3.boats = {};
-    cam.yaw = Math.atan2(game.face.x, game.face.y); cam.pitch = 0.42; cam.init = false;
+    if (cam.pending) { cam.yaw = cam.pending.yaw; cam.pitch = cam.pending.pitch; cam.pending = null; }   // 建物から出たときなど、決まった向きで始める
+    else { cam.yaw = Math.atan2(game.face.x, game.face.y); cam.pitch = 0.42; } cam.init = false;
   }
 
   R3.render = function (game, state, t, dt) {

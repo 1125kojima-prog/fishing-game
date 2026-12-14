@@ -1,7 +1,7 @@
 // ゲームロジック（DOM非依存。node でもテスト可能）
 (function (root) {
   const D = root.GameData || require('./data.js');
-  const RARITY_WEIGHT = { common: 60, uncommon: 25, rare: 12, legendary: 3 };
+  const RARITY_WEIGHT = { common: 60, uncommon: 25, rare: 12, epic: 6, legendary: 3 };
   const BAIT_BONUS = 3;      // 好みの餌なら出現率3倍
   const TIME_BONUS = 2;      // 好みの時間帯なら2倍
   const WEATHER_BONUS = 1.5; // 好みの天気なら1.5倍

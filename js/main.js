@@ -142,7 +142,9 @@
       const p = s.tx != null ? { x: s.tx, y: s.ty } : to.spawn; switchArea(s.to, p.x, p.y); game.face = { x: 0, y: -1 };
       say({ hotel_in: 'いらっしゃいませ！ フロントで魚を売れる。2階は自分の部屋', shop_in: 'いらっしゃい！ 奥のレジで道具や服が買えるよ', room: '自分の部屋。ベッドで休む・クローゼットで着がえ' }[s.to] || '', 4);
     } else if (s.act === 'exit') {
-      const o = game.outside || { area: 'sand', x: Wd.areas.sand.home.x, y: Wd.areas.sand.home.y }; switchArea(o.area, o.x, o.y); game.face = { x: 0, y: 1 };
+      const o = game.outside || { area: 'sand', x: Wd.areas.sand.home.x, y: Wd.areas.sand.home.y };
+      // 出た直後は、あつ森のようにキャラを正面の斜め上から見る（カメラが建物にめりこまない）
+      if (R3 && R3.viewNext) R3.viewNext(Math.PI, 0.72); switchArea(o.area, o.x, o.y); game.face = { x: 0, y: 1 };
     } else if (s.act === 'bed') {
       if (state.cooler.length) openSale(() => sleepAndBanner(true)); else sleepAndBanner(true);
     } else if (s.act === 'closet') { bagTab = 'wear'; renderBag(); $('bag-overlay').hidden = false; }
@@ -247,7 +249,7 @@
   $('btn-results-close').onclick = () => { $('results-overlay').hidden = true; };
 
   // ---------- カウンターで魚を売る ----------
-  const FISH_COLOR = { common: '#8ecae6', uncommon: '#90be6d', rare: '#b39cff', legendary: '#ffb703' };
+  const FISH_COLOR = { common: '#8ecae6', uncommon: '#90be6d', rare: '#b39cff', epic: '#c77dff', legendary: '#ffb703' };
   // 仮の魚イラスト（design ブランチで assets/fish/<id>.png などに差し替える）
   const fishSvg = rar => `<svg viewBox="0 0 200 110"><path d="M175 55 L200 25 L200 85 Z" fill="${FISH_COLOR[rar]}" stroke="#345" stroke-width="3"/><ellipse cx="95" cy="55" rx="85" ry="42" fill="${FISH_COLOR[rar]}" stroke="#345" stroke-width="3"/><circle cx="45" cy="45" r="7" fill="#fff" stroke="#345" stroke-width="2"/><circle cx="43" cy="45" r="3" fill="#345"/><path d="M118 25 Q130 55 118 85" fill="none" stroke="#345" stroke-width="3" opacity=".4"/></svg>`;
   let sale = null;

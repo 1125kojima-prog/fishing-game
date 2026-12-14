@@ -251,3 +251,5 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .card.r-rare, .bag-item.r-rare { border-color: #3c96dc !important; } .card.r-epic, .bag-item.r-epic { border-color: #8a5ad0 !important; box-shadow: 0 0 0 2px #e2d0ff inset; }
 .card.r-legendary, .bag-item.r-legendary { border-color: #ff8a3a !important; box-shadow: 0 0 10px rgba(255,160,60,.55); background: linear-gradient(#fffaf0, #fff0e0) !important; }
 @media (max-width: 600px) { .si-icon { width: 58px; height: 34px; } .icon { width: 54px; height: 27px; } }
+
+.rarity-epic { border-color: #a070e0 !important; background: linear-gradient(#fbf6ff, #f0e4ff); }
