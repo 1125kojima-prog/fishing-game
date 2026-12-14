@@ -39,14 +39,17 @@
     { id: 'spoon',    name: 'スプーン',       price: 0,   desc: '最初から持っているルアー。ひらひら揺れて誘う。' },
     { id: 'crank',    name: 'クランクベイト', price: 300, desc: '潜りながら泳ぐハードルアー。' },
     { id: 'jighead',  name: 'ジグヘッド',     price: 160, desc: 'ワームを付けて使う小型ルアー。' },
+    { id: 'vib',      name: 'バイブレーション', price: 280, desc: '震えながら沈む、よく動くルアー。' },
+    { id: 'shad',     name: 'シャッド',       price: 260, desc: '細身で小魚そっくりのルアー。' },
+    { id: 'swimbait', name: 'スイムベイト',   price: 420, desc: '大きな魚影のゆったり泳ぐルアー。' },
     { id: 'pencil',   name: 'ペンシルベイト', price: 450, desc: '水面を左右に滑らせる表層ルアー。' },
   ];
 
   // ルアー（巻いて誘う）か、餌（止めて待つ）か
-  const LURES = ['minnow', 'spinner', 'worm', 'egi', 'jig', 'popper', 'spoon', 'crank', 'jighead', 'pencil'];
+  const LURES = ['minnow', 'spinner', 'worm', 'egi', 'jig', 'popper', 'spoon', 'crank', 'jighead', 'pencil', 'vib', 'shad', 'swimbait'];
   // 対応サイズ（狙える魚の大きさ cm）。表示のみ
   const BAIT_SIZE = { mimizu: [10, 40], aoimushi: [10, 40], okiami: [5, 30], neriesa: [5, 40], ebi: [20, 100], ikagire: [20, 80], sanma: [40, 150], zarigani: [30, 120],
-    minnow: [15, 60], spinner: [10, 40], worm: [15, 60], egi: [15, 50], jig: [40, 200], popper: [30, 130], spoon: [10, 45], crank: [20, 70], jighead: [10, 35], pencil: [40, 110] };
+    vib: [15, 60], shad: [10, 40], swimbait: [30, 100], minnow: [15, 60], spinner: [10, 40], worm: [15, 60], egi: [15, 50], jig: [40, 200], popper: [30, 130], spoon: [10, 45], crank: [20, 70], jighead: [10, 35], pencil: [40, 110] };
   // サイズ区分: SS <15cm / S 15〜30 / M 30〜60 / L 60〜100 / XL 100〜200 / 2XL 200cm〜
   const SIZE_CLASSES = ['SS', 'S', 'M', 'L', 'XL', '2XL'], sizeClass = cm => cm < 15 ? 0 : cm < 30 ? 1 : cm < 60 ? 2 : cm < 100 ? 3 : cm < 200 ? 4 : 5;
   BAITS.forEach(b => { const [lo, hi] = BAIT_SIZE[b.id].map(sizeClass); b.sizeFrom = SIZE_CLASSES[lo]; b.sizeTo = SIZE_CLASSES[hi]; b.size = lo === hi ? SIZE_CLASSES[lo] : SIZE_CLASSES[lo] + '〜' + SIZE_CLASSES[hi]; });
@@ -179,8 +182,24 @@
     bora: { times: [N], weather: [S, C] },     karei: { times: [E], weather: [C] },
     suzuki: { times: [G, E], weather: [R, C] },
   };
+  // ルアーのカラー（実在ルアーに多い定番色の系統。時間帯・天気で効きが変わる）
+  const COLORS = [
+    { id: 'chart',  name: 'チャート',   hex: '#d4ff3a', times: [],        weather: ['rainy', 'cloudy'] },
+    { id: 'pink',   name: 'ピンク',     hex: '#ff8fc0', times: ['morning', 'evening'], weather: [] },
+    { id: 'gold',   name: 'ゴールド',   hex: '#f0c040', times: [],        weather: ['cloudy'] },
+    { id: 'silver', name: 'シルバー',   hex: '#d8e2ee', times: [],        weather: ['sunny'] },
+    { id: 'blue',   name: 'ブルーバック', hex: '#3a7be0', times: ['noon'], weather: ['sunny'] },
+    { id: 'glow',   name: 'グロー',     hex: '#b8ffd0', times: ['night', 'evening'], weather: [] },
+    { id: 'akakin', name: '赤金',       hex: '#e0503a', times: ['evening'], weather: ['cloudy'] },
+  ];
+  BAITS.forEach(b => { b.family = b.id; });
+  BAITS.filter(b => b.kind === 'lure').slice().forEach(b => {
+    b.colorName = 'ナチュラル'; b.hex = '#c8b08a'; b.times = []; b.weather = [];
+    COLORS.forEach(c => BAITS.push({ id: b.id + '_' + c.id, family: b.id, name: b.name + '（' + c.name + '）', price: Math.round((b.price * 0.7 + 80) / 10) * 10,
+      desc: b.desc, kind: 'lure', size: b.size, sizeFrom: b.sizeFrom, sizeTo: b.sizeTo, colorName: c.name, hex: c.hex, times: c.times, weather: c.weather }));
+  });
   // 新しい餌・ルアーの効く魚（似た仲間のルアー・餌に反応する）
-  const ALSO = { spinner: ['spoon'], minnow: ['crank'], worm: ['jighead'], popper: ['pencil'], jig: ['sanma', 'ikagire'], aoimushi: ['ikagire'], ebi: ['ikagire'] };
+  const ALSO = { spinner: ['spoon', 'shad'], minnow: ['crank', 'vib'], worm: ['jighead', 'swimbait'], popper: ['pencil'], jig: ['sanma', 'ikagire'], aoimushi: ['ikagire'], ebi: ['ikagire'] };
   FISH.forEach(fi => { const add = []; fi.baits.forEach(b => (ALSO[b] || []).forEach(x => add.push(x)));
     if (fi.locs.some(l => ['stream', 'biglake', 'amazon'].includes(l)) && fi.baits.includes('worm')) add.push('zarigani');
     add.forEach(x => { if (!fi.baits.includes(x)) fi.baits.push(x); }); });

@@ -362,7 +362,20 @@
   }
   function renderShop() {
     $('shop-list').innerHTML = '';
-    [['rod', D.RODS], ['bait', D.BAITS]].forEach(([kind, list]) => list.forEach(it => {
+    // ルアーは種類ごとに1枚にまとめ、色ごとのボタンで買う
+    D.BAITS.filter(b => b.kind === 'lure' && b.family === b.id).forEach(base => {
+      const d = document.createElement('div'); d.className = 'card';
+      d.textContent = `[ルアー] ${base.name}（対応サイズ ${base.size}） — ${base.desc} `;
+      const row = document.createElement('div'); row.className = 'colors';
+      D.BAITS.filter(x => x.family === base.id).forEach(it => {
+        const owned = state.ownedBaits.includes(it.id), b = document.createElement('button');
+        b.style.borderLeft = '10px solid ' + it.hex; b.textContent = it.colorName + ' ' + (owned ? '所持済み' : it.price + 'コイン');
+        b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, 'bait', it.id)) { save(); renderAll(); } };
+        row.appendChild(b);
+      });
+      d.appendChild(row); $('shop-list').appendChild(d);
+    });
+    [['rod', D.RODS], ['bait', D.BAITS.filter(b => b.kind !== 'lure')]].forEach(([kind, list]) => list.forEach(it => {
       const owned = (kind === 'rod' ? state.ownedRods : state.ownedBaits).includes(it.id);
       const d = document.createElement('div'); d.className = 'card';
       d.textContent = `[${kind === 'rod' ? '竿' : it.kind === 'lure' ? 'ルアー' : '餌'}] ${it.name}${it.size ? '（対応サイズ ' + it.size + '）' : ''} — ${it.desc} `;

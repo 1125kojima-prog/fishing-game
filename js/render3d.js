@@ -285,6 +285,7 @@
     P.spin.rotation.x += (fishing ? (game.reelV || 0) : 0) * Math.PI * 2 * dt;     // リールのハンドルが回る
     P.root.updateMatrixWorld(true); P.tip.getWorldPosition(tipPos);
 
+    { const bt = root.GameData.BAITS.find(b => b.id === state.bait); if (bt && bt.hex && fx.lureHex !== bt.hex) { fx.lureHex = bt.hex; fx.lure.children[0].children[0].material.color.set(bt.hex); } }
     fx.lure.visible = fx.line.visible = fishing;
     fx.fish.visible = phase === 'fight';
     if (fishing) {

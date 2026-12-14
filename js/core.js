@@ -27,10 +27,13 @@
   const locOf = s => byId(D.LOCATIONS, s.location);
   const canFish = s => rodOf(s).power >= locOf(s).minPower;
 
+  const familyOf = id => { const b = byId(D.BAITS, id); return b ? b.family : id; };
+  // ルアーの色が今の時間帯・天気に合っていれば少し有利（時間×1.4 / 天気×1.3）
+  function colorBonus(s) { const b = byId(D.BAITS, s.bait); if (!b || b.kind !== 'lure') return 1; return (b.times.includes(s.time) ? 1.4 : 1) * (b.weather.includes(s.weather) ? 1.3 : 1); }
   function fishWeights(s) {
     return D.FISH.filter(fi => fi.locs.includes(s.location)).map(fi => ({
       fish: fi,
-      w: RARITY_WEIGHT[fi.rarity] * (fi.baits.includes(s.bait) ? BAIT_BONUS : 1)
+      w: RARITY_WEIGHT[fi.rarity] * (fi.baits.includes(familyOf(s.bait)) ? BAIT_BONUS : 1) * colorBonus(s)
         * (fi.times.includes(s.time) ? TIME_BONUS : 1)
         * (fi.weather.includes(s.weather) ? WEATHER_BONUS : 1),
     }));
