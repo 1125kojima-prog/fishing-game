@@ -5,8 +5,8 @@
   const LOCATIONS = [
     { id: 'stream',   name: '渓流',       desc: '澄んだ水の山あいの川。',   minPower: 1 },
     { id: 'lake',     name: '湖・野池',   desc: '穏やかな淡水の湖。',       minPower: 1 },
-    { id: 'harbor',   name: '港・堤防',   desc: '海辺の堤防と港。',         minPower: 2 },
-    { id: 'offshore', name: '沖合',       desc: '船で出る外洋のポイント。', minPower: 4 },
+    { id: 'harbor',   name: '砂浜',       desc: '砂浜から海へ投げて釣る。', minPower: 2 },
+    { id: 'offshore', name: '沖合',       desc: '大型ボートで出る外洋（ホテルの掲示板の広告から）。', minPower: 4 },
   ];
 
   const RODS = [

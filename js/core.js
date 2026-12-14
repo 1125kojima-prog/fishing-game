@@ -15,6 +15,7 @@
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
       clock: 6, day: 1, waypoints: ['home'], // clock = ゲーム内の時刻(時)。1日=現実の10分
+      ad: null, // ホテルの掲示板の広告（'bigboat' か null）
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
       book: {}, // fishId -> { count, maxSize }
     };
@@ -97,20 +98,23 @@
     let r = rng() * D.WEATHERS.reduce((a, w) => a + w.weight, 0);
     for (const w of D.WEATHERS) { r -= w.weight; if (r <= 0) { s.weather = w.id; break; } }
   }
+  // ホテルの掲示板: 時間帯が変わるたびに、ときどき大型ボート釣りの広告が出る
+  const AD_CHANCE = 0.35, BIGBOAT_FEE = 300;
+  const rollAd = (s, rng = Math.random) => { s.ad = rng() < AD_CHANCE ? 'bigboat' : null; };
   function tick(s, dt, rng = Math.random) {
     s.clock += dt * 24 / DAY_SECONDS;
     const prev = s.time; s.time = slotOf(s.clock);
     const slotChanged = prev !== s.time;
-    if (slotChanged && rng() < 0.5) rerollWeather(s, rng);
+    if (slotChanged) { if (rng() < 0.5) rerollWeather(s, rng); rollAd(s, rng); }
     return { slotChanged };
   }
   const isNight = s => s.time === 'night';
-  function sleep(s, rng = Math.random) { s.day += 1; s.clock = 6; s.time = 'morning'; rerollWeather(s, rng); }
+  function sleep(s, rng = Math.random) { s.day += 1; s.clock = 6; s.time = 'morning'; rerollWeather(s, rng); rollAd(s, rng); }
   const clockText = s => { const h = Math.floor(s.clock) % 24, m = Math.floor((s.clock % 1) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
 
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
 
   root.GameCore = { newState, rodOf, locOf, canFish, fishWeights, rollFish, rollSize,
-    hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
+    hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);

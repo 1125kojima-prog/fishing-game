@@ -61,7 +61,10 @@ assert(F.biteFactor(lure, 1) > F.biteFactor(lure, 0) && F.biteFactor(live, 0) > 
 assert(Wd.zoneAtPx(10.5 * 32, 13.5 * 32) === 'lake' && Wd.zoneAtPx(8.5 * 32, 2.5 * 32) === 'stream');
 assert(Wd.canStand(Wd.spawn.x, Wd.spawn.y, 'foot') && !Wd.canStand(Wd.spawn.x, Wd.spawn.y, 'boat'));
 Wd.createBoats().forEach(b => assert(Wd.canStand(b.x, b.y, 'boat'), 'boat ' + b.id));
-const tgt = Wd.findCastTarget(33.5 * 32, 14.5 * 32, { x: 1, y: 0 }, 6); assert(tgt && (tgt.zone === 'harbor' || tgt.zone === 'offshore'));
+const tgt = Wd.findCastTarget(28.5 * 32, 14.5 * 32, { x: 1, y: 0 }, 8); assert(tgt && tgt.zone === 'harbor'); // 砂浜から海へ
+const far = Wd.findCastTarget(32.5 * 32, 14.5 * 32, { x: 1, y: 0 }, 8); assert(far && far.zone === 'harbor'); // 沖(o)には届かない
+assert(Wd.findCastTarget(Wd.BIG_BOAT.x, Wd.BIG_BOAT.y, { x: -1, y: 0 }, 8, true).zone === 'offshore');   // 大型ボートなら沖
+assert(Wd.canStand(Wd.WAYPOINTS.find(w => w.id === 'beach').x, 14.5 * 32, 'foot') && !Wd.canStand(30 * 32, 14.5 * 32, 'foot') && !Wd.canStand(30 * 32, 14.5 * 32, 'boat'));
 const zones = new Set(); for (let r = 0; r < Wd.H; r++) for (let c = 0; c < Wd.W; c++) { const z = Wd.zoneAtPx(c * 32 + 1, r * 32 + 1); if (z) zones.add(z); }
 assert(zones.size === 4);
 console.log('OK world/fishing');
@@ -76,3 +79,10 @@ assert(C.slotOf(23) === 'night' && C.slotOf(2) === 'night' && C.slotOf(12) === '
 Wd.WAYPOINTS.forEach(w => assert(Wd.canStand(w.x, w.y, 'foot'), 'wp ' + w.id));
 assert(!Wd.canStand(23.5 * 32, 5.5 * 32, 'foot'), 'hotel is solid');
 console.log('OK clock/waypoints');
+
+// ---- 掲示板の広告 ----
+const sad = C.newState(); C.rollAd(sad, () => 0.1); assert(sad.ad === 'bigboat'); C.rollAd(sad, () => 0.9); assert(sad.ad === null);
+let ads = 0; for (let i = 0; i < 1000; i++) { C.rollAd(sad, Math.random); if (sad.ad) ads++; } console.log('広告が出る割合', ads / 1000); assert(ads > 250 && ads < 450);
+assert(Wd.canStand(Wd.spawn.x, Wd.spawn.y, 'foot') && !Wd.canStand((Wd.BULLETIN.c + 0.5) * 32, (Wd.BULLETIN.r + 0.5) * 32, 'foot'), 'board is solid');
+assert(C.BIGBOAT_FEE === 300);
+console.log('OK ad');

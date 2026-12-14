@@ -1,18 +1,21 @@
 // 描画（仮の図形）。アニメ調の見た目は design ブランチでここを差し替える。
 (function (root) {
   const Wd = root.GameWorld, T = Wd.T;
-  const COL = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', d: '#d9a86a', wall: '#6bbf6b' };
+  const COL = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', d: '#d9a86a', a: '#f3e2b0', wall: '#6bbf6b' };
   const HOTEL = { c: 22, r: 5, w: 3, h: 2 };
 
   function drawTile(ctx, ch, c, r, size, t, detail) {
     const x = c * size, y = r * size;
-    ctx.fillStyle = COL[ch] && ch.length === 1 && 'rpsod'.includes(ch) ? COL[ch] : COL.grass[(c + r) % 2];
+    ctx.fillStyle = 'rpsoda'.includes(ch) ? COL[ch] : COL.grass[(c + r) % 2];
     ctx.fillRect(x, y, size + 0.5, size + 0.5);
     if (!detail) { if (ch === '#') { ctx.fillStyle = '#4f9a58'; ctx.fillRect(x, y, size, size); } return; }
     if ('rpso'.includes(ch)) {
       const o = Math.sin(t * 2 + c * 1.3 + r * 0.7) * 3;
       ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(x + 8 + o, y + 16); ctx.lineTo(x + 20 + o, y + 16); ctx.stroke();
+    } else if (ch === 'a') {
+      ctx.fillStyle = 'rgba(200,170,110,.55)';
+      [[7, 9], [20, 6], [14, 20], [25, 24], [5, 26]].forEach(([dx, dy]) => ctx.fillRect(x + dx, y + dy, 2, 2));
     } else if (ch === 'd') {
       ctx.strokeStyle = 'rgba(120,70,20,.5)'; ctx.lineWidth = 1;
       for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + i * size / 4, y); ctx.lineTo(x + i * size / 4, y + size); ctx.stroke(); }
@@ -30,6 +33,16 @@
     ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + w / 2 - size * .3, y + h - size * .8, size * .6, size * .8);
     ctx.fillStyle = '#fff'; ctx.font = `bold ${size * .4}px sans-serif`; ctx.textAlign = 'center';
     ctx.fillText('HOTEL', x + w / 2, y + h * .55); ctx.textAlign = 'start';
+  }
+
+  // ホテルの掲示板。広告が出ている間は光って「!」が跳ねる
+  function drawBoard(ctx, size, state, t) {
+    const B = Wd.BULLETIN, x = B.c * size, y = B.r * size;
+    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + 4, y + 14, 4, size - 14); ctx.fillRect(x + size - 8, y + 14, 4, size - 14);
+    ctx.fillStyle = '#c98a4b'; ctx.fillRect(x + 1, y + 3, size - 2, 17);
+    ctx.fillStyle = state.ad ? '#fff176' : '#f6efe0'; ctx.fillRect(x + 5, y + 6, 10, 10);
+    ctx.fillStyle = '#fff'; ctx.fillRect(x + 18, y + 6, 9, 10);
+    if (state.ad) { ctx.fillStyle = '#ff3b3b'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', x + size / 2, y - 2 + Math.sin(t * 6) * 3); ctx.textAlign = 'start'; }
   }
 
   // 地形だけを1枚の画像にする（ミニマップ・大きな地図用）。px = 1タイルの大きさ
@@ -72,7 +85,7 @@
     const c0 = Math.max(0, Math.floor((cx - vw / 2) / T)), c1 = Math.min(Wd.W - 1, Math.ceil((cx + vw / 2) / T));
     const r0 = Math.max(0, Math.floor((cy - vh / 2) / T)), r1 = Math.min(Wd.H - 1, Math.ceil((cy + vh / 2) / T));
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) drawTile(ctx, Wd.tileAt(c, r), c, r, T, t, true);
-    drawHotel(ctx, T);
+    drawHotel(ctx, T); drawBoard(ctx, T, state, t);
     // ワープポイント
     Wd.WAYPOINTS.forEach(w => {
       const on = state.waypoints.includes(w.id), bob = Math.sin(t * 3) * 2;
@@ -84,6 +97,12 @@
       ctx.fillStyle = '#a0652b'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 20, 11, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#c98a4b'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 14, 6, 0, 0, 7); ctx.fill();
     });
+    if (game.big) { // 大型ボート
+      const B = Wd.BIG_BOAT;
+      ctx.fillStyle = '#e9eef5'; ctx.beginPath(); ctx.ellipse(B.x, B.y, 64, 26, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#4a6b8a'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#ff8a5c'; ctx.fillRect(B.x - 18, B.y - 40, 30, 22); ctx.fillStyle = '#fff'; ctx.fillRect(B.x - 12, B.y - 34, 8, 8); ctx.fillRect(B.x, B.y - 34, 8, 8);
+    }
     const fs = game.fs, F = root.GameFishing;
     if (fs.phase === 'idle' && game.aim) { // 狙い位置
       ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2;

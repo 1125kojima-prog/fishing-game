@@ -24,6 +24,7 @@
 
   <div id="stick"><div id="stick-knob"></div></div>
   <div id="pad-area">
+    <button id="btn-bulletin" hidden>掲示板</button>
     <button id="btn-counter" hidden>カウンター（魚を売る）</button>
     <button id="btn-board" hidden>のる</button>
     <div id="btn-action"><div id="pad-ring"></div><span id="pad-label">なげる</span></div>
@@ -39,6 +40,15 @@
       <div id="sell-info"><div id="sell-size"></div><div id="sell-price"></div></div>
       <div id="sell-count"></div>
       <button id="btn-sell-next">次へ</button>
+    </div>
+  </div>
+
+  <div id="bulletin-overlay" class="overlay" hidden>
+    <div class="panel">
+      <h2>ホテルの掲示板</h2>
+      <div id="bulletin-body"></div>
+      <button id="btn-bulletin-go">出発する</button>
+      <button id="btn-bulletin-close">とじる</button>
     </div>
   </div>
 

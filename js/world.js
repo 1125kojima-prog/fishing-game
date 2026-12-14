@@ -1,22 +1,23 @@
 // フィールド（タイルマップ）と移動判定。DOM非依存。
 // タイル: '.'草地 '#'木/壁 'r'川 'p'池 's'海 'o'沖 'd'桟橋
 (function (root) {
-  const T = 32, W = 40, H = 28;
+  const T = 32, W = 48, H = 28;
   const grid = Array.from({ length: H }, () => Array(W).fill('.'));
   const set = (c, r, ch) => { if (r >= 0 && r < H && c >= 0 && c < W) grid[r][c] = ch; };
   const rect = (c0, r0, c1, r1, ch) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) set(c, r, ch); };
 
-  rect(1, 1, 38, 3, 'r');                                   // 川（北）
+  rect(1, 1, 46, 3, 'r');                                   // 川（北）
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) { // 池（西）
     const dx = (c - 10) / 5.5, dy = (r - 13) / 3.8;
     if (dx * dx + dy * dy <= 1) set(c, r, 'p');
   }
-  rect(29, 6, 38, 26, 's'); rect(36, 6, 38, 26, 'o');       // 海（東）と沖
+  rect(26, 5, 28, 26, 'a'); rect(29, 5, 46, 5, 'a');         // 砂浜
+  rect(29, 6, 46, 26, 's'); rect(38, 6, 46, 26, 'o');       // 海（東）と沖（沖は大型ボートでのみ）
   for (let i = 0; i < W; i++) { set(i, 0, '#'); set(i, H - 1, '#'); }
   for (let i = 0; i < H; i++) { set(0, i, '#'); set(W - 1, i, '#'); }
   [[3, 6], [6, 7], [15, 6], [20, 10], [22, 18], [4, 20], [12, 22], [18, 24], [8, 18],
    [25, 8], [25, 22], [14, 9], [2, 12], [19, 15], [27, 11]].forEach(([c, r]) => { if (grid[r][c] === '.') set(c, r, '#'); });
-  rect(26, 14, 33, 14, 'd');                                // 桟橋
+  set(21, 7, 'b');                                          // 掲示板
   rect(22, 5, 24, 6, 'h');                                  // ホテル（拠点）
 
   const ZONE = { r: 'stream', p: 'lake', s: 'harbor', o: 'offshore' };
@@ -28,7 +29,7 @@
 
   // mode: 'foot'（草地・桟橋）/ 'boat'（水面）。判定は体の四隅。
   function canStand(x, y, mode, half = 8) {
-    const ok = mode === 'boat' ? 'rpso' : '.d';
+    const ok = mode === 'boat' ? 'rp' : '.a'; // 小型ボートは川と池だけ
     return [[-half, -half], [half, -half], [-half, half], [half, half]]
       .every(([dx, dy]) => ok.includes(tileAtPx(x + dx, y + dy)));
   }
@@ -38,15 +39,15 @@
     { id: 'home',    name: 'ホテル前',   c: 23, r: 7 },
     { id: 'river',   name: '川のほとり', c: 8,  r: 4 },
     { id: 'pond',    name: '池のほとり', c: 4,  r: 13 },
-    { id: 'pier',    name: '港の桟橋',   c: 26, r: 14 },
-    { id: 'pierend', name: '桟橋の先',   c: 33, r: 14 },
+    { id: 'beach',   name: '砂浜',       c: 27, r: 14 },
   ];
   WAYPOINTS.forEach(w => { w.x = (w.c + 0.5) * T; w.y = (w.r + 0.5) * T; });
+  const BIG_BOAT = { x: 42.5 * T, y: 16.5 * T }; // 大型ボートの定位置（沖）
+  const BULLETIN = { c: 21, r: 7 };                  // ホテルの掲示板
   const spawn = { x: WAYPOINTS[0].x, y: WAYPOINTS[0].y };
   const createBoats = () => [
     { id: 'river', x: 8.5 * T, y: 2.5 * T },
     { id: 'pond', x: 10.5 * T, y: 13.5 * T },
-    { id: 'sea', x: 31.5 * T, y: 20.5 * T },
   ];
 
   // ボートの近くの陸を探す（向いている方向を優先）
@@ -61,15 +62,19 @@
   }
 
   // キャスト地点: 向いている方向で、最大距離から手前に向かって最初の水面を探す
-  function findCastTarget(x, y, face, maxTiles) {
+  function findCastTarget(x, y, face, maxTiles, bigBoat = false) {
     for (let d = maxTiles; d >= 2; d -= 0.5) {
       const px = x + face.x * d * T, py = y + face.y * d * T;
-      if (isWaterPx(px, py)) return { x: px, y: py, dist: d, zone: zoneAtPx(px, py) };
+      if (!isWaterPx(px, py)) continue;
+      const z = zoneAtPx(px, py);
+      if (bigBoat) return { x: px, y: py, dist: d, zone: 'offshore' }; // 大型ボートの上ならどこでも沖
+      if (z === 'offshore') continue;                                  // 陸・小型ボートからは沖に届かない
+      return { x: px, y: py, dist: d, zone: z };
     }
     return null;
   }
 
   root.GameWorld = { T, W, H, grid, tileAt, tileAtPx, zoneAtPx, isWaterPx, canStand, spawn,
-    createBoats, findLanding, findCastTarget, WAYPOINTS };
+    createBoats, findLanding, findCastTarget, WAYPOINTS, BIG_BOAT, BULLETIN };
   if (typeof module !== 'undefined') module.exports = root.GameWorld;
 })(typeof window !== 'undefined' ? window : globalThis);
