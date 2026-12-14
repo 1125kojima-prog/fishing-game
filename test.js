@@ -116,4 +116,15 @@ assert(Tn.scoreOf('count', [{ id: 'aji', size: 20 }, { id: 'aji', size: 21 }]) =
 assert(Tn.scoreOf('size', [1, 2, 3, 4].map(() => ({ id: 'aji', size: fx.size[1] }))) === 300, 'サイズ点は上位3匹');
 assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 250 && Tn.prizeFor(5) === 100);
 
+
+// レア度が高い道具ほど、同じ操作で大物を寄せやすい
+{ const fish = D.FISH.slice().sort((a, b) => b.difficulty - a.difficulty)[0];
+  const run = (rodId, reelId) => { let won = 0; for (let k = 0; k < 200; k++) { const st = Object.assign(C.newState(), { rod: rodId, reel: reelId });
+      const fs = { phase: 'fight', rod: D.RODS.find(r => r.id === rodId), reel: D.REELS.find(r => r.id === reelId), fish, size: fish.size[1], fishDist: 6, maxDist: 9, tension: 0.5, danger: 0, mode: 'calm', modeT: 2 };
+      let seed = k + 1; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 4000 && fs.phase === 'fight'; i++) F.update(fs, st, 0.3, 0.05, rng);   // ゆっくり巻くだけの雑な操作
+      if (fs.result && fs.result.type === 'caught') won++; } return won; };
+  const low = run('fune', 'basic'), high = run('ryujin', 'ginrei');
+  assert(F.ease({ rod: D.RODS.find(r => r.id === 'ryujin'), reel: D.REELS.find(r => r.id === 'ginrei') }) === 1, 'ease max');
+  console.log('rare gear catch', low, '->', high); assert(high > low, 'legendary gear lands big fish more often ' + low + ' -> ' + high); }
 console.log('ALL OK');

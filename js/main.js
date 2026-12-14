@@ -323,7 +323,7 @@
     if (ad.type === 'bigboat') {
       const b = bigBoatState();
       html += posterHtml('⚓ 大型ボート釣りツアー ⚓', ['沖合の大物を狙おう！<br>マダイ・ヒラメ・ブリ・カツオ・クロマグロ', `参加費 ${b.fee}コイン ／ 竿はどれでもOK（強い竿ほど大物に強い）<br>※この時間帯だけの募集`])
-        + (b.noRod ? note('いまの竿では参加できません（道具で船竿を買おう）') : b.noCoin ? note('コインが足りません') : '');
+        + (b.noRod ? note('いまの竿では参加できません（パワーの強い竿を買おう）') : b.noCoin ? note('コインが足りません') : '');
       go.hidden = false; go.textContent = '出発する'; go.disabled = !b.ok; go.onclick = () => {
         const s = bigBoatState(); if (!s.ok) return;
         state.coins -= s.fee; state.ad = null; const bb = Wd.areas.sand.bigBoat; switchArea('sand', bb.x, bb.y); game.big = true;
@@ -448,7 +448,7 @@
       const owned = (kind === 'rod' ? state.ownedRods : kind === 'reel' ? state.ownedReels : state.ownedBaits).includes(it.id);
       const d = document.createElement('div'); d.className = 'card shop-item' + (it.rarity ? ' r-' + it.rarity : '');
       const icon = kind === 'rod' ? Ic.rod(it) : kind === 'reel' ? Ic.reel(it) : Ic.bait(it.id);
-      const stat = kind === 'rod' ? `パワー ${'▮'.repeat(it.power)}` : kind === 'reel' ? `巻き ${Math.round(it.gear * 100)}%${it.drag ? '・切れにくさ +' + Math.round(it.drag * 100) + '%' : ''}` : '対応サイズ ' + it.size;
+      const stat = kind === 'rod' ? `パワー ${'▮'.repeat(it.power)}${it.rarity !== 'common' ? '・大物ファイト ' + '★'.repeat({ uncommon: 1, rare: 2, epic: 3, legendary: 4 }[it.rarity]) : ''}` : kind === 'reel' ? `巻き ${Math.round(it.gear * 100)}%${it.drag ? '・切れにくさ +' + Math.round(it.drag * 100) + '%' : ''}` : '対応サイズ ' + it.size;
       d.innerHTML = `<div class="si-icon">${icon}</div><div class="si-text"><div class="si-name">[${kind === 'rod' ? '竿' : kind === 'reel' ? 'リール' : '餌'}] ${it.name} ${it.rarity ? rarBadge(it.rarity) : ''}</div><div class="si-desc">${stat} — ${it.desc}</div></div>`;
       const b = document.createElement('button'); b.textContent = owned ? '所持済み' : it.price + 'コイン';
       b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { if (kind === 'reel') state.reel = it.id; if (kind === 'rod') state.rod = it.id; Sfx.coin(); save(); renderAll(); renderHud(); } };

@@ -8,7 +8,10 @@
   const DANGER_LIMIT = 0.8;   // 危険ゾーンに居続けて切れるまでの猶予(秒)
   const BITE_RATE = 0.35;     // 1秒あたりの基本アタリ確率
 
-  const vmax = rod => 1.0 + 0.25 * rod.power; // これ以上速く巻くとテンションが危険
+  const vmax = rod => 1.0 + 0.25 * rod.power;
+  // 道具のレア度による「ファイトのラクさ」0〜1（竿とリールのレア度の合計で決まる）
+  const RAR_LV = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
+  const ease = fs => ((RAR_LV[fs.rod && fs.rod.rarity] || 0) + (RAR_LV[fs.reel && fs.reel.rarity] || 0)) / 8; // これ以上速く巻くとテンションが危険
   const create = () => ({ phase: 'idle' });
   const lureDist = fs => fs.phase === 'fight' ? fs.fishDist : fs.dist;
 
@@ -37,11 +40,12 @@
     } else if (fs.phase === 'fight') {
       const { fish, rod } = fs, reel = fs.reel || { gear: 1, drag: 0 }, ratio = v / (vmax(rod) * (1 + reel.drag));
       const sizeK = 0.8 + 0.4 * (fs.size - fish.size[0]) / (fish.size[1] - fish.size[0]);
-      const pull = fs.mode === 'run' ? Math.max(0.15, 0.35 + 0.18 * fish.difficulty - 0.04 * rod.power) * sizeK
-                                     : 0.05 * fish.difficulty;
+      const ez = ease(fs), big = Math.max(0, Math.min(1, (fs.size - fish.size[0]) / (fish.size[1] - fish.size[0] || 1)));
+      const pull = (fs.mode === 'run' ? Math.max(0.15, 0.35 + 0.18 * fish.difficulty - 0.04 * rod.power) * sizeK
+                                     : 0.05 * fish.difficulty) * (1 - ez * (0.12 + 0.3 * big));   // レアな道具ほど、大物の引きに負けない
       fs.fishDist = Math.max(0, fs.fishDist + (pull - v * FIGHT_TILES * reel.gear) * dt);
       // tension: 0=たるみすぎ(青) / 0.5=ちょうどいい / 1=巻きすぎ(赤)。どちらの端でもラインが切れる
-      const target = fs.mode === 'run' ? (0.3 + 0.45 * ratio) * (1 + 0.03 * fish.difficulty) : 0.62 * ratio;
+      const target = fs.mode === 'run' ? (0.3 + 0.45 * ratio) * (1 + 0.03 * fish.difficulty) * (1 - 0.15 * ez) : 0.62 * ratio;
       fs.tension += (target - fs.tension) * Math.min(1, 1.6 * dt); // ゲージはゆっくり動く
       // 端に触れても少しの間は猶予がある（約0.8秒続いたら切れる）
       const inDanger = fs.tension > 0.95 || fs.tension < 0.05;
@@ -52,12 +56,13 @@
         fs.modeT = fs.mode === 'run' ? 1 + rng() : 2.5 + rng() * 2;
       }
       fs.msg = fs.mode === 'run' ? '暴れてる！ ゆっくり！' : '今だ！ 巻け！';
-      if (fs.danger > DANGER_LIMIT) { fs.phase = 'done'; fs.result = { type: fs.tension >= 0.5 ? 'break' : 'slack' }; }
+      // レアな道具ほど、切れるまでの猶予が長い
+      if (fs.danger > DANGER_LIMIT * (1 + 0.9 * ez)) { fs.phase = 'done'; fs.result = { type: fs.tension >= 0.5 ? 'break' : 'slack' }; }
       else if (fs.fishDist >= fs.maxDist) { fs.phase = 'done'; fs.result = { type: 'escape' }; }
       else if (fs.fishDist <= 0.5) { fs.phase = 'done'; fs.result = { type: 'caught', fish, size: fs.size }; }
     }
   }
 
-  root.GameFishing = { create, begin, cancel, update, vmax, lureDist, biteFactor };
+  root.GameFishing = { create, begin, cancel, update, vmax, lureDist, biteFactor, ease };
   if (typeof module !== 'undefined') module.exports = root.GameFishing;
 })(typeof window !== 'undefined' ? window : globalThis);
