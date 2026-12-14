@@ -89,3 +89,80 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; fon
 #map-tabs { margin: 4px 66px 6px 0; } #map-tabs button { margin: 2px 4px 2px 0; padding: 6px 12px; } #map-tabs button.active { font-weight: bold; background: #31b6e8; color: #fff; } #map-tabs button.locked { opacity: .4; }
 #map-canvas { display: block; margin: 0 auto; max-width: 100%; }
 #results-overlay { z-index: 6; } #results-body .card.me { background: #fff1b8; border-color: #e0a800; font-weight: bold; } #results-prize { font-size: 18px; font-weight: bold; color: #d9534f; text-align: center; }
+
+/* ===================== デザイン（design ブランチ）=====================
+   テイスト: ファミリーフィッシング × 原神。やわらかいクリーム色の枠＋金の縁取り、丸ゴシック、
+   空色・夕焼け・若草の明るい配色。写実ではなくアニメ調。 */
+:root {
+  --cream: #fff8e8; --cream2: #fdf0d2; --gold: #e3b45a; --gold-d: #b9853a; --ink: #4a3423;
+  --sky: #47a8e8; --coral: #ff7a6b; --leaf: #5cc97a; --violet: #8a6bd0;
+  --round: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
+}
+html, body { font-family: var(--round); }
+button { font-family: var(--round); cursor: pointer; transition: transform .08s ease, filter .15s; }
+button:active { transform: scale(.95); }
+button:hover { filter: brightness(1.06); }
+
+/* 画面のふち（原神風に少しだけ暗く、絵が締まる） */
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(ellipse at center, transparent 62%, rgba(20,30,60,.28) 100%); }
+#hud, #minimap, #pad-area, #stick, #message, #event-hud, #meters, #arch, .overlay, #banner, #result { z-index: 2; }
+.overlay { z-index: 4; } #banner { z-index: 6; }
+
+/* 上のHUD: 情報を小さなクリーム色のチップに */
+#hud { gap: 6px; text-shadow: none; }
+#hud > span { background: rgba(255,248,232,.9); color: var(--ink); border: 2px solid var(--gold); border-radius: 999px;
+  padding: 3px 12px; font-size: 13px; font-weight: bold; box-shadow: 0 2px 0 var(--gold-d), 0 3px 8px rgba(0,0,0,.18); }
+#hud > #area { background: linear-gradient(#ffcf7a, #f2a94a); color: #fff; border-color: #fff; text-shadow: 0 1px 2px rgba(120,60,0,.6); font-size: 15px; }
+#hud > #coins::before { content: "🪙 "; }
+#hud > #cooler::before { content: "🧊 "; }
+#hud > #progress::before { content: "📖 "; }
+#hud #btn-bag { border: 3px solid #fff; background: radial-gradient(circle at 35% 30%, #ffd88a, #f2a94a); width: 52px; height: 52px; padding: 0;
+  border-radius: 50%; font-size: 24px; box-shadow: 0 3px 0 var(--gold-d), 0 4px 10px rgba(0,0,0,.25); }
+#hud #btn-menu { border: 3px solid #fff; background: linear-gradient(#6cc0f2, #3a94d8); color: #fff; font-weight: bold; padding: 8px 16px; border-radius: 999px;
+  box-shadow: 0 3px 0 #2a6ea8, 0 4px 10px rgba(0,0,0,.25); font-size: 14px; }
+
+/* ミニマップ: 金の二重枠 */
+#minimap { border: 3px solid #fff; outline: 3px solid var(--gold); border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+
+/* メッセージ: 吹き出し風 */
+#message:not(:empty) { left: 50%; right: auto; transform: translateX(-50%); background: rgba(255,248,232,.94); color: var(--ink); text-shadow: none;
+  padding: 8px 20px; border-radius: 999px; border: 2px solid var(--gold); box-shadow: 0 3px 10px rgba(0,0,0,.2); font-weight: bold; font-size: 15px; white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis; }
+
+/* 右下の操作ボタン */
+#btn-action { width: 136px; height: 136px; border: 5px solid #fff; background: radial-gradient(circle at 35% 30%, #ffb08a, #ff6f4f 60%, #e2553a);
+  box-shadow: 0 5px 0 #b8432c, 0 8px 18px rgba(0,0,0,.3); font-size: 22px; text-shadow: 0 2px 2px rgba(120,30,0,.5); }
+#btn-action.reeling { background: radial-gradient(circle at 35% 30%, #8fd3ff, #3a9be8 60%, #2a7fc8); box-shadow: 0 5px 0 #1f5f98, 0 8px 18px rgba(0,0,0,.3); }
+#pad-ring { border: 4px dashed rgba(255,255,255,.75); }
+#pad-area button { border: 3px solid #fff !important; border-radius: 999px !important; font-weight: bold; color: #fff; padding: 9px 18px; font-size: 14px;
+  box-shadow: 0 3px 0 rgba(0,0,0,.22), 0 4px 10px rgba(0,0,0,.2); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+#btn-counter { background: linear-gradient(#ff9a8a, #ec6b5f) !important; }
+#btn-shop { background: linear-gradient(#7cc8f6, #3c96dc) !important; }
+#btn-bulletin { background: linear-gradient(#e0a86a, #b97a3e) !important; }
+#btn-bike { background: linear-gradient(#ffd36e, #efa83c) !important; }
+#btn-board { background: linear-gradient(#7ad897, #3fae62) !important; }
+#bait-bar button { background: linear-gradient(#a78ae6, #7a5bc8) !important; }
+#bait-bar button.lure { background: linear-gradient(#ff9ab0, #e8607e) !important; }
+
+/* 仮想スティック */
+#stick { background: radial-gradient(circle, rgba(255,255,255,.18), rgba(255,255,255,.32)) !important; border: 3px solid rgba(255,255,255,.75) !important; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+
+/* パネル（メニュー・掲示板・バッグ・結果・地図）: クリーム色の紙に金の縁 */
+.panel, #bag-overlay .panel, #sell-panel { background: linear-gradient(var(--cream), var(--cream2)) !important; color: var(--ink);
+  border: 3px solid var(--gold); border-radius: 20px !important; box-shadow: 0 0 0 4px #fff, 0 10px 30px rgba(0,0,0,.35); }
+.panel h2, #sell-panel h2 { color: var(--gold-d); letter-spacing: .05em; }
+.overlay { background: radial-gradient(ellipse at center, rgba(30,50,90,.45), rgba(10,20,45,.7)); }
+.card { background: #fff; border: 2px solid #f0dfb8; border-radius: 12px; padding: 8px 10px; box-shadow: 0 2px 0 #f0dfb8; }
+.card button, .colors button { border: 2px solid var(--gold); background: #fff8e8; color: var(--ink); border-radius: 999px; font-weight: bold; padding: 4px 12px; }
+.card button:disabled { opacity: .55; }
+#tabs button, #map-tabs button, #bag-tabs button { border: 2px solid var(--gold) !important; background: #fff !important; color: var(--ink) !important;
+  border-radius: 999px !important; padding: 7px 16px !important; font-weight: bold; }
+#tabs button.active, #map-tabs button.active, #bag-tabs button.active { background: linear-gradient(#ffcf7a, #f2a94a) !important; color: #fff !important; border-color: #fff !important; box-shadow: 0 0 0 2px var(--gold); }
+.x-close { background: radial-gradient(circle at 35% 30%, #ff9a8a, #e85a4a) !important; box-shadow: 0 3px 0 #b8432c, 0 4px 10px rgba(0,0,0,.3); }
+.rarity-uncommon { border-color: #7fd39a !important; } .rarity-rare { border-color: #6cb8f2 !important; background: #f2f9ff; }
+.rarity-legendary { border-color: #f2b84b !important; background: linear-gradient(#fffaf0, #fff0c8); }
+
+/* バッグとメニューは右上に固定（HUDのチップが折り返しても位置がずれない） */
+#hud { padding-right: 150px; }
+#hud #btn-bag { position: fixed; top: 8px; right: 104px; margin: 0; }
+#hud #btn-menu { position: fixed; top: 16px; right: 10px; }

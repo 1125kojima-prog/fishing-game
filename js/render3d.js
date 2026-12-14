@@ -3,7 +3,7 @@
 (function (root) {
   const THREE = root.THREE, Wd = root.GameWorld, T = Wd.T, U = 1 / T;
   const R3 = { ready: false };
-  let renderer, scene, camera, hemi, sun, rain;
+  let renderer, scene, camera, hemi, sun, rain, skyDome, skyU, sunSprite, clouds;
   const cam = { yaw: 0, pitch: 0.42, dist: 5.6, init: false, pivot: new THREE.Vector3() };   // 原神風のオービットカメラ
   const areaViews = {};      // area.id -> { group, hotel, board, waypoints }
   let curArea = null, prevPhase = 'idle', castStart = -9, castDist0 = 0, splashT = -9;
@@ -30,14 +30,29 @@
     return g;
   }
 
+  // 水面の波模様テクスチャ
+  let _wave = null;
+  function waveTexture() {
+    if (_wave) return _wave;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.strokeStyle = 'rgba(255,255,255,0.9)'; x.lineCap = 'round';
+    for (let i = 0; i < 16; i++) { const px = (i * 53) % 128, py = (i * 37) % 128, w = 10 + (i % 4) * 5; x.lineWidth = 1.5 + (i % 3) * 0.6; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + w / 2, py - 3, px + w, py); x.stroke(); if (px + w > 128) { x.beginPath(); x.moveTo(px - 128, py); x.quadraticCurveTo(px - 128 + w / 2, py - 3, px - 128 + w, py); x.stroke(); } }
+    _wave = new THREE.CanvasTexture(c); _wave.wrapS = _wave.wrapT = THREE.RepeatWrapping; return _wave;
+  }
   // ===== 地形 =====
   function buildTerrain(area) {
     const W = area.W, H = area.H, G = area.grid, group = new THREE.Group();
     const lp = [], lc = [], wp = [], wc = [], col = new THREE.Color();
     const isW = ch => Wd.WATER.includes(ch);
-    const quad = (P, C, x, y, z, color) => { // 1タイルの水平な四角
-      col.set(color); const v = [x, y, z, x, y, z + 1, x + 1, y, z + 1, x, y, z, x + 1, y, z + 1, x + 1, y, z];
-      for (let i = 0; i < 18; i += 3) { P.push(v[i], v[i + 1], v[i + 2]); C.push(col.r, col.g, col.b); }
+    // なめらかな色むら（頂点ごとにノイズで明るさを変える。タイルの市松模様にならない）
+    const vn = (x, z, s) => { const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
+      const a = hash(xi, zi, s), b = hash(xi + 1, zi, s), c2 = hash(xi, zi + 1, s), d = hash(xi + 1, zi + 1, s); return a + (b - a) * u + (c2 - a) * w + (a - b - c2 + d) * u * w; };
+    const shade = (x, z) => 1 + (vn(x / 9, z / 9, 41) - 0.5) * 0.22 + (vn(x / 3, z / 3, 42) - 0.5) * 0.08;
+    const hue = (x, z) => vn(x / 14, z / 14, 43) - 0.5;   // 草の色を少し黄緑〜青緑へゆらす
+    const quad = (P, C, x, y, z, color, grassy) => { // 1タイルの水平な四角
+      const v = [x, y, z, x, y, z + 1, x + 1, y, z + 1, x, y, z, x + 1, y, z + 1, x + 1, y, z];
+      for (let i = 0; i < 18; i += 3) { col.set(color); const k = shade(v[i], v[i + 2]);
+        if (grassy) { const h = hue(v[i], v[i + 2]); col.r *= 1 + h * 0.35; col.b *= 1 - h * 0.3; }
+        P.push(v[i], v[i + 1], v[i + 2]); C.push(Math.min(1, col.r * k), Math.min(1, col.g * k), Math.min(1, col.b * k)); }
     };
     const wall = (P, C, x0, z0, x1, z1, y0, y1, color) => { // 縦の壁（岸の段差）
       col.set(color); col.multiplyScalar(0.72);
@@ -49,9 +64,9 @@
     for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
       const ch = G[r][c];
       if (isW(ch)) { quad(wp, wc, c, WATER_Y, r, th(area, ch)); continue; }
-      let base = 'adqc'.includes(ch) ? th(area, ch) : th(area, 'grass')[(c + r) % 2];
+      let base = 'adqc'.includes(ch) ? th(area, ch) : th(area, 'grass')[0];
       const y = ch === 'd' ? 0.06 : ch === 'q' ? 0.04 + hash(c, r, 9) * 0.1 : 0;
-      quad(lp, lc, c, y, r, tint(base, c, r));
+      quad(lp, lc, c, y, r, ch === 'q' ? tint(base, c, r) : base, !'adqc'.includes(ch));
       if (ch === '#') trees.push([c, r]);
       if (ch === 'd' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isW(area.tileAt(c + dx, r + dy)))) {
         if (ch === 'd') { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => area.tileAt(c + dx, r + dy)).find(isW); quad(wp, wc, c, WATER_Y, r, th(area, nb || 'w')); }
@@ -63,6 +78,17 @@
     const mk = (P, C, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
     group.add(mk(lp, lc, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })));
     const water = mk(wp, wc, toon(0xffffff, { vertexColors: true, transparent: true, opacity: 0.92, side: THREE.DoubleSide })); group.add(water);
+    // 水面の波模様（白い筋がゆっくり流れてきらきら見える）。UVはワールド座標
+    { const g = water.geometry, p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) * 0.25; uv[i * 2 + 1] = p.getZ(i) * 0.25; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      const mkWave = (scale, speed, op) => { const tx = waveTexture().clone(); tx.needsUpdate = true; tx.repeat.set(scale, scale); const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })); o.position.y = 0.012; o.userData.speed = speed; group.add(o); return o; };
+      water.userData.waves = [mkWave(1, [0.02, 0.011], 0.55), mkWave(1.7, [-0.015, 0.02], 0.35)]; }
+    // 草地の花と草むら（地面のさみしさを減らす）
+    { const fl = [], tf = [], cols = [0xff9ac0, 0xffe066, 0xffffff, 0xc9a7ff, 0xff8a65];
+      for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) { if (G[r][c] !== '.') continue; const h = hash(c, r, 21); if (h < 0.05) fl.push([c + 0.2 + hash(c, r, 22) * 0.6, r + 0.2 + hash(c, r, 23) * 0.6, cols[Math.floor(hash(c, r, 24) * cols.length)]]); else if (h < 0.16) tf.push([c + hash(c, r, 25), r + hash(c, r, 26), hash(c, r, 27)]); }
+      const dm = new THREE.Object3D();
+      if (fl.length) { const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 6, 4), toon(0xffffff), fl.length); fl.forEach(([x, z, col], i) => { dm.position.set(x, 0.09, z); dm.scale.setScalar(0.8 + hash(i, 1, 28) * 0.7); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); im.setColorAt(i, new THREE.Color(col)); }); group.add(im); }
+      if (tf.length) { const g2 = new THREE.ConeGeometry(0.045, 0.2, 4); g2.translate(0, 0.1, 0); const im = new THREE.InstancedMesh(g2, toon(0xffffff), tf.length * 3); let k = 0;
+        tf.forEach(([x, z, h]) => { for (let j = 0; j < 3; j++) { dm.position.set(x + (j - 1) * 0.07, 0, z + (j === 1 ? 0.05 : -0.03)); dm.rotation.set((j - 1) * 0.25, j, (1 - j) * 0.2); dm.scale.setScalar(0.8 + h * 0.8); dm.updateMatrix(); im.setMatrixAt(k, dm.matrix); im.setColorAt(k, new THREE.Color().setHSL(0.27 + h * 0.06, 0.55, 0.42 + h * 0.1)); k++; } }); dm.rotation.set(0, 0, 0); group.add(im); } }
 
     // 木（インスタンス描画）
     const style = th(area, 'tree'), n = trees.length;
@@ -227,6 +253,17 @@
     camera = new THREE.PerspectiveCamera(58, 1, 0.1, 200);
     hemi = new THREE.HemisphereLight(0xffffff, 0x88aa88, 0.85); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(-8, 14, 6); scene.add(sun);
+    // 空のドーム（上は濃い青、地平線は明るく）・太陽・ふわふわの雲
+    skyU = { top: { value: new THREE.Color(0x4a9ee8) }, horizon: { value: new THREE.Color(0xbfe9ff) } };
+    skyDome = new THREE.Mesh(new THREE.SphereGeometry(140, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
+      vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 top; uniform vec3 horizon; varying float h; void main(){ gl_FragColor = vec4(mix(horizon, top, pow(clamp(h*1.4,0.0,1.0),0.7)),1.0); }' }));
+    skyDome.renderOrder = -10; scene.add(skyDome);
+    const glow = document.createElement('canvas'); glow.width = glow.height = 128; { const x = glow.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,230,1)'); g.addColorStop(0.25, 'rgba(255,240,180,0.7)'); g.addColorStop(1, 'rgba(255,230,160,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+    sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(glow), fog: false, depthWrite: false, transparent: true })); sunSprite.scale.set(40, 40, 1); scene.add(sunSprite);
+    const cloudC = document.createElement('canvas'); cloudC.width = 256; cloudC.height = 128; { const x = cloudC.getContext('2d'); x.fillStyle = '#fff'; [[70, 80, 40], [115, 62, 48], [165, 74, 44], [200, 88, 32], [100, 92, 36]].forEach(([cx, cy, r]) => { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); }); }
+    const cloudTex = new THREE.CanvasTexture(cloudC); clouds = [];
+    for (let i = 0; i < 9; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, fog: false, depthWrite: false, transparent: true, opacity: 0.92 })); const a = i / 9 * 6.28 + 0.3; sp.userData = { a, d: 85 + (i % 3) * 8, y: 22 + (i % 4) * 7, s: 0.6 + (i % 3) * 0.2 }; sp.scale.set(36 * sp.userData.s, 18 * sp.userData.s, 1); scene.add(sp); clouds.push(sp); }
     buildPlayer(); scene.add(P.root); buildFx();
     const rg = new THREE.BufferGeometry(), rp = new Float32Array(700 * 3); for (let i = 0; i < rp.length; i += 3) { rp[i] = (Math.random() - .5) * 40; rp[i + 1] = Math.random() * 20; rp[i + 2] = (Math.random() - .5) * 40; }
     rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rain = new THREE.Points(rg, new THREE.PointsMaterial({ color: 0xbfd8ff, size: 0.08, transparent: true, opacity: 0.8 })); rain.visible = false; rain.frustumCulled = false; scene.add(rain);
@@ -256,6 +293,14 @@
     const sk = sky(state.clock, state.weather); renderer.setClearColor(sk.skyC); scene.fog.color.copy(sk.skyC);
     sun.color.copy(sk.sunC); sun.intensity = sk.sunI; hemi.intensity = sk.amb; hemi.groundColor.copy(sk.skyC).multiplyScalar(0.5);
     view.water.position.y = Math.sin(t * 1.3) * 0.015;
+    (view.water.userData.waves || []).forEach(w => { const o = w.userData.speed; w.material.map.offset.set(t * o[0], t * o[1]); w.position.y = 0.012 + Math.sin(t * 1.3) * 0.015; });
+    // 空: カメラに追従。時刻で色が変わる。太陽は昼に高く、夕方に低く
+    skyDome.position.copy(camera.position);
+    const night = state.clock < 6 || state.clock >= 19, dayT = Math.min(1, Math.max(0, (state.clock - 6) / 13)), ang = dayT * Math.PI;
+    skyU.horizon.value.copy(sk.skyC).lerp(new THREE.Color(0xffffff), night ? 0.05 : 0.45); skyU.top.value.copy(sk.skyC).multiplyScalar(night ? 0.55 : 0.78).lerp(new THREE.Color(0x3a7fd0), night ? 0 : 0.35);
+    scene.fog.color.copy(skyU.horizon.value); renderer.setClearColor(skyU.horizon.value);
+    sunSprite.visible = !night && state.weather !== 'rainy'; sunSprite.position.set(camera.position.x - Math.cos(ang) * 110, camera.position.y + Math.sin(ang) * 80 + 8, camera.position.z - 60); sunSprite.material.color.copy(sk.sunC);
+    clouds.forEach(c => { const u = c.userData; u.a += 0.004 * dt; c.position.set(camera.position.x + Math.cos(u.a) * u.d, camera.position.y + u.y - 6, camera.position.z + Math.sin(u.a) * u.d); c.material.opacity = state.weather === 'sunny' ? 0.92 : 1; c.material.color.copy(night ? new THREE.Color(0x44507a) : state.weather === 'rainy' ? new THREE.Color(0x8a94a2) : new THREE.Color(0xffffff)); c.visible = true; });
 
     // --- 掲示板・ワープポイント ---
     if (view.board) { view.board.face.material.map = state.ad ? view.board.texAd : view.board.texNo; view.board.mark.visible = !!state.ad; view.board.mark.position.y = view.board.baseY + Math.sin(t * 6) * 0.1; }
