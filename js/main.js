@@ -597,6 +597,7 @@
     }
     game.area.waypoints.forEach(w => { if (!state.waypoints.includes(w.id) && Math.hypot(w.x - game.x, w.y - game.y) < T * 2.5) { state.waypoints.push(w.id); save(); say(`ワープポイント「${w.name}」を解放！ 地図からワープできる`, 4); } });
     sfxPhase = game.fs.phase;
+    Sfx.ambient(game.area.interior ? null : { stream: 'river', biglake: 'wind', amazon: 'jungle', sand: 'waves', tropical: 'waves', rocks: 'surf', harbor: 'harbor' }[game.area.id]);
     hudT -= dt; if (hudT <= 0) { renderHud(); hudT = 0.25; }
     updateUi();
   }

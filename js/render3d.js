@@ -16,7 +16,25 @@
 
   // ---- 配色（エリアの theme で上書き）----
   const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', f: '#4aa3e0', x: '#3d8fae', y: '#5fb0c8', a: '#f3e2b0', d: '#d9a86a', q: '#9a9da8', c: '#cfd2d6', tree: 'round' };
-  const th = (area, k) => (area.theme && area.theme[k]) || DEF[k];
+  // ===== エリアごとの雰囲気（空・霧・地面・水・木・小物・生きもの）=====
+  // theme は world.js の配色より優先。sky は昼の空をその色へ k だけ寄せる。treeProp は木の一部を別の物（岩・コンテナなど）に置きかえる
+  const ATMOS = {
+    stream:   { theme: { grass: ['#86cf7a'], r: '#4fc0c8', p: '#3fb0c4', q: '#8a9a8c' }, sky: { top: 0x3f9ae6, hor: 0xd8f4ff, k: 0.3 }, fog: [26, 90],
+      tree: 'round', treeC: [0x4f9a58, 0x3f8a4c, 0x6aae5a], treeProp: { kind: 'boulder', rate: 0.18 }, reeds: true, flowers: [0xffffff, 0xffe066, 0xc9a7ff], fx: 'fireflies' },
+    biglake:  { theme: { grass: ['#a3b896'], a: '#d8d2c2', k: '#2a6a96', d: '#a8865a', q: '#8d96a0' }, sky: { top: 0x86a8c8, hor: 0xeaf0f4, k: 0.55 }, fog: [16, 62], sunTint: 0xdfe8ff,
+      tree: 'pine', treeC: [0x2c5e4a, 0x346b52, 0x2a5545], snow: true, treeProp: { kind: 'snowrock', rate: 0.08 }, reeds: true, flowers: [0xffffff, 0xcfe0ff], flowerRate: 0.015, tuftHue: 0.17, fx: 'snow' },
+    amazon:   { theme: { grass: ['#5aa860'], r: '#8f7a46', a: '#b89a6a' }, sky: { top: 0x6fa888, hor: 0xeef2c8, k: 0.42 }, fog: [12, 52], murk: 0.85, sunTint: 0xfff2c0,
+      tree: 'jungle', treeC: [0x2a6e3c, 0x1f5c32, 0x3a8a40], treeProp: { kind: 'bigtree', rate: 0.05 }, ferns: true, flowers: [0xff4a3a, 0xff9a2a, 0xffd23a, 0xd84aff], flowerRate: 0.07, tuftHue: 0.3, fx: 'fireflies', fireflyDay: true },
+    sand:     { theme: { grass: ['#a8d88a'], a: '#fbeccc', s: '#3cc8c8', f: '#2aa6d0', o: '#1f7fc4' }, sky: { top: 0x2f8ee8, hor: 0xd6f6ff, k: 0.35 }, fog: [30, 100],
+      tree: 'beachpine', treeC: [0x3f7f4a, 0x356f40], parasols: 0.0035, shells: true, fx: 'gulls' },
+    tropical: { theme: { grass: ['#b9e6a1'], a: '#fff8e6', w: '#4ff0dc', m: '#16acd0' }, sky: { top: 0x1f86ec, hor: 0xc4f6ff, k: 0.45 }, fog: [32, 110], sunTint: 0xfff6dc,
+      tree: 'palm', treeC: [0x3fae5a, 0x57c46a, 0x2f9e4a], parasols: 0.006, shells: true, flowers: [0xff3a6a, 0xff7ab0, 0xffd23a], flowerRate: 0.08, fx: 'gulls' },
+    rocks:    { theme: { grass: ['#8aa880'], q: '#5e6370', x: '#1f5a82', a: '#cfc6b0' }, sky: { top: 0x6a92bc, hor: 0xdce6ee, k: 0.45 }, fog: [18, 72],
+      tree: 'pine', treeC: [0x2f6a4c, 0x3a7a56], treeProp: { kind: 'crag', rate: 0.35 }, lighthouse: true, flowerRate: 0.02, fx: 'gulls' },
+    harbor:   { theme: { grass: ['#a8c98a'], c: '#c4c7cc', y: '#3a8890', d: '#b0905e' }, sky: { top: 0x5a9ade, hor: 0xf6e8d8, k: 0.25 }, fog: [22, 85], murk: 0.45,
+      tree: 'round', treeC: [0x4f9a58, 0x5aa860], treeProp: { kind: 'containers', rate: 0.6 }, harborProps: true, flowerRate: 0.025, fx: 'gulls' },
+  };
+  const th = (area, k) => { const a = ATMOS[area.id]; return (a && (k === 'tree' ? a.tree : a.theme[k])) || (area.theme && area.theme[k]) || DEF[k]; };
 
   // ---- トゥーン用マテリアル ----
   const toonGrad = (() => { const t = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
@@ -50,7 +68,7 @@
           #include <fog_vertex>
         }`,
       fragmentShader: `
-        uniform float time; uniform vec3 sunDir; uniform vec3 sunColor; uniform vec3 skyTop; uniform vec3 skyHorizon; uniform float light;
+        uniform float time; uniform vec3 sunDir; uniform vec3 sunColor; uniform vec3 skyTop; uniform vec3 skyHorizon; uniform float light; uniform float murk;
         varying float vShore; varying vec3 vColor; varying vec3 vWorld;
         #include <fog_pars_fragment>
         float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -71,15 +89,15 @@
           float depth = smoothstep(0.0, 1.0, vShore);
           vec3 shallow = mix(vColor * 1.08, vec3(0.25, 0.72, 0.72), 0.3);
           vec3 deep = vColor * 0.62 + vec3(0.0, 0.02, 0.06);
-          vec3 col = mix(shallow, deep, depth);
+          vec3 col = mix(shallow, deep, depth); col = mix(col, vColor * mix(1.0, 0.8, depth), murk);   // 濁った水は自分の色のまま
           // 空の映り込み
           vec3 r = reflect(-v, n); vec3 sky = mix(skyHorizon, skyTop, clamp(r.y * 1.6, 0.0, 1.0));
-          col = mix(col, sky, clamp(fres * 0.7 + 0.05, 0.0, 0.55));
+          col = mix(col, sky, clamp(fres * 0.7 + 0.05, 0.0, 0.55) * (1.0 - murk * 0.7));
           // 太陽のきらめき（アニメ調にくっきり）
           float sp = pow(max(dot(reflect(-sunDir, n), v), 0.0), 120.0);
           float glint = step(0.35, sp) * 0.9 + sp * 0.6;
           float sparkle = step(0.993, n2(p * 9.0 + time * 0.8) * n2(p * 7.0 - time * 0.6) * 1.9) * 0.5;
-          col += sunColor * (glint + sparkle * light) * light;
+          col += sunColor * (glint * (1.0 - murk * 0.5) + sparkle * light * (1.0 - murk)) * light;
           // 岸の白波（ゆっくり寄せては返す）
           float sh = 1.0 - smoothstep(0.0, 0.1, vShore);
           float band = smoothstep(0.55, 0.95, sin(vShore * 40.0 - time * 2.2 + n2(p * 2.0) * 4.0) * 0.5 + 0.5);
@@ -243,10 +261,111 @@
     return { group, board, wps: [], water, interior: true };
   }
   // ===== 地形 =====
+  // ===== エリアの小物（木の置きかえ・景観の目印・足元の散らし物）=====
+  function buildProps(group, area, atm, swaps) {
+    const W = area.W, H = area.H, G = area.grid, isW = ch => Wd.WATER.includes(ch), nearW = (c, r) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isW(area.tileAt(c + dx, r + dy)));
+    const rects = [area.hotel, area.shop].filter(Boolean), wps = area.waypoints || [];
+    const far = (c, r, m) => rects.every(h => c < h.c - m || c > h.c + h.w + m || r < h.r - m || r > h.r + h.h + m) && wps.every(w => Math.hypot(w.x / T - c, w.y / T - r) > m) && (!area.bike || Math.hypot(area.bike.x / T - c, area.bike.y / T - r) > m);
+    const put = (o, c, r, rot) => { o.position.set(c + 0.5, 0, r + 0.5); o.rotation.y = rot || 0; group.add(o); };
+    // 木の代わりに置く物（通れない場所なので大きくてもよい）
+    swaps.forEach(([c, r]) => {
+      const h = hash(c, r, 71), g = new THREE.Group(), k = atm.treeProp.kind;
+      if (k === 'boulder' || k === 'crag' || k === 'snowrock') {
+        const n = k === 'crag' ? 2 : 1;
+        for (let i = 0; i < n; i++) { const s = (k === 'crag' ? 0.7 : 0.45) + hash(c, r, 72 + i) * 0.4, b = part(new THREE.DodecahedronGeometry(s, 0), k === 'crag' ? 0x585c68 : 0x8d949a);
+          b.position.set((i - 0.5) * 0.4 * (n - 1), s * 0.55, (hash(c, r, 74) - 0.5) * 0.3); b.scale.set(1, k === 'crag' ? 1.3 : 0.75, 1); b.rotation.set(h, h * 3, 0); g.add(b);
+          if (k === 'snowrock') { const sn = part(new THREE.SphereGeometry(s * 0.85, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), 0xf4f8ff, { outline: false }); sn.position.copy(b.position); sn.position.y += s * 0.18; sn.scale.set(1, 0.55, 1); g.add(sn); }
+          if (k === 'boulder' && i === 0) { const moss = part(new THREE.SphereGeometry(s * 0.8, 10, 6, 0, Math.PI * 2, 0, Math.PI / 3), 0x6a9a4a, { outline: false }); moss.position.copy(b.position); moss.position.y += s * 0.2; moss.scale.set(1, 0.5, 1); g.add(moss); } }
+      } else if (k === 'containers') {
+        const cols = [0xd8503a, 0x2f7fd0, 0x3aa86a, 0xf2a83a, 0x8a5ad0], n = 1 + Math.floor(h * 2.5);
+        for (let i = 0; i < n; i++) { const b = part(new THREE.BoxGeometry(0.95, 0.8, 1.9), cols[Math.floor(hash(c, r, 80 + i) * cols.length)], { ol: 1.03 }); b.position.set(0, 0.4 + i * 0.82, 0); g.add(b);
+          const rib = part(new THREE.BoxGeometry(0.97, 0.06, 1.92), 0xffffff, { outline: false }); rib.position.set(0, 0.62 + i * 0.82, 0); rib.scale.set(1, 1, 1); rib.children[0].material.opacity = 0.3; rib.children[0].material.transparent = true; g.add(rib); }
+      } else if (k === 'bigtree') {   // 板根のある巨木
+        const trunk = part(new THREE.CylinderGeometry(0.35, 0.6, 3.6, 8), 0x7a5a3a); trunk.position.y = 1.8; g.add(trunk);
+        for (let i = 0; i < 4; i++) { const root = part(new THREE.BoxGeometry(0.12, 0.8, 0.9), 0x6a4a2e); root.rotation.y = i * Math.PI / 2 + 0.4; root.position.set(Math.sin(i * Math.PI / 2 + 0.4) * 0.45, 0.4, Math.cos(i * Math.PI / 2 + 0.4) * 0.45); g.add(root); }
+        [[0, 4.1, 0, 1.6], [0.9, 3.6, 0.4, 1.1], [-0.8, 3.7, -0.3, 1.2]].forEach(([x, y, z, s]) => { const cr = part(new THREE.IcosahedronGeometry(s, 1), 0x24663a); cr.position.set(x, y, z); cr.scale.y = 0.6; g.add(cr); });
+        const vine = part(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 4), 0x3a7a3a, { outline: false }); vine.position.set(0.9, 2.4, 0.4); g.add(vine);
+      }
+      put(g, c, r, h * 6.28);
+    });
+    // 灯台（磯）: 建物から一番遠い岩場の水ぎわ
+    if (atm.lighthouse) {
+      let best = null, bd = -1; const hc = rects[0] ? rects[0].c : W / 2, hr = rects[0] ? rects[0].r : H / 2;
+      for (let r = 2; r < H - 2; r += 2) for (let c = 2; c < W - 2; c += 2) if ('#q'.includes(G[r][c]) && nearW(c, r) && far(c, r, 5)) { const d = Math.hypot(c - hc, r - hr); if (d > bd && d < 70) { bd = d; best = [c, r]; } }
+      if (best) { const g = new THREE.Group();
+        const base = part(new THREE.CylinderGeometry(0.9, 1.1, 0.5, 12), 0x7a7d88); base.position.y = 0.25; g.add(base);
+        const towerTex = canvasTex(64, 256, (x, w, hh) => { for (let i = 0; i < 6; i++) { x.fillStyle = i % 2 ? '#e8503a' : '#ffffff'; x.fillRect(0, i * hh / 6, w, hh / 6); } });
+        const tower = part(new THREE.CylinderGeometry(0.45, 0.7, 4.6, 14), 0xffffff, { mat: { map: towerTex } }); tower.position.y = 2.8; g.add(tower);
+        const deck = part(new THREE.CylinderGeometry(0.75, 0.75, 0.12, 14), 0x3a3a52); deck.position.y = 5.15; g.add(deck);
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.55, 12), new THREE.MeshBasicMaterial({ color: 0xfff3b0 })); lamp.position.y = 5.5; g.add(lamp);
+        const cap = part(new THREE.ConeGeometry(0.55, 0.6, 14), 0xe8503a); cap.position.y = 6.05; g.add(cap);
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(1.2, 9, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+        beam.geometry.translate(0, -4.5, 0); beam.rotation.z = Math.PI / 2; const bp = new THREE.Group(); bp.position.y = 5.5; bp.add(beam); g.add(bp); g.userData.beam = bp; g.userData.lampMat = lamp.material;
+        put(g, best[0], best[1]); group.userData.lighthouse = g; }
+    }
+    // インスタンスで散らす小物
+    const dm = new THREE.Object3D(), inst = (geo, color, list, f) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, toon(color), list.length); list.forEach((p, i) => { dm.position.set(0, 0, 0); dm.rotation.set(0, 0, 0); dm.scale.setScalar(1); f(dm, p, i); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); }); group.add(im); };
+    const reeds = [], ferns = [], shells = [], pars = [];
+    for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) {
+      const ch = G[r][c], h = hash(c, r, 91);
+      if (atm.reeds && ch === '.' && nearW(c, r) && h < 0.35) reeds.push([c, r]);
+      if (atm.ferns && ch === '.' && h > 0.9 && far(c, r, 2)) ferns.push([c, r]);
+      if (atm.shells && ch === 'a' && h < 0.03) shells.push([c, r]);
+      if (atm.parasols && ch === 'a' && h > 1 - atm.parasols && !nearW(c, r) && far(c, r, 4)) pars.push([c, r]);
+    }
+    if (reeds.length) { const g = new THREE.ConeGeometry(0.03, 0.9, 4); g.translate(0, 0.45, 0);
+      inst(g, 0x7a9a4a, reeds.flatMap(p => [0, 1, 2, 3].map(j => [p[0], p[1], j])), (d, [c, r, j]) => { d.position.set(c + hash(c, r, 92 + j), 0, r + hash(c, r, 96 + j)); d.rotation.set((hash(c, r, j) - 0.5) * 0.4, 0, (hash(r, c, j) - 0.5) * 0.4); d.scale.set(1, 0.7 + hash(c, j, r) * 0.7, 1); });
+      const cat = new THREE.CapsuleGeometry(0.035, 0.12, 2, 5); inst(cat, 0x6a4a2a, reeds, (d, [c, r]) => { d.position.set(c + hash(c, r, 92), 0.82, r + hash(c, r, 96)); }); }
+    if (ferns.length) { const g = new THREE.PlaneGeometry(0.35, 1.1); g.translate(0, 0.55, 0); g.rotateX(-0.9);
+      inst(g, 0x2f8a3a, ferns.flatMap(p => [0, 1, 2, 3, 4].map(j => [p[0], p[1], j])), (d, [c, r, j]) => { d.position.set(c + 0.5, 0, r + 0.5); d.rotation.set(0, j * 1.26 + hash(c, r, 3), 0); d.scale.setScalar(0.8 + hash(c, r, j) * 0.6); }); }
+    if (shells.length) inst(new THREE.SphereGeometry(0.06, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xffd8c8, shells, (d, [c, r]) => { d.position.set(c + hash(c, r, 1), 0.01, r + hash(c, r, 2)); d.scale.set(1, 0.5, 1.3); });
+    pars.forEach(([c, r], i) => { const g = new THREE.Group(), cols = [0xe8503a, 0x2f9ae0, 0xffc83a, 0x3ac08a];
+      const pole = part(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 6), 0xffffff, { outline: false }); pole.position.y = 0.95; pole.rotation.z = 0.12; g.add(pole);
+      const top = part(new THREE.ConeGeometry(1.0, 0.4, 8, 1, true), cols[i % cols.length], { mat: { side: THREE.DoubleSide } }); top.position.set(0.12, 1.85, 0); g.add(top);
+      const towel = part(new THREE.BoxGeometry(0.6, 0.02, 1.2), cols[(i + 1) % cols.length], { outline: false }); towel.position.set(0.7, 0.02, 0.2); g.add(towel);
+      put(g, c, r, hash(c, r, 5) * 6.28); });
+    // 港: 岸壁にビット（係船柱）と街灯、つないだ漁船
+    if (atm.harborProps) { let n = 0, boats = 0;
+      for (let r = 2; r < H - 2; r++) for (let c = 2; c < W - 2; c++) { const ch = G[r][c]; if (!'cd'.includes(ch) || !nearW(c, r) || !far(c, r, 2)) continue; const h = hash(c, r, 111);
+        if (h < 0.12 && n < 60) { n++; const g = new THREE.Group(); const b = part(new THREE.CylinderGeometry(0.12, 0.14, 0.35, 8), 0x3a3a52); b.position.y = 0.18; g.add(b); const t = part(new THREE.SphereGeometry(0.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0x3a3a52, { outline: false }); t.position.y = 0.35; g.add(t); put(g, c, r); }
+        else if (h > 0.96) { const g = new THREE.Group(); const p = part(new THREE.CylinderGeometry(0.05, 0.07, 2.6, 6), 0x2b3a4a); p.position.y = 1.3; g.add(p); const arm = part(new THREE.BoxGeometry(0.5, 0.05, 0.05), 0x2b3a4a, { outline: false }); arm.position.set(0.22, 2.55, 0); g.add(arm);
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff0b0 })); bulb.position.set(0.45, 2.48, 0); g.add(bulb); (group.userData.lamps = group.userData.lamps || []).push(bulb.material); put(g, c, r); }
+        else if (h > 0.93 && boats < 4) { const dir = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => isW(area.tileAt(c + dx * 2, r + dy * 2)) && isW(area.tileAt(c + dx, r + dy))); if (!dir) continue; boats++;
+          const g = new THREE.Group(); const hull = part(new THREE.BoxGeometry(1.0, 0.5, 2.6), 0xffffff); hull.position.y = WATER_Y + 0.2; g.add(hull); const bow = part(new THREE.ConeGeometry(0.5, 0.8, 4), 0xffffff); bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 0.6); bow.position.set(0, WATER_Y + 0.2, 1.65); g.add(bow);
+          const stripe = part(new THREE.BoxGeometry(1.02, 0.1, 2.62), 0x2f7fd0, { outline: false }); stripe.position.y = WATER_Y + 0.33; g.add(stripe);
+          const cabin = part(new THREE.BoxGeometry(0.75, 0.6, 0.8), 0xf2f2f2); cabin.position.set(0, WATER_Y + 0.75, -0.4); g.add(cabin); const roof = part(new THREE.BoxGeometry(0.85, 0.08, 0.9), 0x2f7fd0); roof.position.set(0, WATER_Y + 1.08, -0.4); g.add(roof);
+          const mast = part(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 5), 0xdddddd, { outline: false }); mast.position.set(0, WATER_Y + 1.6, -0.4); g.add(mast);
+          g.position.set(c + 0.5 + dir[0] * 1.6, 0, r + 0.5 + dir[1] * 1.6); g.rotation.y = Math.atan2(dir[1], -dir[0]) ; g.userData.bob = hash(c, r, 1) * 6; group.add(g); (group.userData.boats = group.userData.boats || []).push(g); } }
+    }
+  }
+  // ===== 生きもの・天気の粒（ホタル・雪・カモメ）=====
+  const life = { fireflies: null, snow: null, gulls: [] };
+  function dotTex(core, glow) { return canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, core); g.addColorStop(0.25, glow); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }); }
+  function buildLife() {
+    const mkPts = (n, tex, size, color) => { const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * 30; p[i * 3 + 1] = Math.random() * 8; p[i * 3 + 2] = (Math.random() - 0.5) * 30; }
+      g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: tex, size, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true })); m.frustumCulled = false; m.visible = false; scene.add(m); return m; };
+    life.fireflies = mkPts(70, dotTex('rgba(255,255,220,1)', 'rgba(200,255,120,0.6)'), 0.35, 0xd8ff80); life.fireflies.userData.ph = Array.from({ length: 70 }, () => Math.random() * 6.28);
+    life.snow = mkPts(500, dotTex('rgba(255,255,255,1)', 'rgba(255,255,255,0.5)'), 0.18, 0xffffff); life.snow.material.blending = THREE.NormalBlending;
+    const gt = canvasTex(64, 32, (x) => { x.strokeStyle = '#3a3a48'; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.moveTo(4, 12); x.quadraticCurveTo(18, 2, 32, 16); x.quadraticCurveTo(46, 2, 60, 12); x.stroke(); });
+    for (let i = 0; i < 5; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: gt, transparent: true, depthWrite: false })); s.userData = { a: i * 1.3, r: 6 + i * 2.2, y: 6 + (i % 3) * 1.5, sp: 0.25 + (i % 3) * 0.08 }; s.visible = false; scene.add(s); life.gulls.push(s); }
+  }
+  function updateLife(atm, cx, cz, t, dt, clock, weather, indoor) {
+    if (!life.fireflies) buildLife();
+    const kind = indoor ? '' : atm.fx || '', night = clock < 5.5 || clock >= 18.5, dusk = clock >= 17.5 || clock < 6;
+    const ff = life.fireflies; ff.visible = kind === 'fireflies' && (dusk || (atm.fireflyDay && weather !== 'sunny')) && weather !== 'rainy';
+    if (ff.visible) { const p = ff.geometry.attributes.position, ph = ff.userData.ph; ff.position.set(cx, 0, cz);
+      for (let i = 0; i < p.count; i++) { p.setXYZ(i, p.getX(i) + Math.sin(t * 0.7 + ph[i]) * dt * 0.6, 0.4 + 1.2 * (0.5 + 0.5 * Math.sin(t * 0.5 + ph[i] * 2)), p.getZ(i) + Math.cos(t * 0.6 + ph[i]) * dt * 0.6); }
+      p.needsUpdate = true; ff.material.opacity = (night ? 1 : 0.6) * (0.55 + 0.45 * Math.sin(t * 3)); }
+    const sn = life.snow; sn.visible = kind === 'snow' && weather !== 'sunny' || kind === 'snow' && weather === 'sunny' && night;
+    if (sn.visible) { const p = sn.geometry.attributes.position, sp = weather === 'rainy' ? 2.2 : 0.8; sn.position.set(cx, 0, cz);
+      for (let i = 0; i < p.count; i++) { let y = p.getY(i) - sp * dt; if (y < 0) y += 8; p.setXYZ(i, p.getX(i) + Math.sin(t + i) * dt * 0.3, y, p.getZ(i)); } p.needsUpdate = true; }
+    life.gulls.forEach((g, i) => { g.visible = kind === 'gulls' && !night && weather !== 'rainy'; if (!g.visible) return; const u = g.userData, a = u.a + t * u.sp;
+      g.position.set(cx + Math.cos(a) * u.r, u.y + Math.sin(t * 0.8 + i) * 0.5, cz + Math.sin(a) * u.r); const flap = 0.7 + 0.3 * Math.abs(Math.sin(t * 6 + i)); g.scale.set(0.9, 0.45 * flap, 1); });
+  }
   function buildTerrain(area) {
     if (area.interior) return buildInterior(area);
     const W = area.W, H = area.H, G = area.grid, group = new THREE.Group();
-    const lp = [], lc = [], wp = [], wc = [], col = new THREE.Color();
+    const lp = [], lc = [], wp = [], wc = [], col = new THREE.Color(), atm = ATMOS[area.id] || { theme: {} }, WHITE = new THREE.Color(0xf4f8ff), swaps = [];
     const isW = ch => Wd.WATER.includes(ch);
     // なめらかな色むら（頂点ごとにノイズで明るさを変える。タイルの市松模様にならない）
     const vn = (x, z, s) => { const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
@@ -256,7 +375,8 @@
     const quad = (P, C, x, y, z, color, grassy) => { // 1タイルの水平な四角
       const v = [x, y, z, x, y, z + 1, x + 1, y, z + 1, x, y, z, x + 1, y, z + 1, x + 1, y, z];
       for (let i = 0; i < 18; i += 3) { col.set(color); const k = shade(v[i], v[i + 2]);
-        if (grassy) { const h = hue(v[i], v[i + 2]); col.r *= 1 + h * 0.35; col.b *= 1 - h * 0.3; }
+        if (grassy) { const h = hue(v[i], v[i + 2]); col.r *= 1 + h * 0.35; col.b *= 1 - h * 0.3;
+          if (atm.snow) { const sn = vn(v[i] / 4, v[i + 2] / 4, 77); if (sn > 0.55) col.lerp(WHITE, Math.min(1, (sn - 0.55) * 4) * 0.9); } }   // まだらの雪
         P.push(v[i], v[i + 1], v[i + 2]); C.push(Math.min(1, col.r * k), Math.min(1, col.g * k), Math.min(1, col.b * k)); }
     };
     const wall = (P, C, x0, z0, x1, z1, y0, y1, color) => { // 縦の壁（岸の段差）
@@ -272,7 +392,7 @@
       let base = 'adqc'.includes(ch) ? th(area, ch) : th(area, 'grass')[0];
       const y = ch === 'd' ? 0.06 : ch === 'q' ? 0.04 + hash(c, r, 9) * 0.1 : 0;
       quad(lp, lc, c, y, r, ch === 'q' ? tint(base, c, r) : base, !'adqc'.includes(ch));
-      if (ch === '#') trees.push([c, r]);
+      if (ch === '#') { if (atm.treeProp && hash(c, r, 61) < atm.treeProp.rate) swaps.push([c, r]); else trees.push([c, r]); }
       if (ch === 'd' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isW(area.tileAt(c + dx, r + dy)))) {
         if (ch === 'd') { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => area.tileAt(c + dx, r + dy)).find(isW); quad(wp, wc, c, WATER_Y, r, th(area, nb || 'w')); }
         [[1, 0, c + 1, r, c + 1, r + 1], [-1, 0, c, r + 1, c, r], [0, 1, c + 1, r + 1, c, r + 1], [0, -1, c, r, c + 1, r]].forEach(([dx, dy, x0, z0, x1, z1]) => {
@@ -282,18 +402,18 @@
     }
     const mk = (P, C, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
     group.add(mk(lp, lc, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })));
-    const water = mk(wp, wc, waterMaterial()); addShore(area, water.geometry); water.material.uniforms = Object.assign(water.material.uniforms, waterU); water.renderOrder = 1; group.add(water);
+    const water = mk(wp, wc, waterMaterial()); addShore(area, water.geometry); water.material.uniforms = Object.assign(water.material.uniforms, waterU, { murk: { value: atm.murk || 0 } }); water.renderOrder = 1; group.add(water);
     // 水面の波模様（白い筋がゆっくり流れてきらきら見える）。UVはワールド座標
     { const g = water.geometry, p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) * 0.25; uv[i * 2 + 1] = p.getZ(i) * 0.25; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       const mkWave = (scale, speed, op) => { const tx = waveTexture().clone(); tx.needsUpdate = true; tx.repeat.set(scale, scale); const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })); o.position.y = 0.012; o.userData.speed = speed; group.add(o); return o; };
-      water.userData.waves = [mkWave(1, [0.02, 0.011], 0.22), mkWave(1.7, [-0.015, 0.02], 0.14)]; }
+      const wk = 1 - (atm.murk || 0) * 0.8; water.userData.waves = [mkWave(1, [0.02, 0.011], 0.22 * wk), mkWave(1.7, [-0.015, 0.02], 0.14 * wk)]; }
     // 草地の花と草むら（地面のさみしさを減らす）
-    { const fl = [], tf = [], cols = [0xff9ac0, 0xffe066, 0xffffff, 0xc9a7ff, 0xff8a65];
-      for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) { if (G[r][c] !== '.') continue; const h = hash(c, r, 21); if (h < 0.05) fl.push([c + 0.2 + hash(c, r, 22) * 0.6, r + 0.2 + hash(c, r, 23) * 0.6, cols[Math.floor(hash(c, r, 24) * cols.length)]]); else if (h < 0.16) tf.push([c + hash(c, r, 25), r + hash(c, r, 26), hash(c, r, 27)]); }
+    { const fl = [], tf = [], cols = atm.flowers || [0xff9ac0, 0xffe066, 0xffffff, 0xc9a7ff, 0xff8a65], fRate = atm.flowerRate != null ? atm.flowerRate : 0.05;
+      for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) { if (G[r][c] !== '.') continue; const h = hash(c, r, 21); if (h < fRate) fl.push([c + 0.2 + hash(c, r, 22) * 0.6, r + 0.2 + hash(c, r, 23) * 0.6, cols[Math.floor(hash(c, r, 24) * cols.length)]]); else if (h < fRate + 0.11) tf.push([c + hash(c, r, 25), r + hash(c, r, 26), hash(c, r, 27)]); }
       const dm = new THREE.Object3D();
       if (fl.length) { const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 6, 4), toon(0xffffff), fl.length); fl.forEach(([x, z, col], i) => { dm.position.set(x, 0.09, z); dm.scale.setScalar(0.8 + hash(i, 1, 28) * 0.7); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); im.setColorAt(i, new THREE.Color(col)); }); group.add(im); }
       if (tf.length) { const g2 = new THREE.ConeGeometry(0.045, 0.2, 4); g2.translate(0, 0.1, 0); const im = new THREE.InstancedMesh(g2, toon(0xffffff), tf.length * 3); let k = 0;
-        tf.forEach(([x, z, h]) => { for (let j = 0; j < 3; j++) { dm.position.set(x + (j - 1) * 0.07, 0, z + (j === 1 ? 0.05 : -0.03)); dm.rotation.set((j - 1) * 0.25, j, (1 - j) * 0.2); dm.scale.setScalar(0.8 + h * 0.8); dm.updateMatrix(); im.setMatrixAt(k, dm.matrix); im.setColorAt(k, new THREE.Color().setHSL(0.27 + h * 0.06, 0.55, 0.42 + h * 0.1)); k++; } }); dm.rotation.set(0, 0, 0); group.add(im); } }
+        tf.forEach(([x, z, h]) => { for (let j = 0; j < 3; j++) { dm.position.set(x + (j - 1) * 0.07, 0, z + (j === 1 ? 0.05 : -0.03)); dm.rotation.set((j - 1) * 0.25, j, (1 - j) * 0.2); dm.scale.setScalar(0.8 + h * 0.8); dm.updateMatrix(); im.setMatrixAt(k, dm.matrix); im.setColorAt(k, new THREE.Color().setHSL((atm.tuftHue || 0.27) + h * 0.06, atm.snow ? 0.3 : 0.55, 0.42 + h * 0.1)); k++; } }); dm.rotation.set(0, 0, 0); group.add(im); } }
 
     // 木（インスタンス描画）
     const style = th(area, 'tree'), n = trees.length;
@@ -301,18 +421,30 @@
       if (style === 'pine') { /* 針葉樹は円錐 */ }
       const dm = new THREE.Object3D(), tr = style === 'palm' ? [0.07, 1.5] : style === 'jungle' ? [0.11, 1.1] : [0.09, 0.7];
       const trunkG = new THREE.CylinderGeometry(tr[0] * 0.8, tr[0], tr[1], 6); trunkG.translate(0, tr[1] / 2, 0);
-      const crownG = style === 'pine' ? new THREE.ConeGeometry(0.42, 1.3, 7) : style === 'palm' ? new THREE.SphereGeometry(0.62, 8, 5) : style === 'jungle' ? new THREE.IcosahedronGeometry(0.78, 1) : new THREE.SphereGeometry(0.5, 8, 6);
+      const crownG = style === 'beachpine' ? new THREE.SphereGeometry(0.6, 8, 5) : style === 'pine' ? new THREE.ConeGeometry(0.42, 1.3, 7) : style === 'palm' ? new THREE.SphereGeometry(0.62, 8, 5) : style === 'jungle' ? new THREE.IcosahedronGeometry(0.78, 1) : new THREE.SphereGeometry(0.5, 8, 6);
       const trunk = new THREE.InstancedMesh(trunkG, toon(0x8a5a2b), n), crown = new THREE.InstancedMesh(crownG, toon(0xffffff), n);
-      const green = style === 'pine' ? [0x2f7a52, 0x3b8c5e] : style === 'palm' ? [0x3fae5a, 0x57c46a] : style === 'jungle' ? [0x2f7f45, 0x256a3a] : [0x4f9a58, 0x62b56a];
+      const green = atm.treeC || (style === 'pine' ? [0x2f7a52, 0x3b8c5e] : style === 'palm' ? [0x3fae5a, 0x57c46a] : style === 'jungle' ? [0x2f7f45, 0x256a3a] : [0x4f9a58, 0x62b56a]);
+      const snowCap = atm.snow && style === 'pine' ? new THREE.InstancedMesh(new THREE.ConeGeometry(0.26, 0.5, 7), toon(0xf4f8ff), n) : null;
       trees.forEach(([c, r], i) => {
         const s = 0.85 + hash(c, r, 3) * 0.5, ry = hash(c, r, 4) * 6.28;
         dm.position.set(c + 0.5 + (hash(c, r, 6) - 0.5) * 0.3, 0, r + 0.5 + (hash(c, r, 7) - 0.5) * 0.3); dm.rotation.set(0, ry, 0); dm.scale.setScalar(s); dm.updateMatrix(); trunk.setMatrixAt(i, dm.matrix);
         dm.position.y = tr[1] + (style === 'pine' ? 0.55 : style === 'palm' ? 0.05 : 0.2) * s; if (style === 'palm') dm.scale.set(s, s * 0.4, s); dm.updateMatrix(); crown.setMatrixAt(i, dm.matrix);
-        crown.setColorAt(i, new THREE.Color(green[hash(c, r, 8) < 0.5 ? 0 : 1]));
+        if (style === 'beachpine') { dm.scale.set(s * 1.3, s * 0.45, s * 1.3); dm.position.x += 0.25; dm.updateMatrix(); crown.setMatrixAt(i, dm.matrix); }
+        if (snowCap) { dm.position.y = tr[1] + 0.55 * s + 0.42 * s; dm.scale.setScalar(s); dm.updateMatrix(); snowCap.setMatrixAt(i, dm.matrix); }
+        crown.setColorAt(i, new THREE.Color(green[Math.floor(hash(c, r, 8) * green.length)]));
       });
-      group.add(trunk, crown);
+      if (style === 'palm') {   // ヤシは放射状に垂れた葉
+        crown.visible = false; const leafG = new THREE.ConeGeometry(0.17, 1.35, 4); leafG.translate(0, 0.675, 0); leafG.rotateX(Math.PI / 2); leafG.scale(1, 0.22, 1);
+        const leaves = new THREE.InstancedMesh(leafG, toon(0xffffff), n * 7);
+        trees.forEach(([c, r], i) => { const s = 0.85 + hash(c, r, 3) * 0.5, ry = hash(c, r, 4) * 6.28;
+          for (let j = 0; j < 7; j++) { dm.position.set(c + 0.5 + (hash(c, r, 6) - 0.5) * 0.3, tr[1] * s, r + 0.5 + (hash(c, r, 7) - 0.5) * 0.3); dm.rotation.set(0.35 + (j % 2) * 0.25, ry + j * 0.9, 0, 'YXZ'); dm.scale.setScalar(s); dm.updateMatrix(); leaves.setMatrixAt(i * 7 + j, dm.matrix);
+            leaves.setColorAt(i * 7 + j, new THREE.Color(green[(i + j) % green.length])); } });
+        dm.rotation.set(0, 0, 0); group.add(leaves);
+        trunk.geometry.rotateZ(0.08); }
+      group.add(trunk, crown); if (snowCap) group.add(snowCap);
     }
 
+    if (swaps.length || atm.lighthouse || atm.reeds || atm.ferns || atm.shells || atm.parasols || atm.harborProps) buildProps(group, area, atm, swaps);
     // ホテル・掲示板（町）
     let board = null;
     if (area.hotel) buildHouse(group, area.hotel, { height: 2.8, wall: '#fff3d6', baseC: 0xc98a4b, roof: 0xe8727a, awning: '#e8727a', signC: '#e8727a', label: 'HOTEL', planter: true, awningW: 2.0 });
@@ -529,7 +661,7 @@
   const KEYS = [ // 時刻, 空色, 太陽色, 太陽の強さ, 環境光の強さ
     [0, 0x0d1530, 0x7788ff, 0.25, 0.55], [5, 0x141c40, 0x8899ff, 0.3, 0.55], [6.5, 0xf2a98c, 0xffb27a, 0.7, 0.75], [8, 0x8fd3f4, 0xffffff, 1.0, 0.85],
     [15.5, 0x8fd3f4, 0xffffff, 1.0, 0.85], [17.5, 0xf7a86a, 0xffa860, 0.85, 0.75], [19, 0x2a2f62, 0x9aa5ff, 0.35, 0.6], [21, 0x0d1530, 0x7788ff, 0.25, 0.55], [24, 0x0d1530, 0x7788ff, 0.25, 0.55]];
-  const cA = new THREE.Color(), cB = new THREE.Color();
+  const cA = new THREE.Color(), cB = new THREE.Color(), tmpC = new THREE.Color();
   function sky(clock, weather) {
     let i = 0; while (i < KEYS.length - 2 && clock >= KEYS[i + 1][0]) i++;
     const a = KEYS[i], b = KEYS[i + 1], t = Math.min(1, Math.max(0, (clock - a[0]) / (b[0] - a[0])));
@@ -598,13 +730,19 @@
     skyDome.position.copy(camera.position);
     const night = state.clock < 6 || state.clock >= 19, dayT = Math.min(1, Math.max(0, (state.clock - 6) / 13)), ang = dayT * Math.PI;
     skyU.horizon.value.copy(sk.skyC).lerp(new THREE.Color(0xffffff), night ? 0.05 : 0.45); skyU.top.value.copy(sk.skyC).multiplyScalar(night ? 0.55 : 0.78).lerp(new THREE.Color(0x3a7fd0), night ? 0 : 0.35);
+    const atm = ATMOS[area.id];
+    if (atm && atm.sky) { const k = atm.sky.k * (night ? 0.25 : 1); skyU.top.value.lerp(tmpC.set(atm.sky.top), k); skyU.horizon.value.lerp(tmpC.set(atm.sky.hor), k); if (atm.sunTint && !night) sun.color.lerp(tmpC.set(atm.sunTint), 0.5); }
     scene.fog.color.copy(skyU.horizon.value); renderer.setClearColor(skyU.horizon.value); waterU.skyTop.value.copy(skyU.top.value); waterU.skyHorizon.value.copy(skyU.horizon.value);
     sunSprite.visible = !night && state.weather !== 'rainy'; sunSprite.position.set(camera.position.x - Math.cos(ang) * 110, camera.position.y + Math.sin(ang) * 80 + 8, camera.position.z - 60); sunSprite.material.color.copy(sk.sunC);
     // 建物の中: 空や雨は見せず、あたたかい室内の明かり
     const indoor = !!view.interior;
     skyDome.visible = !indoor; clouds.forEach(c => { c.visible = !indoor; });
     if (indoor) { sunSprite.visible = false; renderer.setClearColor(0x2b2230); scene.fog.near = 200; scene.fog.far = 400; sun.color.set(0xfff0d8); sun.intensity = 0.38; hemi.intensity = 0.46; hemi.color.set(0xfff6ea); hemi.groundColor.set(0xb89a7a); }
-    else { scene.fog.near = 22; scene.fog.far = 80; hemi.color.set(0xffffff); }
+    else { const fg = (atm && atm.fog) || [22, 80], wet = state.weather === 'rainy' ? 0.6 : state.weather === 'cloudy' ? 0.85 : 1; scene.fog.near = fg[0] * wet; scene.fog.far = fg[1] * wet; hemi.color.set(0xffffff); }
+    updateLife(atm || {}, camera.position.x, camera.position.z, t, dt, state.clock, state.weather, indoor);
+    { const lh = view.group && view.group.userData.lighthouse; if (lh) { lh.userData.beam.rotation.y = t * 0.8; lh.userData.beam.visible = night || state.clock >= 17.5 || state.weather !== 'sunny'; }
+      const lamps = view.group && view.group.userData.lamps; if (lamps) lamps.forEach(m => m.color.set(night || state.clock >= 17.5 ? 0xfff0b0 : 0xd8d8d0));
+      const bts = view.group && view.group.userData.boats; if (bts) bts.forEach(b => { b.position.y = Math.sin(t * 1.2 + b.userData.bob) * 0.05; b.rotation.z = Math.sin(t * 0.9 + b.userData.bob) * 0.04; }); }
     if (!indoor) clouds.forEach(c => { const u = c.userData; u.a += 0.004 * dt; c.position.set(camera.position.x + Math.cos(u.a) * u.d, camera.position.y + u.y - 6, camera.position.z + Math.sin(u.a) * u.d); c.material.opacity = state.weather === 'sunny' ? 0.92 : 1; c.material.color.copy(night ? new THREE.Color(0x44507a) : state.weather === 'rainy' ? new THREE.Color(0x8a94a2) : new THREE.Color(0xffffff)); c.visible = true; });
 
     // --- 掲示板・ワープポイント ---

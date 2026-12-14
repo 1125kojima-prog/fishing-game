@@ -20,8 +20,43 @@
       env(g, t, 0.012, peak * (i ? 0.5 : 1), dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.1); });
   }
   function bell(t, freq, peak) { tone(t, freq, 0.9, 'sine', peak, 3); tone(t, freq * 2.76, 0.35, 'sine', peak * 0.25, 2); tone(t, freq * 5.4, 0.15, 'sine', peak * 0.1, 1); }
+  // ---- 環境音（エリアごとに、ずっと小さく流れる）----
+  let ambKind = null, ambLayers = [], ambTimer = null;
+  function layer(type, freq, q, vol, lfoRate, lfoDepth) {
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.loopStart = Math.random() * 0.5;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(vol, ctx.currentTime, 1.2);
+    s.connect(f); f.connect(g); g.connect(master); s.start();
+    let lfo = null; if (lfoRate) { lfo = ctx.createOscillator(); lfo.frequency.value = lfoRate; const lg = ctx.createGain(); lg.gain.value = lfoDepth; lfo.connect(lg); lg.connect(g.gain); lfo.start(); }
+    return { s, g, lfo };
+  }
+  function chirp(t, f0, f1, dur, vol, type) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); env(g, t, 0.01, vol, dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05); }
+  const EVENTS = {   // ときどき鳴る音（鳥・虫・カエル・カモメ・汽笛）
+    bird() { const t = ctx.currentTime, b = 2400 + Math.random() * 1400; for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) chirp(t + i * 0.13, b, b * (1.3 + Math.random() * 0.3), 0.09, 0.025); },
+    gull() { const t = ctx.currentTime, b = 1300 + Math.random() * 300; for (let i = 0; i < 3; i++) { chirp(t + i * 0.28, b * 1.25, b * 0.8, 0.24, 0.02, 'triangle'); } },
+    insect() { const t = ctx.currentTime, f = 4200 + Math.random() * 1500; for (let i = 0; i < 14; i++) chirp(t + i * 0.035, f, f * 0.97, 0.025, 0.008, 'square'); },
+    frog() { const t = ctx.currentTime, f = 180 + Math.random() * 60; chirp(t, f * 1.4, f, 0.09, 0.05, 'sawtooth'); chirp(t + 0.14, f * 1.5, f, 0.1, 0.05, 'sawtooth'); },
+    crash() { noise(ctx.currentTime, 1.6, 'lowpass', 1800, 250, 0.09, 0.6); },
+    horn() { const t = ctx.currentTime; [110, 138.6].forEach(f => { const o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = 500; env(g, t, 0.3, 0.03, 2.2); o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t + 2.8); }); },
+    creak() { const t = ctx.currentTime; chirp(t, 300, 420, 0.35, 0.012, 'sawtooth'); },
+  };
+  const AMB = {
+    waves:  { layers: [['lowpass', 520, 0.7, 0.09, 0.13, 0.07], ['highpass', 3000, 0.5, 0.012, 0.13, 0.01]], ev: [['gull', 0.05]] },
+    river:  { layers: [['bandpass', 1300, 0.5, 0.05], ['lowpass', 320, 0.7, 0.04, 0.3, 0.01]], ev: [['bird', 0.1]] },
+    wind:   { layers: [['lowpass', 360, 0.8, 0.06, 0.07, 0.045], ['bandpass', 850, 5, 0.01, 0.11, 0.009]], ev: [['bird', 0.02]] },
+    jungle: { layers: [['lowpass', 400, 0.7, 0.03], ['bandpass', 5200, 3, 0.006, 2.5, 0.004]], ev: [['insect', 0.25], ['frog', 0.1], ['bird', 0.08]] },
+    surf:   { layers: [['lowpass', 650, 0.7, 0.1, 0.1, 0.08]], ev: [['crash', 0.12], ['gull', 0.04]] },
+    harbor: { layers: [['lowpass', 450, 0.7, 0.05, 0.12, 0.035]], ev: [['gull', 0.06], ['creak', 0.06], ['horn', 0.008]] },
+  };
+  function applyAmb() {
+    ambLayers.forEach(l => { l.g.gain.setTargetAtTime(0, ctx.currentTime, 0.6); setTimeout(() => { try { l.s.stop(); if (l.lfo) l.lfo.stop(); } catch (e) {} }, 3000); }); ambLayers = [];
+    clearInterval(ambTimer); const a = AMB[ambKind]; if (!a) return;
+    ambLayers = a.layers.map(p => layer(...p));
+    ambTimer = setInterval(() => { if (document.hidden || !ctx || ctx.state !== 'running') return; a.ev.forEach(([e, p]) => { if (Math.random() < p) EVENTS[e](); }); }, 500);
+  }
   const S = {
-    unlock() { const c = ac(); if (c && c.state === 'suspended') c.resume(); },
+    unlock() { const fresh = !ctx, c = ac(); if (c && c.state === 'suspended') c.resume(); if (c && fresh && ambKind) applyAmb(); },
+    ambient(kind) { if (kind === ambKind) return; ambKind = kind; if (ctx) applyAmb(); },
     cast() { if (!ac()) return; const t = ctx.currentTime; noise(t, 0.35, 'bandpass', 600, 3500, 0.35, 2.5);   // 竿がしなる「ヒュッ」
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(1800, t + 0.15); o.frequency.exponentialRampToValueAtTime(700, t + 0.75); env(g, t + 0.15, 0.02, 0.04, 0.6); o.connect(g); g.connect(master); o.start(t + 0.15); o.stop(t + 0.9); },   // ラインが出ていく音
     splash(big) { if (!ac()) return; const t = ctx.currentTime; noise(t, big ? 0.5 : 0.28, 'lowpass', big ? 2600 : 3800, 300, big ? 0.55 : 0.35, 0.7);   // 「チャポン」
