@@ -2,7 +2,7 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; font-family: sans-serif;
   touch-action: none; user-select: none; -webkit-user-select: none; }
 #world { position: fixed; inset: 0; width: 100%; height: 100%; }
-#minimap { position: fixed; left: 8px; top: 8px; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 2px 6px #0007; cursor: pointer; }
+#minimap { position: fixed; left: 8px; top: 8px; width: 132px; height: 92px; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 2px 6px #0007; cursor: pointer; }
 #hud { position: fixed; top: 8px; left: 156px; right: 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
   color: #fff; text-shadow: 0 1px 3px #000; font-size: 14px; }
 #hud #btn-bag { margin-left: auto; font-size: 22px; padding: 4px 12px; border-radius: 14px; border: 2px solid #fff; background: #f2b84b; }
@@ -187,3 +187,50 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
 #showoff.so-epic .so-badge { background: linear-gradient(#e2b6ff, #9a5ae0); color: #2e0a4d; box-shadow: 0 3px 0 #63309e; }
 #showoff.so-legendary .so-badge { background: linear-gradient(#fff3a0, #ff9a3c, #ff5a8a); color: #4d0a1e; box-shadow: 0 3px 0 #a0304a; }
 body.showing #btn-action, body.showing #bait-bar, body.showing #stick, body.showing #pad-area, body.showing #btn-interact, body.showing #message, body.showing #meters, body.showing #arch { visibility: hidden; }
+
+/* ===== スマホ対応（縦持ち・横持ち・ノッチ）===== */
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#world { touch-action: none; }
+#hud > span { white-space: nowrap; }
+#minimap { left: calc(8px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); }
+#hud { top: calc(8px + env(safe-area-inset-top)); }
+#hud #btn-bag { top: calc(8px + env(safe-area-inset-top)); right: calc(104px + env(safe-area-inset-right)); }
+#hud #btn-menu { top: calc(16px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
+#stick { left: calc(24px + env(safe-area-inset-left)); bottom: calc(24px + env(safe-area-inset-bottom)); }
+#pad-area { right: calc(24px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); }
+.overlay { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; }
+
+/* 縦持ち: 1段目に地図とボタン、2段目に情報チップを横に並べる */
+@media (max-width: 600px) and (orientation: portrait) {
+  #minimap { width: 104px; height: 73px; border-radius: 12px; }
+  #hud { left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); top: calc(100px + env(safe-area-inset-top)); padding-right: 0; gap: 4px; justify-content: flex-start; }
+  #hud > span { font-size: 11.5px; padding: 3px 9px; }
+  #hud > #area { font-size: 12.5px; }
+  #hud #btn-bag { width: 46px; height: 46px; right: calc(96px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); }
+  #hud #btn-menu { padding: 7px 13px; font-size: 13px; top: calc(20px + env(safe-area-inset-top)); }
+  #message { top: calc(160px + env(safe-area-inset-top)) !important; }
+  #message:not(:empty) { white-space: normal; max-width: 88vw; width: max-content; font-size: 13px; padding: 7px 14px; line-height: 1.4; }
+  #event-hud { top: calc(206px + env(safe-area-inset-top)); font-size: 12px; }
+  #stick { width: 116px; height: 116px; left: calc(16px + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); }
+  #stick-knob { left: 33px; top: 33px; }
+  #pad-area { right: calc(14px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); gap: 9px; }
+  #btn-action { width: 116px !important; height: 116px !important; font-size: 20px; }
+  #pad-area button { font-size: 13px; padding: 8px 14px; }
+  .x-close { width: 42px; height: 42px; font-size: 20px; }
+  .panel, #bag-overlay .panel { width: 94vw; max-height: 80dvh; padding: 12px; }
+  .so-line { font-size: 12px; } #showoff { bottom: calc(6% + env(safe-area-inset-bottom)); }
+}
+/* 横持ち（高さが低い）: 全体を少し小さく */
+@media (max-height: 480px) and (orientation: landscape) {
+  #minimap { width: 112px; height: 78px; }
+  #hud { left: calc(130px + env(safe-area-inset-left)); gap: 4px; }
+  #hud > span { font-size: 12px; padding: 2px 9px; }
+  #hud #btn-bag { width: 44px; height: 44px; } #hud #btn-menu { padding: 6px 13px; font-size: 13px; }
+  #message { top: calc(96px + env(safe-area-inset-top)) !important; } #message:not(:empty) { font-size: 13px; padding: 6px 14px; }
+  #stick { width: 110px; height: 110px; bottom: calc(14px + env(safe-area-inset-bottom)); } #stick-knob { left: 30px; top: 30px; }
+  #pad-area { bottom: calc(14px + env(safe-area-inset-bottom)); gap: 7px; }
+  #btn-action { width: 100px !important; height: 100px !important; font-size: 18px; }
+  #pad-area button { font-size: 13px; padding: 6px 13px; }
+  .panel, #bag-overlay .panel, #sell-panel { max-height: 90dvh; }
+  .so-name { font-size: 20px; } .so-size b { font-size: 38px; } .so-badge { font-size: 12px; }
+}

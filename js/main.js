@@ -22,7 +22,7 @@
   const boatsOf = a => game.boatsByArea[a.id] || (game.boatsByArea[a.id] = a.createBoats());
   const DPR = Math.min(Math.max(devicePixelRatio || 1, 2), 3);   // 地図は高解像度で描く（画面が低解像度でも縮小してなめらかに）
   const mini = { px: 3 * DPR, base: null, areaId: null };
-  { const mc = $('minimap'); mc.style.width = mc.width + 'px'; mc.style.height = mc.height + 'px'; mc.width *= DPR; mc.height *= DPR; }
+  { const mc = $('minimap'); mc.width *= DPR; mc.height *= DPR; }   // 表示サイズは CSS（スマホでは小さく）
   function switchArea(id, x, y) {
     const a = Wd.areas[id]; game.area = a; game.boats = boatsOf(a); game.boat = null; game.big = false; game.riding = false; game.x = x; game.y = y;
     game.fs.phase = 'idle'; game.fs.result = null; mini.base = null;
