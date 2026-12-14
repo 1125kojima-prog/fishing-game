@@ -25,7 +25,7 @@
 
   const rodOf = s => byId(D.RODS, s.rod);
   const locOf = s => byId(D.LOCATIONS, s.location);
-  const canFish = s => rodOf(s).power >= locOf(s).minPower;
+  const canFish = s => true;   // どの竿でもどこでも投げられる（強い竿ほど遠くまで飛び、大物に耐える）
 
   const familyOf = id => { const b = byId(D.BAITS, id); return b ? b.family : id; };
   // ルアーの色が今の時間帯・天気に合っていれば少し有利（時間×1.4 / 天気×1.3）

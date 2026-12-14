@@ -250,7 +250,7 @@
   // ---------- ホテルの掲示板（大型ボート釣り・釣り大会の広告）----------
   function bigBoatState() {
     const fee = C.BIGBOAT_FEE, minPower = C.byId(D.LOCATIONS, 'offshore').minPower;
-    const noRod = C.rodOf(state).power < minPower, noCoin = state.coins < fee;
+    const noRod = false, noCoin = state.coins < fee;
     return { fee, minPower, noRod, noCoin, ok: !noRod && !noCoin };
   }
   const posterHtml = (h, lines) => '<div class="poster"><h3>' + h + '</h3>' + lines.map(l => '<p>' + l + '</p>').join('') + '</div>';
@@ -264,7 +264,7 @@
     if (!ad) { body.innerHTML = html + '<p>いまは新しい広告がありません。時間がたつと貼られるかも？</p>'; return; }
     if (ad.type === 'bigboat') {
       const b = bigBoatState();
-      html += posterHtml('⚓ 大型ボート釣りツアー ⚓', ['沖合の大物を狙おう！<br>マダイ・ヒラメ・ブリ・カツオ・クロマグロ', `参加費 ${b.fee}コイン ／ 必要: 竿パワー${b.minPower}以上（船竿）<br>※この時間帯だけの募集`])
+      html += posterHtml('⚓ 大型ボート釣りツアー ⚓', ['沖合の大物を狙おう！<br>マダイ・ヒラメ・ブリ・カツオ・クロマグロ', `参加費 ${b.fee}コイン ／ 竿はどれでもOK（強い竿ほど大物に強い）<br>※この時間帯だけの募集`])
         + (b.noRod ? note('いまの竿では参加できません（道具で船竿を買おう）') : b.noCoin ? note('コインが足りません') : '');
       go.hidden = false; go.textContent = '出発する'; go.disabled = !b.ok; go.onclick = () => {
         const s = bigBoatState(); if (!s.ok) return;
@@ -274,8 +274,7 @@
     } else {
       const a = Wd.areas[ad.area], lo = C.byId(D.LOCATIONS, Object.values(a.zones).find(z => z !== 'offshore')).minPower;
       html += posterHtml(`🏆 ${a.name} 釣り大会（${Tn.KIND_NAME[ad.kind]}）`, [Tn.KIND_RULE[ad.kind], `開催: 参加登録の翌朝 6:00〜18:00（半日）／会場: ${a.name}エリア`,
-        `賞金 1位${Tn.PRIZES[0]}・2位${Tn.PRIZES[1]}・3位${Tn.PRIZES[2]}コイン（参加賞${Tn.PARTICIPATION}）<br>参加は自由です。ボットの釣り人たちと競おう！`])
-        + (C.rodOf(state).power < lo ? note(`会場には竿パワー${lo}以上がおすすめ`) : '');
+        `賞金 1位${Tn.PRIZES[0]}・2位${Tn.PRIZES[1]}・3位${Tn.PRIZES[2]}コイン（参加賞${Tn.PARTICIPATION}）<br>参加は自由です。ボットの釣り人たちと競おう！`]);
       go.hidden = false; go.textContent = state.entry ? '登録ずみ' : '参加登録する（無料）'; go.disabled = !!state.entry || !!state.event;
       go.onclick = () => { if (state.entry || state.event) return; state.entry = { kind: ad.kind, area: ad.area, day: state.day + 1 }; state.ad = null; save(); renderBulletin(); say('大会に参加登録した！ 明日の朝6時に会場へ向かう（夜はホテルで眠ろう）', 6); };
     }

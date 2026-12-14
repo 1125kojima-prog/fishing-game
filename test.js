@@ -27,7 +27,7 @@ const rate = (t, w) => { st.time = t; st.weather = w; let n = 0; for (let i = 0;
 assert(rate('night', 'rainy') > rate('noon', 'sunny') * 2);
 
 // ---- 竿・売却・購入・図鑑 ----
-s.location = 'offshore'; s.rod = 'keiryu'; assert(!C.canFish(s));
+s.location = 'offshore'; s.rod = 'keiryu'; assert(C.canFish(s));
 const fi = D.FISH[0]; const r = C.recordCatch(s, fi, 20); assert(r.isNew && s.coins === 0 && s.cooler.length === 1);
 const sold = C.sellAll(s); assert(sold.total === r.coins && s.coins === r.coins && s.cooler.length === 0 && sold.items.length === 1);
 assert(!C.recordCatch(s, fi, 10).isNew);
