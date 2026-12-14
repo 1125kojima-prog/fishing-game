@@ -8,7 +8,8 @@ https://1125kojima-prog.github.io/fishing-game/
 （公開ビルドは数分かかることがあります）
 
 ## 遊び方
-- **移動**: 左のスティック（キーボード: WASD / 矢印キー）。
+- **移動**: 左のスティック（キーボード: WASD / 矢印キー）。3Dの背後視点で、スティックの上＝カメラの向き。
+- **カメラ**: 画面をドラッグ（キーボード: Q / E）で回す。止まっているときはキャラもカメラの向きを向く（狙いを付けやすい）。
 - **キャスト**: 水の方を向いて、右の丸ボタン「なげる」（Space）。
 - **リール**: 釣り中は丸ボタンが「まわす」に変わる。**指で時計回りにぐるぐる回して**巻く（キーボード: R、Shift+Rで速く）。
 - **小型ボート**: 川・池のボートに近づいて「のる」（B）。水の上を移動して釣れる。
@@ -27,6 +28,6 @@ https://1125kojima-prog.github.io/fishing-game/
 - 魚図鑑（40種）をコンプリートするのが目標
 
 ## 開発
-- `js/data.js` データ / `js/core.js` ロジック / `js/world.js` マップ / `js/fishing.js` 釣り / `js/tournament.js` 大会 / `js/render.js` 描画 / `js/main.js` 画面・入力
+- `js/data.js` データ / `js/core.js` ロジック / `js/world.js` マップ / `js/fishing.js` 釣り / `js/tournament.js` 大会 / `js/render3d.js` 3D描画（Three.js, js/vendor/） / `js/render.js` 地図の描画と2Dフォールバック / `js/main.js` 画面・入力
 - テスト: `node test.js`
 - ブランチ: `develop` = 仕組み、`design` = 見た目（`DESIGN.md` 参照）

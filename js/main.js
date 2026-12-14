@@ -1,7 +1,8 @@
 // 画面制御・入力・ゲームループ。ロジックは GameCore / GameWorld / GameFishing / GameTournament。
 (function () {
   'use strict';
-  const D = GameData, C = GameCore, Wd = GameWorld, F = GameFishing, R = GameRender, Tn = GameTournament;
+  const D = GameData, C = GameCore, Wd = GameWorld, F = GameFishing, R = GameRender, Tn = GameTournament, R3 = window.GameRender3D;
+  let use3d = false; // 3D描画が使えるか（使えなければ2D描画に切り替わる）
   const T = Wd.T, KEY = 'fishing-collection-v3';
   const $ = id => document.getElementById(id);
   const RARITY_JA = { common: 'コモン', uncommon: 'アンコモン', rare: 'レア', legendary: '伝説' };
@@ -17,7 +18,9 @@
   const mini = { px: 3, base: null, areaId: null };
   function switchArea(id, x, y) {
     const a = Wd.areas[id]; game.area = a; game.boats = boatsOf(a); game.boat = null; game.big = false; game.x = x; game.y = y;
-    game.fs.phase = 'idle'; game.fs.result = null; mini.base = null; renderHud();
+    game.fs.phase = 'idle'; game.fs.result = null; mini.base = null;
+    if (id === 'town') game.face = { x: 0, y: -1 }; // 町ではホテルの方を向いて始まる
+    renderHud();
   }
   { const h = Wd.areas.town.spawn; switchArea('town', h.x, h.y); }
 
@@ -118,10 +121,17 @@
   }
 
   function move(dt) {
+    game.moving = false; game.camFollow = false;
     const s = moveInput(), len = Math.hypot(s.x, s.y); if (len < 0.12) return;
-    const nx = s.x / len, ny = s.y / len, sp = (game.boat ? 95 : 125) * Math.min(1, len) * dt, mode = game.boat ? 'boat' : 'foot';
+    let nx = s.x / len, ny = s.y / len;
+    if (use3d) { // 3D: スティックの「上」＝カメラの向き（背後視点）
+      const f = R3.camForward(); nx = f.x * -s.y + -f.y * s.x; ny = f.y * -s.y + f.x * s.x;
+      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; game.camFollow = -s.y / len > 0.3; // 前に進むときだけカメラが追従
+    }
+    const sp = (game.boat ? 95 : 125) * Math.min(1, len) * dt, mode = game.boat ? 'boat' : 'foot';
     game.face = { x: nx, y: ny };
     if (game.big) return; // 大型ボートの上では向きだけ変えられる
+    game.moving = true;
     if (game.area.canStand(game.x + nx * sp, game.y, mode)) game.x += nx * sp;
     if (game.area.canStand(game.x, game.y + ny * sp, mode)) game.y += ny * sp;
     if (game.boat) { game.boat.x = game.x; game.boat.y = game.y; }
@@ -404,26 +414,39 @@
   }
 
   // ---------- ループ ----------
-  const cv = $('world'), ctx = cv.getContext('2d');
-  function resize() { const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d; }
+  let cv = $('world'), ctx = null;
+  try { use3d = !!R3 && R3.init(cv); } catch (e) { console.warn('3D unavailable, using 2D', e); use3d = false; }
+  if (!use3d) { const n = cv.cloneNode(false); cv.parentNode.replaceChild(n, cv); cv = n; ctx = cv.getContext('2d'); }
+  function resize() { const d = devicePixelRatio || 1; if (use3d) R3.resize(innerWidth, innerHeight, d); else { cv.width = innerWidth * d; cv.height = innerHeight * d; } }
   addEventListener('resize', resize); resize();
+  // カメラ操作: 画面をドラッグで回す / Q・E。止まっているときは、カメラの向きにキャラも向く（狙いを付けやすい）
+  const faceCam = () => { if (game.fs.phase === 'idle') { const f = R3.camForward(); game.face = { x: f.x, y: f.y }; } };
+  if (use3d) {
+    let od = null;
+    cv.addEventListener('pointerdown', e => { if (paused()) return; od = e.pointerId; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => { if (e.pointerId !== od) return; R3.orbit(e.movementX * 0.006); faceCam(); });
+    const end = e => { if (e.pointerId === od) od = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  }
   let last = performance.now(), hudT = 0, miniT = 0, t0 = last;
   function frame(now) {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
     if (!paused()) update(dt);
-    R.draw(ctx, cv.width, cv.height, devicePixelRatio || 1, game, state, (now - t0) / 1000);
+    try { if (use3d) R3.render(game, state, (now - t0) / 1000, dt); else R.draw(ctx, cv.width, cv.height, devicePixelRatio || 1, game, state, (now - t0) / 1000); }
+    catch (e) { if (!frame.err) { frame.err = true; console.error(e); document.title = 'ERR ' + e.message; } }
     miniT -= dt; if (miniT <= 0) { drawMinimap(); miniT = 0.1; }
     if (!$('map-overlay').hidden) drawMap();
     requestAnimationFrame(frame);
   }
   function update(dt) {
     msgTimer -= dt;
+    if (use3d && (keys.has('q') || keys.has('e'))) { R3.orbit(((keys.has('q') ? 1 : 0) - (keys.has('e') ? 1 : 0)) * 1.8 * dt); faceCam(); }
+    if (game.fs.phase === 'idle') game.reelV = 0;
     const ev = C.tick(state, dt); if (ev.slotChanged) { save(); if (state.ad) say('ホテルの掲示板に新しい広告が出た！', 5); }
     if (state.event) { Tn.tickBots(state.event, state.clock); if (state.clock >= state.event.end) finishEvent(); }
     if (C.isNight(state)) { goToHotel(); return; }
     if (game.fs.phase === 'idle') move(dt);
     else {
-      F.update(game.fs, state, reelSpeed(dt), dt);
+      const v = reelSpeed(dt); game.reelV = v; F.update(game.fs, state, v, dt);
       if (game.fs.phase === 'done') finishFishing();
     }
     game.area.waypoints.forEach(w => { if (!state.waypoints.includes(w.id) && Math.hypot(w.x - game.x, w.y - game.y) < T * 2.5) { state.waypoints.push(w.id); save(); say(`ワープポイント「${w.name}」を解放！ 地図からワープできる`, 4); } });
