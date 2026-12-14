@@ -174,6 +174,23 @@
   harbor.placeWaypoints('harbor', ['港の入口', '第一埠頭', '岸壁の南', '防波堤の根元', '漁協のそば', '灯台の見える岸'], [86, 60]);
   [20, 45, 70, 95, 120].forEach((r, i) => harbor.addWaypoint('harbor_pier' + (i + 1), '第' + (i + 1) + '埠頭の先', 130, r + 1));
 
+  // ---- 各エリアにホテル（カウンター・掲示板つき）。入口のワープポイントの近くの空き地に建てる ----
+  town.home = { x: town.spawn.x, y: town.spawn.y };
+  [stream, biglake, amazon, sand, rocks, harbor, tropical].forEach(A => {
+    const g = A.spawn, gc = Math.floor(g.x / T), gr = Math.floor(g.y / T), landOk = ch => '.aqc#'.includes(ch);
+    let best = null, bd = 1e9;
+    for (let r = gr - 12; r <= gr + 12; r++) for (let c = gc - 12; c <= gc + 12; c++) {
+      let ok = true;
+      for (let dy = -1; dy <= 6 && ok; dy++) for (let dx = -3; dx <= 5 && ok; dx++) if (!landOk(A.tileAt(c + dx, r + dy))) ok = false;
+      const d = Math.hypot(c + 1 - gc, r + 2 - gr); if (ok && d >= 4 && d < bd) { bd = d; best = [c, r]; }
+    }
+    if (!best) throw new Error('no hotel spot ' + A.id);
+    const [c, r] = best;
+    for (let dy = -1; dy <= 6; dy++) for (let dx = -3; dx <= 5; dx++) { const ch = A.tileAt(c + dx, r + dy); if (ch === '#') A.grid[r + dy][c + dx] = '.'; }
+    A.rect(c, r, c + 2, r + 1, 'h'); A.set(c - 2, r + 2, 'b');
+    A.hotel = { c, r, w: 3, h: 2 }; A.bulletin = { c: c - 2, r: r + 2 };
+    A.home = { x: (c + 1.5) * T, y: (r + 3.5) * T };
+  });
   const areas = { town, stream, biglake, amazon, sand, rocks, harbor, tropical };
   const order = ['town', 'stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
   const allWaypoints = order.flatMap(id => areas[id].waypoints);

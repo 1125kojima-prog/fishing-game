@@ -109,7 +109,7 @@
   const nearestBoat = () => game.big ? null : game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
   function toggleBoat() {
     if (paused() || game.fs.phase !== 'idle') return;
-    if (game.big) { const h = Wd.areas.town.spawn; switchArea('town', h.x, h.y); say('大型ボートで港に戻り、ホテルへ帰った'); return; }
+    if (game.big) { const h = game.area.home; switchArea(game.area.id, h.x, h.y); say('大型ボートで港に戻り、ホテルへ帰った'); return; }
     if (game.boat) {
       const land = game.area.findLanding(game.x, game.y, game.face);
       if (!land) { say('ここでは降りられない（岸に近づこう）'); return; }
@@ -156,7 +156,7 @@
 
   // 夜になったら拠点（ホテル）に戻って、釣った魚を売り、朝まで休む
   function goToHotel() {
-    const h = Wd.areas.town.spawn; switchArea('town', h.x, h.y);
+    const h = game.area.home || Wd.areas.town.home; switchArea(game.area.home ? game.area.id : 'town', h.x, h.y);
     if (state.cooler.length) openSale(sleepAndBanner); else sleepAndBanner();
   }
   function sleepAndBanner() {
@@ -167,7 +167,7 @@
       else state.entry = null;
     }
     save(); renderHud();
-    banner(`夜になったのでホテルに戻りました。\nぐっすり眠って…\n\nDay ${state.day} の朝です${extra}`, 3800);
+    banner(`夜になったのでホテルに戻りました。（${game.area.name}）\nぐっすり眠って…\n\nDay ${state.day} の朝です${extra}`, 3800);
     if (!extra && state.ad) setTimeout(() => say('ホテルの掲示板に広告が出ている！', 6), 3900);
   }
 
@@ -403,7 +403,7 @@
     $('pad-label').textContent = fishing ? 'まわす' : 'なげる';
     const b = nearestBoat(); $('btn-board').hidden = fishing || !(game.boat || b || game.big);
     $('btn-board').textContent = game.big ? 'もどる（港へ）' : game.boat ? 'おりる' : 'のる';
-    const home = Wd.areas.town.spawn; $('btn-counter').hidden = fishing || !inTown || Math.hypot(home.x - game.x, home.y - game.y) > T * 2.8;
+    const home = game.area.home; $('btn-counter').hidden = fishing || !home || Math.hypot(home.x - game.x, home.y - game.y) > T * 2.8;
     const bd = game.area.bulletin; $('btn-bulletin').hidden = fishing || !bd || Math.hypot((bd.c + 0.5) * T - game.x, (bd.r + 0.5) * T - game.y) > T * 2.6;
     $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';
     $('meters').hidden = fs.phase !== 'fight'; $('arch').hidden = fs.phase !== 'fight';
