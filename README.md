@@ -31,3 +31,9 @@ https://1125kojima-prog.github.io/fishing-game/
 - `js/data.js` データ / `js/core.js` ロジック / `js/world.js` マップ / `js/fishing.js` 釣り / `js/tournament.js` 大会 / `js/render3d.js` 3D描画（Three.js, js/vendor/） / `js/render.js` 地図の描画と2Dフォールバック / `js/main.js` 画面・入力
 - テスト: `node test.js`
 - ブランチ: `develop` = 仕組み、`design` = 見た目（`DESIGN.md` 参照）
+
+## 追加（ファミリーフィッシング寄せ）
+- 釣り場を8エリアに拡大: 渓流 / 北の湖 / アマゾン川 / 砂浜 / 磯 / 港 / ビーチ（＋拠点の町）。港は足場が良く初心者向け、磯は岩場の荒磯、北の湖はサケ・マス類。
+- 魚は65種。沖合のトローリング（シイラ・キハダ・マカジキ・クロカジキ）などを追加。
+- 移動は基本歩き。ボートは川（渓流の川・アマゾン川）だけ。木は少なめにして釣り場を優先。
+- 水中を泳ぐ魚影が水面からうっすら見える。

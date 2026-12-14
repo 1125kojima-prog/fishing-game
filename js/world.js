@@ -1,7 +1,7 @@
 // エリア（別マップ）と移動判定。DOM非依存。
 // タイル: '.'草地 '#'木 'r'川 'p'池 's'海 'o'沖 'w'浅い南国の海 'm'深い南国の海 'a'砂 'd'桟橋 'h'ホテル 'b'掲示板
 (function (root) {
-  const T = 32, WATER = 'rpsowm';
+  const T = 32, WATER = 'rpsowmkxy';   // k=北の湖 x=磯の海 y=港の海
 
   function makeArea(id, name, W, H, opts = {}) {
     const grid = Array.from({ length: H }, () => Array(W).fill('.'));
@@ -20,7 +20,7 @@
     A.isWaterPx = (x, y) => WATER.includes(A.tileAtPx(x, y));
     // mode: 'foot'（草地・砂・桟橋）/ 'boat'（小型ボートが入れる水面）。判定は体の四隅。
     A.canStand = (x, y, mode, half = 8) => {
-      const ok = mode === 'boat' ? A.boatWater : '.ad';
+      const ok = mode === 'boat' ? A.boatWater : '.adqc';   // q=岩場 c=コンクリート（歩ける）
       return ok !== '' && [[-half, -half], [half, -half], [-half, half], [half, half]].every(([dx, dy]) => ok.includes(A.tileAtPx(x + dx, y + dy)));
     };
     A.createBoats = () => A.boatSpots.map(b => ({ id: b.id, x: (b.c + 0.5) * T, y: (b.r + 0.5) * T }));
@@ -63,7 +63,7 @@
     // 水辺で歩ける場所にワープポイントを自動配置（最初が入口。あとは遠いところ優先でばらけさせる）
     A.placeWaypoints = (prefix, names, anchor) => {
       const near = (c, r) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (WATER.includes(A.tileAt(c + dx, r + dy))) return true; return false; };
-      const ok = (c, r) => { if (!'.a'.includes(A.tileAt(c, r))) return false; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!'.ad'.includes(A.tileAt(c + dx, r + dy))) return false; return near(c, r); };
+      const ok = (c, r) => { if (!'.aqc'.includes(A.tileAt(c, r))) return false; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!'.adqc'.includes(A.tileAt(c + dx, r + dy))) return false; return near(c, r); };
       const cands = []; for (let r = 4; r < A.H - 4; r += 2) for (let c = 4; c < A.W - 4; c += 2) if (ok(c, r)) cands.push([c, r]);
       let first = cands[0], bd = 1e9; cands.forEach(p => { const d = Math.hypot(p[0] - anchor[0], p[1] - anchor[1]); if (d < bd) { bd = d; first = p; } });
       const picked = [first];
@@ -83,7 +83,7 @@
         for (let rad = 2; rad <= 14 && !spot; rad++) for (let dy = -rad; dy <= rad && !spot; dy++) for (let dx = -rad; dx <= rad && !spot; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
           const c = w.c + dx, r = w.r + dy;
-          if (A.boatWater.includes(A.tileAt(c, r)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => '.ad'.includes(A.tileAt(c + x, r + y)))) spot = { c, r };
+          if (A.boatWater.includes(A.tileAt(c, r)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => '.adqc'.includes(A.tileAt(c + x, r + y)))) spot = { c, r };
         }
         if (spot) { used.push(spot); A.boatSpots.push({ id: A.id + '_boat' + used.length, c: spot.c, r: spot.r }); }
       }
@@ -100,8 +100,8 @@
   town.spawn = town.addWaypoint('home', 'ホテル前', 13, 7);
 
   // ---- 渓流エリア（山あいの川と池が点在する広い谷）----
-  const stream = addTools(makeArea('stream', '渓流', 180, 140, { zones: { r: 'stream', p: 'lake' }, boatWater: 'rp' }));
-  stream.forest(0.56, 3, 8);
+  const stream = addTools(makeArea('stream', '渓流', 180, 140, { zones: { r: 'stream', p: 'lake' }, boatWater: 'r' }));
+  stream.forest(0.66, 3, 8, 0.6);
   for (let y = 1; y < 139; y += 0.5) { stream.disk(60 + 24 * Math.sin(y / 22 + 0.5) + 8 * Math.sin(y / 7), y, 2.4, 'r'); stream.disk(140 + 16 * Math.sin(y / 18 + 2) + 6 * Math.sin(y / 6), y, 2.1, 'r'); }
   for (let x = 1; x < 179; x += 0.5) stream.disk(x, 75 + 18 * Math.sin(x / 26) + 7 * Math.sin(x / 9), 1.9, 'r');
   [[30, 30, 9, 6], [110, 35, 11, 7], [95, 110, 12, 8], [160, 105, 9, 6], [30, 110, 10, 7], [140, 60, 8, 5], [75, 12, 7, 4]].forEach(([cx, cy, rx, ry]) => stream.ellipse(cx, cy, rx, ry, 'p'));
@@ -112,7 +112,7 @@
   // ---- アマゾン川エリア（密林と大河・支流）----
   const amazon = addTools(makeArea('amazon', 'アマゾン川', 240, 170, { zones: { r: 'amazon' }, boatWater: 'r',
     theme: { grass: ['#6fbf73', '#68b86c'], r: '#a9b87c', tree: 'jungle' } }));
-  amazon.forest(0.5, 5, 7, 0.8);
+  amazon.forest(0.6, 5, 7, 0.65);
   const mainY = x => 85 + 28 * Math.sin(x / 38) + 10 * Math.sin(x / 11);
   for (let x = 1; x < 239; x += 0.5) amazon.disk(x, mainY(x), 7.5 + 1.5 * Math.sin(x / 17), 'r');
   [[50, 1], [120, 1], [190, 1], [80, -1], [160, -1]].forEach(([sx, dir]) => {
@@ -128,7 +128,7 @@
   const sand = addTools(makeArea('sand', '砂浜', 240, 140, { zones: { s: 'sand', o: 'offshore' } }));
   const coast = y => 96 + 14 * Math.sin(y / 19) + 6 * Math.sin(y / 6);
   for (let r = 1; r < 139; r++) { const cx = coast(r); for (let c = 1; c < 239; c++) sand.grid[r][c] = c < cx - 6 ? '.' : c <= cx ? 'a' : c < cx + 55 ? 's' : 'o'; }
-  sand.forest(0.58, 9, 9, 0.7); sand.border();
+  sand.forest(0.68, 9, 9, 0.6); sand.border();
   sand.placeWaypoints('sand', ['砂浜', '北の砂浜', '南の砂浜', '夕日ヶ浜', '岩礁の見える浜', '灯台の浜', '漁港のそば', '松林の浜'], [96, 70]);
   sand.bigBoat = { x: 195 * T, y: 70 * T };
 
@@ -138,18 +138,47 @@
   const tcoast = x => Math.round(70 + 9 * Math.sin(x / 23) + 4 * Math.sin(x / 7));
   for (let c = 1; c < 219; c++) { const cy = tcoast(c), shallow = 14 + Math.round(3 * vnoise(c / 9, 1, 4));
     for (let r = 1; r < 149; r++) tropical.grid[r][c] = r < cy - 7 ? '.' : r <= cy ? 'a' : r <= cy + shallow ? 'w' : 'm'; }
-  tropical.forest(0.55, 11, 8, 0.7);
+  tropical.forest(0.66, 11, 8, 0.6);
   for (let c = 1; c < 219; c++) for (let r = tcoast(c) - 6; r <= tcoast(c) - 3; r++) if (tropical.grid[r][c] === 'a' && hash(c, r, 21) < 0.03) tropical.grid[r][c] = '#';
   const piers = [30, 70, 110, 150, 190]; piers.forEach(x => { for (let r = tcoast(x) - 1; r <= tcoast(x) + 17; r++) tropical.grid[r][x] = 'd'; });
   tropical.border();
   tropical.placeWaypoints('tropical', ['ビーチ', 'ヤシ並木のビーチ', '東のビーチ', '西のビーチ', 'リゾートの浜', 'サンセットビーチ'], [60, 70]);
   piers.forEach((x, i) => tropical.addWaypoint('tropical_pier' + (i + 1), '桟橋の先 ' + (i + 1), x, tcoast(x) + 17));
 
-  const areas = { town, stream, amazon, sand, tropical };
-  const order = ['town', 'stream', 'amazon', 'sand', 'tropical'];
+  // ---- 北の湖エリア（冷たく大きな湖。サケ・マス類）----
+  const biglake = addTools(makeArea('biglake', '北の湖', 220, 160, { zones: { k: 'biglake' },
+    theme: { grass: ['#8fc98a', '#87c282'], a: '#e8dcc0', k: '#4fb0d0', d: '#c9a06a', tree: 'pine' } }));
+  for (let r = 1; r < 159; r++) for (let c = 1; c < 219; c++) { const dx = (c - 110) / 72, dy = (r - 80) / 50, d = Math.sqrt(dx * dx + dy * dy) + (fbm(c / 14, r / 14, 31) - 0.5) * 0.55; if (d < 1) biglake.grid[r][c] = 'k'; else if (d < 1.06) biglake.grid[r][c] = 'a'; }
+  biglake.forest(0.62, 31, 8, 0.55); biglake.border();
+  const dock = (A, sx, sy, dx, dy, len) => { let x = sx, y = sy; for (let i = 0; i < 200 && A.tileAt(x, y) !== 'k'; i++) { x += dx; y += dy; } for (let i = 0; i < len && A.tileAt(x, y) === 'k'; i++) { A.grid[y][x] = 'd'; x += dx; y += dy; } };
+  [[80, 2, 0, 1], [140, 2, 0, 1], [100, 157, 0, -1], [2, 65, 1, 0], [217, 95, 0 - 1, 0], [2, 100, 1, 0]].forEach(([x, y, dx, dy]) => dock(biglake, x, y, dx, dy, 12));
+  biglake.placeWaypoints('biglake', ['北の湖の入口', '松林の湖畔', '桟橋のある岸', '東の入り江', '南の砂浜', '朝もやの岸', '西の船着き場', '北東の岬'], [30, 80]);
+
+  // ---- 磯エリア（岩場の荒磯）----
+  const rocks = addTools(makeArea('rocks', '磯', 220, 150, { zones: { x: 'rocks' },
+    theme: { grass: ['#8fb98a', '#87b282'], q: '#9a9da8', x: '#3d8fae', tree: 'pine' } }));
+  const rc = y => 85 + 18 * Math.sin(y / 17) + 9 * Math.sin(y / 6) + 6 * Math.sin(y / 2.7);
+  for (let r = 1; r < 149; r++) { const edge = rc(r), band = 4 + Math.round(4 * fbm(r / 6, 3, 41));
+    for (let c = 1; c < 219; c++) rocks.grid[r][c] = c > edge ? 'x' : c > edge - band ? 'q' : '.'; }
+  for (let r = 2; r < 148; r++) for (let c = 2; c < 218; c++) if (rocks.grid[r][c] === 'x' && c < rc(r) + 7 && fbm(c / 4, r / 4, 43) > 0.62) rocks.grid[r][c] = 'q';   // 沖の岩礁
+  rocks.forest(0.64, 45, 8, 0.55); rocks.border();
+  rocks.placeWaypoints('rocks', ['磯の入口', '北の荒磯', '南の荒磯', '岩礁の先', '釣り人の岩場', '灯台下の磯', '荒波の磯'], [88, 70]);
+
+  // ---- 港エリア（堤防と埠頭。初心者向け）----
+  const harbor = addTools(makeArea('harbor', '港', 200, 140, { zones: { y: 'harbor' },
+    theme: { grass: ['#a8c98a', '#a0c282'], y: '#5fb0c8', c: '#cfd2d6', tree: 'round' } }));
+  harbor.rect(90, 1, 198, 138, 'y'); harbor.rect(84, 1, 89, 138, 'c'); harbor.rect(150, 8, 152, 132, 'c');   // 港の海・岸壁・防波堤
+  [20, 45, 70, 95, 120].forEach(r => harbor.rect(90, r, 130, r + 2, 'c'));   // 埠頭
+  [[30, 16], [60, 12], [14, 90], [50, 120], [30, 60], [66, 100]].forEach(([c, r]) => harbor.rect(c, r, c + 7, r + 4, 'c'));   // 倉庫の敷地
+  harbor.forest(0.7, 51, 8, 0.5); harbor.border();
+  harbor.placeWaypoints('harbor', ['港の入口', '第一埠頭', '岸壁の南', '防波堤の根元', '漁協のそば', '灯台の見える岸'], [86, 60]);
+  [20, 45, 70, 95, 120].forEach((r, i) => harbor.addWaypoint('harbor_pier' + (i + 1), '第' + (i + 1) + '埠頭の先', 130, r + 1));
+
+  const areas = { town, stream, biglake, amazon, sand, rocks, harbor, tropical };
+  const order = ['town', 'stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
   const allWaypoints = order.flatMap(id => areas[id].waypoints);
   // 最初から使えるワープポイント（各エリアの入口）
-  const START_WAYPOINTS = ['home', 'stream_gate', 'amazon_gate', 'sand_gate', 'tropical_gate'];
+  const START_WAYPOINTS = ['home', 'stream_gate', 'biglake_gate', 'amazon_gate', 'sand_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'];
 
   root.GameWorld = { T, WATER, areas, order, allWaypoints, START_WAYPOINTS };
   if (typeof module !== 'undefined') module.exports = root.GameWorld;

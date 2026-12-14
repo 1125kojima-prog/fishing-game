@@ -52,7 +52,7 @@ const lure = D.BAITS.find(b => b.id === 'minnow'), live = D.BAITS.find(b => b.id
 assert(F.biteFactor(lure, 1) > F.biteFactor(lure, 0) && F.biteFactor(live, 0) > F.biteFactor(live, 2));
 
 // ---- エリア（別マップ）----
-assert(W.order.length === 5);
+assert(W.order.length === 8);
 for (const id of W.order) {
   const a = W.areas[id];
   a.waypoints.forEach(w => assert(a.canStand(w.x, w.y, 'foot'), id + ' wp ' + w.id));
@@ -93,7 +93,7 @@ const sad = C.newState();
 C.rollAd(sad, () => 0.1); assert(sad.ad && sad.ad.type === 'bigboat'); C.rollAd(sad, () => 0.9); assert(sad.ad === null);
 const kinds = new Set(), areas = new Set(); let ads = 0;
 for (let i = 0; i < 3000; i++) { C.rollAd(sad); if (sad.ad) { ads++; if (sad.ad.type === 'tourney') { kinds.add(sad.ad.kind); areas.add(sad.ad.area); assert(C.TOURNEY_AREAS.includes(sad.ad.area)); } } }
-assert(ads / 3000 > 0.33 && ads / 3000 < 0.47 && kinds.size === 2 && areas.size === 4, '広告の出方');
+assert(ads / 3000 > 0.33 && ads / 3000 < 0.47 && kinds.size === 2 && areas.size === 7, '広告の出方');
 
 // ---- 釣り大会（ボットと競う）----
 for (const kind of ['size', 'count']) {

@@ -15,7 +15,7 @@
   const hash = (x, y, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
   // ---- 配色（エリアの theme で上書き）----
-  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', a: '#f3e2b0', d: '#d9a86a', tree: 'round' };
+  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', x: '#3d8fae', y: '#5fb0c8', a: '#f3e2b0', d: '#d9a86a', q: '#9a9da8', c: '#cfd2d6', tree: 'round' };
   const th = (area, k) => (area.theme && area.theme[k]) || DEF[k];
 
   // ---- トゥーン用マテリアル ----
@@ -49,8 +49,8 @@
     for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
       const ch = G[r][c];
       if (isW(ch)) { quad(wp, wc, c, WATER_Y, r, th(area, ch)); continue; }
-      let base = ch === 'a' ? th(area, 'a') : ch === 'd' ? th(area, 'd') : th(area, 'grass')[(c + r) % 2];
-      const y = ch === 'd' ? 0.06 : 0;
+      let base = 'adqc'.includes(ch) ? th(area, ch) : th(area, 'grass')[(c + r) % 2];
+      const y = ch === 'd' ? 0.06 : ch === 'q' ? 0.04 + hash(c, r, 9) * 0.1 : 0;
       quad(lp, lc, c, y, r, tint(base, c, r));
       if (ch === '#') trees.push([c, r]);
       if (ch === 'd' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isW(area.tileAt(c + dx, r + dy)))) {
@@ -67,15 +67,16 @@
     // 木（インスタンス描画）
     const style = th(area, 'tree'), n = trees.length;
     if (n) {
+      if (style === 'pine') { /* 針葉樹は円錐 */ }
       const dm = new THREE.Object3D(), tr = style === 'palm' ? [0.07, 1.5] : style === 'jungle' ? [0.11, 1.1] : [0.09, 0.7];
       const trunkG = new THREE.CylinderGeometry(tr[0] * 0.8, tr[0], tr[1], 6); trunkG.translate(0, tr[1] / 2, 0);
-      const crownG = style === 'palm' ? new THREE.SphereGeometry(0.62, 8, 5) : style === 'jungle' ? new THREE.IcosahedronGeometry(0.78, 1) : new THREE.SphereGeometry(0.5, 8, 6);
+      const crownG = style === 'pine' ? new THREE.ConeGeometry(0.42, 1.3, 7) : style === 'palm' ? new THREE.SphereGeometry(0.62, 8, 5) : style === 'jungle' ? new THREE.IcosahedronGeometry(0.78, 1) : new THREE.SphereGeometry(0.5, 8, 6);
       const trunk = new THREE.InstancedMesh(trunkG, toon(0x8a5a2b), n), crown = new THREE.InstancedMesh(crownG, toon(0xffffff), n);
-      const green = style === 'palm' ? [0x3fae5a, 0x57c46a] : style === 'jungle' ? [0x2f7f45, 0x256a3a] : [0x4f9a58, 0x62b56a];
+      const green = style === 'pine' ? [0x2f7a52, 0x3b8c5e] : style === 'palm' ? [0x3fae5a, 0x57c46a] : style === 'jungle' ? [0x2f7f45, 0x256a3a] : [0x4f9a58, 0x62b56a];
       trees.forEach(([c, r], i) => {
         const s = 0.85 + hash(c, r, 3) * 0.5, ry = hash(c, r, 4) * 6.28;
         dm.position.set(c + 0.5 + (hash(c, r, 6) - 0.5) * 0.3, 0, r + 0.5 + (hash(c, r, 7) - 0.5) * 0.3); dm.rotation.set(0, ry, 0); dm.scale.setScalar(s); dm.updateMatrix(); trunk.setMatrixAt(i, dm.matrix);
-        dm.position.y = tr[1] + (style === 'palm' ? 0.05 : 0.2) * s; if (style === 'palm') dm.scale.set(s, s * 0.4, s); dm.updateMatrix(); crown.setMatrixAt(i, dm.matrix);
+        dm.position.y = tr[1] + (style === 'pine' ? 0.55 : style === 'palm' ? 0.05 : 0.2) * s; if (style === 'palm') dm.scale.set(s, s * 0.4, s); dm.updateMatrix(); crown.setMatrixAt(i, dm.matrix);
         crown.setColorAt(i, new THREE.Color(green[hash(c, r, 8) < 0.5 ? 0 : 1]));
       });
       group.add(trunk, crown);
@@ -183,6 +184,9 @@
     const sg = new THREE.CircleGeometry(0.5, 16); sg.rotateX(-Math.PI / 2); sg.scale(1.6, 1, 0.7);
     fx.fish = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x14305a, transparent: true, opacity: 0.5 }));
     [fx.lure, fx.line, fx.splash, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
+    // 水中を泳ぐ魚影（なんとなく見える程度に薄く）
+    fx.shoal = [];
+    for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x14305a, transparent: true, opacity: 0.22 })); m.visible = false; m.userData = { a: Math.random() * 6.28, d: 2 + Math.random() * 11, s: 0.25 + Math.random() * 0.45, sp: 0.2 + Math.random() * 0.5, ph: Math.random() * 6 }; scene.add(m); fx.shoal.push(m); }
   }
 
   // ===== 空・光（時刻と天気）=====
@@ -297,6 +301,9 @@
       if (fx.splash.visible) { const k = phase === 'fight' ? (t * 1.5) % 1 : sp / 0.7; fx.splash.position.set(lurePos.x, WATER_Y + 0.03, lurePos.z); fx.splash.scale.setScalar(0.6 + k * 2.2); fx.splash.material.opacity = (1 - k) * 0.85; }
       if (phase === 'fight') { fx.fish.position.set(lurePos.x, WATER_Y + 0.02, lurePos.z); const r = 0.6 + 0.8 * (fs.size - fs.fish.size[0]) / (fs.fish.size[1] - fs.fish.size[0] || 1); fx.fish.scale.setScalar(r); fx.fish.rotation.y = Math.atan2(cd.x, cd.y) + Math.sin(t * 9) * 0.5; }
     } else fx.splash.visible = false;
+    fx.shoal.forEach(m => { const u2 = m.userData; u2.a += u2.sp * dt * 0.5; const x = px + Math.cos(u2.a) * u2.d, z = pz + Math.sin(u2.a * 1.3 + u2.ph) * u2.d;
+      const wet = area.isWaterPx(x * T, z * T); m.visible = wet && !onBoat === wet; if (!wet) { m.visible = false; return; }
+      m.visible = true; m.position.set(x, WATER_Y - 0.05, z); m.scale.setScalar(u2.s * (1 + 0.1 * Math.sin(t * 3 + u2.ph))); m.rotation.y = -u2.a * 1.3 - Math.PI / 2; });
     fx.aim.visible = phase === 'idle' && !!game.aim;
     if (fx.aim.visible) { fx.aim.position.set(game.aim.x * U, WATER_Y + 0.04, game.aim.y * U); fx.aim.scale.setScalar(1 + Math.sin(t * 5) * 0.12); }
 

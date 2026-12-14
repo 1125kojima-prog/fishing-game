@@ -14,7 +14,7 @@
       ownedRods: ['keiryu'], ownedBaits: ['mimizu'],
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
-      clock: 6, day: 1, waypoints: ['home', 'stream_gate', 'amazon_gate', 'sand_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
+      clock: 6, day: 1, waypoints: ['home', 'stream_gate', 'biglake_gate', 'amazon_gate', 'sand_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
       ad: null,    // ホテルの掲示板の広告 { type:'bigboat' } / { type:'tourney', kind:'size'|'count', area }
       entry: null, // 釣り大会の参加登録 { kind, area, day }（開催日の朝に始まる）
       event: null, // 開催中の釣り大会
@@ -101,7 +101,7 @@
     for (const w of D.WEATHERS) { r -= w.weight; if (r <= 0) { s.weather = w.id; break; } }
   }
   // ホテルの掲示板: 時間帯が変わるたびに、ときどき大型ボート釣りの広告が出る
-  const AD_CHANCE = 0.4, BIGBOAT_FEE = 300, TOURNEY_AREAS = ['stream', 'amazon', 'sand', 'tropical'];
+  const AD_CHANCE = 0.4, BIGBOAT_FEE = 300, TOURNEY_AREAS = ['stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
   function rollAd(s, rng = Math.random) {
     if (rng() >= AD_CHANCE) { s.ad = null; return; }
     s.ad = rng() < 0.4 ? { type: 'bigboat' }
