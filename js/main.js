@@ -18,7 +18,9 @@
   const game = { area: Wd.areas.sand, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [],
     fs: F.create(), castDir: { x: 0, y: 1 }, aim: null };
   const boatsOf = a => game.boatsByArea[a.id] || (game.boatsByArea[a.id] = a.createBoats());
-  const mini = { px: 3, base: null, areaId: null };
+  const DPR = Math.min(Math.max(devicePixelRatio || 1, 2), 3);   // 地図は高解像度で描く（画面が低解像度でも縮小してなめらかに）
+  const mini = { px: 3 * DPR, base: null, areaId: null };
+  { const mc = $('minimap'); mc.style.width = mc.width + 'px'; mc.style.height = mc.height + 'px'; mc.width *= DPR; mc.height *= DPR; }
   function switchArea(id, x, y) {
     const a = Wd.areas[id]; game.area = a; game.boats = boatsOf(a); game.boat = null; game.big = false; game.x = x; game.y = y;
     game.fs.phase = 'idle'; game.fs.result = null; mini.base = null;
@@ -292,9 +294,9 @@
   function toggleMap() { if ($('map-overlay').hidden) openMap(); else $('map-overlay').hidden = true; }
   function openMap() { if (!$('menu').hidden) return; mapArea = game.area.id; selectedWp = null; $('map-overlay').hidden = false; buildMap(); }
   function buildMap() {
-    const a = Wd.areas[mapArea], cv = $('map-canvas'), maxW = Math.min(innerWidth * 0.86, 900), maxH = innerHeight * 0.4;
-    mapPx = Math.max(2, Math.min(12, Math.floor(maxW / a.W), Math.floor(maxH / a.H)));
-    cv.width = a.W * mapPx; cv.height = a.H * mapPx; mapBase = R.buildBase(a, mapPx);
+    const a = Wd.areas[mapArea], cv = $('map-canvas'), maxW = Math.min(innerWidth * 0.9, 1300), maxH = innerHeight * 0.52;
+    mapPx = Math.max(2, Math.min(36, maxW * DPR / a.W, maxH * DPR / a.H));
+    cv.width = Math.round(a.W * mapPx); cv.height = Math.round(a.H * mapPx); cv.style.width = cv.width / DPR + 'px'; mapBase = R.buildBase(a, mapPx);
     const tabs = $('map-tabs'); tabs.innerHTML = '';
     Wd.order.forEach(id => {
       const b = document.createElement('button'); b.textContent = Wd.areas[id].name; b.className = (id === mapArea ? 'active ' : '') + (areaUnlocked(id) ? '' : 'locked');

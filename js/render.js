@@ -61,9 +61,22 @@
 
   // 地形だけを1枚の画像にする（ミニマップ・大きな地図用）。px = 1タイルの大きさ
   function buildBase(area, px) {
+    // 1タイル=1ピクセルで色を塗り（陰影・岸のハイライト付き）、なめらかに拡大する（ブロック状にならない）
+    const small = document.createElement('canvas'); small.width = area.W; small.height = area.H;
+    const sctx = small.getContext('2d'), img = sctx.createImageData(area.W, area.H), hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const isW = ch => Wd.WATER.includes(ch), nz = (c, r) => { let h = Math.imul(c, 374761393) ^ Math.imul(r, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 - 0.5; };
+    for (let r = 0; r < area.H; r++) for (let c = 0; c < area.W; c++) {
+      const ch = area.tileAt(c, r), water = isW(ch); let col, k = 1 + nz(c, r) * 0.06;
+      if (ch === '#') { col = hex(area.theme.tree === 'palm' ? '#3fae5a' : area.theme.tree === 'jungle' ? '#2a7040' : area.theme.tree === 'pine' ? '#2f7a52' : '#3f8a4c'); k *= 0.92 + nz(c + 7, r) * 0.1; }
+      else if (water || 'adqc'.includes(ch)) col = hex(th(area, ch));
+      else col = hex(th(area, 'grass')[0]);
+      if (water) { let land = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!isW(area.tileAt(c + dx, r + dy))) land++; k *= land ? 1.1 + land * 0.012 : 1; }
+      else { let wat = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (isW(area.tileAt(c + dx, r + dy))) wat++; if (wat && ch !== 'd') k *= 1.05; }
+      const i = (r * area.W + c) * 4; img.data[i] = Math.min(255, col[0] * k); img.data[i + 1] = Math.min(255, col[1] * k); img.data[i + 2] = Math.min(255, col[2] * k); img.data[i + 3] = 255;
+    }
+    sctx.putImageData(img, 0, 0);
     const cv = document.createElement('canvas'); cv.width = area.W * px; cv.height = area.H * px;
-    const ctx = cv.getContext('2d');
-    for (let r = 0; r < area.H; r++) for (let c = 0; c < area.W; c++) drawTile(ctx, area, area.tileAt(c, r), c, r, px, 0, false);
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(small, 0, 0, cv.width, cv.height);
     if (area.hotel) { ctx.fillStyle = '#e8727a'; ctx.fillRect(area.hotel.c * px, area.hotel.r * px, area.hotel.w * px, area.hotel.h * px); }
     if (area.shop) { ctx.fillStyle = '#4aa3df'; ctx.fillRect(area.shop.c * px, area.shop.r * px, area.shop.w * px, area.shop.h * px); }
     return cv;
@@ -72,18 +85,18 @@
   function drawMarkers(ctx, area, px, game, state, showPlayer) {
     const k = px / T;
     area.waypoints.forEach(w => {
-      const on = state.waypoints.includes(w.id), x = w.x * k, y = w.y * k, s = Math.max(4, px * 1.4);
-      ctx.fillStyle = on ? '#31e0ff' : '#9aa4ad'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+      const on = state.waypoints.includes(w.id), x = w.x * k, y = w.y * k, s = Math.max(11, px * 2);
+      ctx.fillStyle = on ? '#31e0ff' : '#9aa4ad'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, px * 0.45);
       ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * .7, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * .7, y); ctx.closePath(); ctx.fill(); ctx.stroke();
     });
     if (state.event && state.event.area === area.id && area.spawn) { // 大会の会場マーク
       ctx.fillStyle = '#ffb703'; ctx.font = `bold ${Math.max(12, px * 4)}px sans-serif`; ctx.fillText('🏆', area.spawn.x * k - 6, area.spawn.y * k - 10);
     }
     if (!showPlayer) return;
-    game.boats.forEach(b => { ctx.fillStyle = '#a0652b'; ctx.fillRect(b.x * k - 2, b.y * k - 1.5, 4, 3); });
-    const x = game.x * k, y = game.y * k, a = Math.atan2(game.face.y, game.face.x), s = Math.max(4, px * 1.6);
+    game.boats.forEach(b => { ctx.fillStyle = '#a0652b'; ctx.fillRect(b.x * k - px * .7, b.y * k - px * .5, px * 1.4, px); });
+    const x = game.x * k, y = game.y * k, a = Math.atan2(game.face.y, game.face.x), s = Math.max(10, px * 2.4);
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    ctx.fillStyle = '#ff4d5e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
+    ctx.fillStyle = '#ff4d5e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.2, px * 0.4);
     ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .7, s * .7); ctx.lineTo(-s * .4, 0); ctx.lineTo(-s * .7, -s * .7); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
