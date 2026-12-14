@@ -181,6 +181,7 @@
     A.rect(c, r, c + 2, r + 1, 'h'); A.set(c - 2, r + 2, 'b'); A.rect(c + 6, r, c + 8, r + 1, 'g');   // g=釣具屋
     A.hotel = { c, r, w: 3, h: 2 }; A.bulletin = { c: c - 2, r: r + 2 };
     A.home = { x: (c + 1.5) * T, y: (r + 3.5) * T };
+    A.bike = { x: (c - 0.6) * T, y: (r + 1.2) * T };   // バイクの駐輪場所（ホテルの横）
     A.shop = { c: c + 6, r, w: 3, h: 2 }; A.shopPos = { x: (c + 7.5) * T, y: (r + 3.5) * T };
   });
   const areas = { stream, biglake, amazon, sand, rocks, harbor, tropical };

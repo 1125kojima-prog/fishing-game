@@ -15,14 +15,14 @@
   }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
-  const game = { area: Wd.areas.sand, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [],
+  const game = { area: Wd.areas.sand, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [], riding: false, bikePark: {},
     fs: F.create(), castDir: { x: 0, y: 1 }, aim: null };
   const boatsOf = a => game.boatsByArea[a.id] || (game.boatsByArea[a.id] = a.createBoats());
   const DPR = Math.min(Math.max(devicePixelRatio || 1, 2), 3);   // 地図は高解像度で描く（画面が低解像度でも縮小してなめらかに）
   const mini = { px: 3 * DPR, base: null, areaId: null };
   { const mc = $('minimap'); mc.style.width = mc.width + 'px'; mc.style.height = mc.height + 'px'; mc.width *= DPR; mc.height *= DPR; }
   function switchArea(id, x, y) {
-    const a = Wd.areas[id]; game.area = a; game.boats = boatsOf(a); game.boat = null; game.big = false; game.x = x; game.y = y;
+    const a = Wd.areas[id]; game.area = a; game.boats = boatsOf(a); game.boat = null; game.big = false; game.riding = false; game.x = x; game.y = y;
     game.fs.phase = 'idle'; game.fs.result = null; mini.base = null;
     renderHud();
   }
@@ -102,6 +102,7 @@
   // 狙う向き: 3Dではカメラの正面（キャラはキャスト時にそちらを向く）
   const aimDir = () => { if (!use3d) return game.face; const f = R3.camForward(); return { x: f.x, y: f.y }; };
   function cast() {
+    if (game.riding) { say('バイクをおりてからキャストしよう'); return; }
     const rod = C.rodOf(state), dir = aimDir();
     const tg = game.area.findCastTarget(game.x, game.y, dir, 3 + rod.power, game.big);
     if (!tg) { say('水の方を向いてキャストしよう'); return; }
@@ -113,8 +114,18 @@
   }
 
   const nearestBoat = () => game.big ? null : game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
-  function toggleBoat() {
+  // ---------- バイク（500コインで購入。どのエリアでも使える。ホテルの横に止まっている）----------
+  const BIKE_SPEED = 2.3;
+  const bikeSpot = () => game.bikePark[game.area.id] || game.area.bike;
+  const nearBike = () => { const b = bikeSpot(); return state.ownedBike && !game.boat && !game.big && Math.hypot(b.x - game.x, b.y - game.y) < T * 2.4; };
+  function toggleBike() {
     if (paused() || game.fs.phase !== 'idle') return;
+    if (game.riding) { game.riding = false; game.bikePark[game.area.id] = { x: game.x, y: game.y, yaw: Math.atan2(game.face.x, game.face.y) }; say('バイクをおりた'); return; }
+    if (!nearBike()) return; game.riding = true; say('バイクにのった！ スティックで走る。釣るときはおりよう');
+  }
+  $('btn-bike').onclick = toggleBike;
+  function toggleBoat() {
+    if (paused() || game.fs.phase !== 'idle' || game.riding) return;
     if (game.big) { const h = game.area.home; switchArea(game.area.id, h.x, h.y); say('大型ボートで港に戻り、ホテルへ帰った'); return; }
     if (game.boat) {
       const land = game.area.findLanding(game.x, game.y, game.face);
@@ -134,7 +145,7 @@
       const f = R3.camForward(); nx = f.x * -s.y + -f.y * s.x; ny = f.y * -s.y + f.x * s.x;
       const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
     }
-    const sp = (game.boat ? 95 : 125) * Math.min(1, len) * dt, mode = game.boat ? 'boat' : 'foot';
+    const sp = (game.boat ? 95 : 125) * (game.riding ? BIKE_SPEED : 1) * Math.min(1, len) * dt, mode = game.boat ? 'boat' : 'foot';
     game.face = { x: nx, y: ny };
     if (game.big) return; // 大型ボートの上では向きだけ変えられる
     game.moving = true;
@@ -368,6 +379,10 @@
   }
   function renderShop() {
     $('shop-list').innerHTML = '';
+    { const d = document.createElement('div'); d.className = 'card'; d.textContent = `[乗り物] バイク — 走って移動が速くなる。一度買えばどのエリアでも使える（ホテルの横に止まっている）。`;
+      const b = document.createElement('button'); b.textContent = state.ownedBike ? '所持済み' : C.BIKE_PRICE + 'コイン'; b.disabled = state.ownedBike || state.coins < C.BIKE_PRICE;
+      b.onclick = () => { if (C.buyBike(state)) { save(); renderAll(); renderHud(); say('バイクを買った！ ホテルの横に止めてある', 5); } };
+      d.appendChild(b); $('shop-list').appendChild(d); }
     // ルアーは種類ごとに1枚にまとめ、色ごとのボタンで買う
     D.BAITS.filter(b => b.kind === 'lure' && b.family === b.id).forEach(base => {
       const d = document.createElement('div'); d.className = 'card';
@@ -464,7 +479,8 @@
     const fs = game.fs, fishing = fs.phase !== 'idle';
     $('btn-action').classList.toggle('reeling', fishing);
     $('pad-label').textContent = fishing ? 'まわす' : 'なげる';
-    const b = nearestBoat(); $('btn-board').hidden = fishing || !(game.boat || b || game.big);
+    const b = nearestBoat(); $('btn-board').hidden = fishing || game.riding || !(game.boat || b || game.big);
+    $('btn-bike').hidden = fishing || !state.ownedBike || !(game.riding || nearBike()); $('btn-bike').textContent = game.riding ? 'バイクをおりる' : 'バイクにのる';
     $('btn-board').textContent = game.big ? 'もどる（港へ）' : game.boat ? 'おりる' : 'のる';
     const home = game.area.home; $('btn-counter').hidden = fishing || !home || Math.hypot(home.x - game.x, home.y - game.y) > T * 2.8;
     const bd = game.area.bulletin; $('btn-bulletin').hidden = fishing || !bd || Math.hypot((bd.c + 0.5) * T - game.x, (bd.r + 0.5) * T - game.y) > T * 2.6;

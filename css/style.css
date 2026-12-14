@@ -53,6 +53,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; fon
 
 .colors { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .colors button { padding: 4px 8px; }
+#btn-bike { padding: 8px 16px; border-radius: 18px; border: 2px solid #fff; background: #f2b84b; color: #fff; font-weight: bold; }
 #btn-shop { padding: 8px 16px; border-radius: 18px; border: 2px solid #fff; background: #4aa3df; color: #fff; font-weight: bold; }
 #btn-counter { padding: 8px 16px; border-radius: 18px; border: 2px solid #fff; background: #e8727a; color: #fff; font-weight: bold; }
 /* 売却画面: 魚が右からスライドイン → 次へで左へスライドアウト */

@@ -154,6 +154,19 @@
     P.body = body; P.root = root3; return root3;
   }
 
+  // ===== バイク =====
+  function buildBike() {
+    const g = new THREE.Group();
+    const wheel = z => { const w = part(new THREE.TorusGeometry(0.27, 0.07, 8, 16), 0x2b2b3a); w.rotation.y = Math.PI / 2; w.position.set(0, 0.34, z); g.add(w); };
+    wheel(0.5); wheel(-0.5);
+    const frame = part(new THREE.BoxGeometry(0.16, 0.14, 0.95), 0xe8727a); frame.position.set(0, 0.5, 0); g.add(frame);
+    const tank = part(new THREE.CapsuleGeometry(0.11, 0.25, 4, 8), 0xf2b84b); tank.rotation.x = Math.PI / 2; tank.position.set(0, 0.64, 0.15); g.add(tank);
+    const seat = part(new THREE.BoxGeometry(0.22, 0.07, 0.4), 0x3a3a52); seat.position.set(0, 0.62, -0.25); g.add(seat);
+    const bar = part(new THREE.CylinderGeometry(0.025, 0.025, 0.56, 6), 0x9aa4b0); bar.rotation.z = Math.PI / 2; bar.position.set(0, 0.86, 0.48); g.add(bar);
+    const fork = part(new THREE.CylinderGeometry(0.025, 0.025, 0.55, 6), 0x9aa4b0); fork.position.set(0, 0.6, 0.5); fork.rotation.x = -0.25; g.add(fork);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff3a8 })); lamp.position.set(0, 0.8, 0.6); g.add(lamp);
+    return g;
+  }
   // ===== ボート =====
   function buildSmallBoat() {
     const g = new THREE.Group();
@@ -255,6 +268,11 @@
     if (area.bigBoat && game.big) { let m = R3.boats.__big; if (!m) { m = R3.boats.__big = buildBigBoat(); scene.add(m); } m.visible = true; wantIds.add('__big'); m.position.set(area.bigBoat.x * U, WATER_Y + 0.3 + Math.sin(t * 1.1) * 0.05, area.bigBoat.y * U); m.rotation.y = Math.atan2(game.face.x, game.face.y); }
     else if (R3.boats.__big) R3.boats.__big.visible = false;
 
+    // --- バイク（乗っているときは一緒に動く。降りたらその場／ホテルの横に止まる）---
+    if (!R3.bike) { R3.bike = buildBike(); scene.add(R3.bike); }
+    const park = game.bikePark[area.id] || (area.bike && { x: area.bike.x, y: area.bike.y, yaw: Math.PI }), bk = R3.bike;
+    bk.visible = !!state.ownedBike && (game.riding || !!park);
+    if (bk.visible) { if (game.riding) { bk.position.set(game.x * U, 0, game.y * U); bk.rotation.y = P.root.rotation.y; } else { bk.position.set(park.x * U, 0, park.y * U); bk.rotation.y = park.yaw; } }
     // --- プレイヤー ---
     const fyaw = Math.atan2(game.face.x, game.face.y), px = game.x * U, pz = game.y * U;
     const onBoat = !!game.boat, groundY = game.big ? 0.3 : onBoat ? WATER_Y + 0.2 : (area.tileAtPx(game.x, game.y) === 'd' ? 0.06 : 0);
@@ -266,6 +284,7 @@
     P.armL.rotation.x = moving && !onBoat ? Math.sin(ph) * 0.7 : 0.1;
     P.head.rotation.y = Math.sin(t * 0.7) * 0.05;
     if (onBoat || game.big) { P.legL.rotation.x = P.legR.rotation.x = -1.2; }
+    if (game.riding) { P.legL.rotation.x = P.legR.rotation.x = -0.9; P.body.position.y = 0.55; P.armL.rotation.x = -0.9; P.armR.rotation.x = -0.9; }
 
     // --- 竿・リール・ライン・ルアー ---
     const phase = fs.phase, fishing = phase === 'retrieve' || phase === 'fight';

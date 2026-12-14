@@ -11,7 +11,7 @@
   function newState() {
     return {
       coins: 0,
-      ownedRods: ['keiryu'], ownedBaits: ['mimizu', 'spoon'], lastBait: { bait: 'mimizu', lure: 'spoon' },
+      ownedRods: ['keiryu'], ownedBike: false, ownedBaits: ['mimizu', 'spoon'], lastBait: { bait: 'mimizu', lure: 'spoon' },
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
       clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
@@ -77,6 +77,8 @@
     return { items, total };
   }
 
+  const BIKE_PRICE = 500;
+  function buyBike(s) { if (s.ownedBike || s.coins < BIKE_PRICE) return false; s.coins -= BIKE_PRICE; s.ownedBike = true; return true; }
   function buy(s, kind, id) {
     const item = byId(kind === 'rod' ? D.RODS : D.BAITS, id);
     const owned = kind === 'rod' ? s.ownedRods : s.ownedBaits;
@@ -123,7 +125,7 @@
 
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
 
-  root.GameCore = { newState, rodOf, locOf, canFish, fishWeights, rollFish, rollSize,
+  root.GameCore = { BIKE_PRICE, buyBike, newState, rodOf, locOf, canFish, fishWeights, rollFish, rollSize,
     hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);
