@@ -302,6 +302,10 @@
     P.armR.rotation.x += (armX - P.armR.rotation.x) * Math.min(1, 18 * dt);
     P.segs.forEach((s, i) => { s.rotation.x += ((bend / N) * (0.6 + i * 0.12) - s.rotation.x) * Math.min(1, 18 * dt); });
     P.spin.rotation.x += (fishing ? (game.reelV || 0) : 0) * Math.PI * 2 * dt;     // リールのハンドルが回る
+    // 水から遠いときは竿をしまって、両腕を大きく振って歩く/走る
+    const stow = !!game.farWater && !fishing && !onBoat && !game.big;
+    P.rod.visible = !stow;
+    if (stow && !game.riding) { const sw = moving ? Math.sin(ph) * (game.moving ? 1.0 : 0) : 0; P.armL.rotation.x = sw; P.armR.rotation.x = -sw; }
     P.root.updateMatrixWorld(true); P.tip.getWorldPosition(tipPos);
 
     { const bt = root.GameData.BAITS.find(b => b.id === state.bait); if (bt && bt.hex && fx.lureHex !== bt.hex) { fx.lureHex = bt.hex; fx.lure.children[0].children[0].material.color.set(bt.hex); } }
