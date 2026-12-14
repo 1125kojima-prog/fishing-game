@@ -492,6 +492,23 @@
 
   // ===== 釣りの小物（ルアー・ライン・水しぶき・魚影・狙い）=====
   const fx = {};
+  // ===== 釣った魚を掲げる（見せびらかし）用の3Dの魚 =====
+  function fishColor(id) { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return new THREE.Color().setHSL(([0.08, 0.12, 0.3, 0.52, 0.58, 0.6, 0.0, 0.95][h % 8]), 0.28 + (h >> 9) % 25 / 100, 0.52); }
+  function buildTrophy(fish, size) {
+    const g = new THREE.Group(), col = fishColor(fish.id), belly = col.clone().lerp(new THREE.Color(0xffffff), 0.65), fins = col.clone().multiplyScalar(0.7);
+    const L = Math.min(1.15, Math.max(0.45, 0.3 + size / 80)), fishG = new THREE.Group(); fishG.scale.setScalar(L); g.add(fishG);
+    const body = part(new THREE.SphereGeometry(0.5, 20, 14), col.getHex()); body.scale.set(0.32, 0.42, 1); fishG.add(body);
+    const bl = part(new THREE.SphereGeometry(0.49, 18, 12, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), belly.getHex(), { outline: false }); bl.scale.set(0.33, 0.43, 1); fishG.add(bl);
+    const tail = part(new THREE.ConeGeometry(0.22, 0.32, 4), fins.getHex()); tail.rotation.x = -Math.PI / 2; tail.scale.set(0.25, 1, 1); tail.position.z = -0.58; fishG.add(tail); g.userData.tail = tail;
+    const dor = part(new THREE.ConeGeometry(0.16, 0.22, 3), fins.getHex()); dor.scale.set(0.2, 1, 1.6); dor.position.set(0, 0.24, -0.05); fishG.add(dor);
+    [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); e.position.set(s * 0.14, 0.06, 0.33); fishG.add(e);
+      const p2 = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), new THREE.MeshBasicMaterial({ color: 0x111122 })); p2.position.set(s * 0.17, 0.065, 0.35); fishG.add(p2); });
+    fishG.rotation.y = Math.PI / 2;   // 横向き（カメラに体の側面を見せる）
+    const star = canvasTex(64, 64, (x, w) => { x.fillStyle = '#fff6b0'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 11 : 30, a = -Math.PI / 2 + i * Math.PI / 5; x.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } x.fill(); });
+    g.userData.stars = [];
+    for (let i = 0; i < 10; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: star, transparent: true, depthWrite: false, color: i % 3 ? 0xfff3a0 : 0xffffff })); s.userData = { a: i / 10 * Math.PI * 2, r: 0.7 + (i % 3) * 0.25, y: (i % 4) * 0.15 - 0.2, sp: 1 + (i % 3) * 0.4 }; g.add(s); g.userData.stars.push(s); }
+    return g;
+  }
   function buildFx() {
     const lure = new THREE.Group(); lure.add(part(new THREE.SphereGeometry(0.07, 8, 6), 0xff5a5a, { ol: 1.15 }));
     const tail = part(new THREE.ConeGeometry(0.05, 0.14, 6), 0xdfe6ee, { outline: false }); tail.rotation.x = Math.PI / 2; tail.position.z = -0.1; lure.add(tail); fx.lure = lure;
@@ -640,6 +657,18 @@
     const stow = !!game.farWater && !fishing && !onBoat && !game.big;
     P.rod.visible = !stow;
     if (stow && !game.riding) { const sw = moving ? Math.sin(ph) * (game.moving ? 1.0 : 0) : 0; P.armL.rotation.x = sw; P.armR.rotation.x = -sw; }
+    // --- 見せびらかし（釣り上げた魚を頭の上に掲げる）---
+    const so = game.showoff;
+    if (so) {
+      if (!fx.trophy || fx.trophyKey !== so) { if (fx.trophy) P.root.remove(fx.trophy); fx.trophy = buildTrophy(so.fish, so.size); fx.trophyKey = so; P.root.add(fx.trophy); }
+      const k = so.t, up = Math.min(1, k / 0.35), hop = k > 0.3 && k < 0.75 ? Math.sin((k - 0.3) / 0.45 * Math.PI) * 0.25 : 0;
+      P.root.rotation.y = cam.yaw + Math.PI;
+      P.armL.rotation.x = P.armR.rotation.x = lerp(0, -3.0, up); P.armL.rotation.z = -0.3 * up; P.armR.rotation.z = 0.3 * up;
+      P.legL.rotation.x = P.legR.rotation.x = 0; P.legL.userData.knee.rotation.x = P.legR.userData.knee.rotation.x = hop > 0 ? 0.5 : 0;
+      P.body.position.y = P.hip + hop; P.rod.visible = false; P.head.rotation.x = -0.15 * up;
+      const tr = fx.trophy; tr.visible = true; tr.position.set(0, P.hip + hop + 1.57 * up - 0.3, 0.12); tr.rotation.z = Math.sin(t * 9) * 0.12; tr.userData.tail.rotation.y = Math.sin(t * 16) * 0.5;
+      tr.userData.stars.forEach(s => { const d = s.userData, a = d.a + t * d.sp; s.position.set(Math.cos(a) * d.r, d.y + Math.sin(t * 3 + d.a) * 0.1, Math.sin(a) * d.r * 0.4); s.scale.setScalar((0.16 + Math.sin(t * 8 + d.a * 3) * 0.06) * Math.min(1, k * 2)); });
+    } else { if (fx.trophy) fx.trophy.visible = false; P.armL.rotation.z = P.armR.rotation.z = 0; P.head.rotation.x = 0; }
     P.root.updateMatrixWorld(true); P.tip.getWorldPosition(tipPos);
 
     { const bt = root.GameData.BAITS.find(b => b.id === state.bait); if (bt && bt.hex && fx.lureHex !== bt.hex) { fx.lureHex = bt.hex; fx.lure.children[0].children[0].material.color.set(bt.hex); } }
@@ -669,16 +698,16 @@
     // --- 背後からのカメラ ---
     // カメラは勝手に回らない。注視点（キャラの胸あたり）だけをなめらかに追う。向きはドラッグ/Q・Eの入力どおりに即反映
     if (indoor) { cam.yaw = Math.PI; cam.pitch = 0.74; }   // 室内は奥の壁の方を、少し上から見る（手前の壁は低い）
-    camTarget.set(px, groundY + 1.15, pz);
+    camTarget.set(px, groundY + (so ? 1.9 : 1.15), pz);
     if (!cam.init) { cam.pivot.copy(camTarget); cam.init = true; } else cam.pivot.lerp(camTarget, 1 - Math.exp(-14 * dt));
-    const cp = Math.cos(cam.pitch), sp2 = Math.sin(cam.pitch), fx0 = Math.sin(cam.yaw), fz0 = Math.cos(cam.yaw);
-    let dist = indoor ? 8.4 : cam.dist * (phase === 'fight' ? 0.92 : 1);
+    const pitch = so ? lerp(cam.pitch, 0.06, Math.min(1, so.t * 2.5)) : cam.pitch, cp = Math.cos(pitch), sp2 = Math.sin(pitch), fx0 = Math.sin(cam.yaw), fz0 = Math.cos(cam.yaw);
+    let dist = indoor ? 8.4 : so ? lerp(cam.dist, 5, Math.min(1, so.t * 2.5)) : cam.dist * (phase === 'fight' ? 0.92 : 1);
     for (let k = 0; k < 10 && !indoor; k++) { // 建物・木・地面に埋まるときは手前に寄る
       const cx = cam.pivot.x - fx0 * cp * dist, cz = cam.pivot.z - fz0 * cp * dist, cy = cam.pivot.y + sp2 * dist, ch = area.tileAt(Math.floor(cx), Math.floor(cz));
       if (cy > groundY + 0.35 && ch !== '#' && ch !== 'h' && ch !== 'b' && ch !== 'g') break; dist = Math.max(1.3, dist - 0.5);
     }
     camera.position.set(cam.pivot.x - fx0 * cp * dist, Math.max(groundY + 0.35, cam.pivot.y + sp2 * dist), cam.pivot.z - fz0 * cp * dist);
-    if (indoor) camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1, cam.pivot.z - 1.6); else camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1, cam.pivot.z);
+    if (indoor) camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1, cam.pivot.z - 1.6); else camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1 - (so ? Math.min(1, so.t * 2.5) * 1.1 : 0), cam.pivot.z);
 
     // --- 雨 ---
     rain.visible = state.weather === 'rainy' && !view.interior;

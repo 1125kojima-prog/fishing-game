@@ -4,6 +4,7 @@
   const D = GameData, C = GameCore, Wd = GameWorld, F = GameFishing, R = GameRender, Tn = GameTournament, R3 = window.GameRender3D;
   let use3d = false; // 3D描画が使えるか（使えなければ2D描画に切り替わる）
   const T = Wd.T, KEY = 'fishing-collection-v3';
+  const Sfx = window.GameSfx || new Proxy({}, { get: () => () => {} });
   const $ = id => document.getElementById(id);
   const RARITY_JA = { common: 'コモン', uncommon: 'アンコモン', rare: 'レア', legendary: '伝説' };
   const names = (ids, list) => ids.map(i => C.byId(list, i).name).join('・');
@@ -130,6 +131,7 @@
   const nearSpot = () => { let best = null, bd = T * 1.5; (game.area.spots || []).forEach(s => { const d = Math.hypot(s.x - game.x, s.y - game.y); if (d < bd) { bd = d; best = s; } }); return best; };
   function interact() {
     const s = nearSpot(); if (!s || paused() || game.fs.phase !== 'idle') return;
+    Sfx.door();
     if (s.act === 'door') {
       const to = Wd.areas[s.to];
       if (!game.area.interior) game.outside = { area: game.area.id, x: s.x, y: s.y + T * 0.5 };
@@ -177,17 +179,28 @@
     if (r.type === 'caught') {
       const rec = C.recordCatch(state, r.fish, r.size), el = $('result');
       if (state.event && game.area.id === state.event.area) Tn.recordPlayer(state.event, r.fish, r.size); // 大会の記録
-      el.className = 'card rarity-' + r.fish.rarity; el.hidden = false;
-      el.textContent = `${r.fish.name}（${RARITY_JA[r.fish.rarity]}） ${r.size}cm  売値${rec.coins}コイン→クーラーへ` + (rec.isNew ? '  ★図鑑に登録！' : rec.isRecord ? '  ☆自己ベスト！' : '');
-      setTimeout(() => { el.hidden = true; }, 3500);
-      say(r.fish.name + 'を釣った！');
-    } else if (r.type === 'break') say('ラインが切れた！ 巻きすぎ注意');
+      startShowoff(r.fish, r.size, rec);
+    } else if (r.type === 'break') { say('ラインが切れた！ 巻きすぎ注意'); Sfx.fail(); }
     else if (r.type === 'slack') say('ラインがたるんで切れた！ もっと巻こう');
-    else if (r.type === 'escape') say('逃げられた…');
+    else if (r.type === 'escape') { say('逃げられた…'); Sfx.fail(); }
     else if (r.type === 'none') say('何も食いつかなかった。もう一度！');
     else say('ラインを巻き上げた');
     save(); renderHud();
   }
+
+  // ---------- 見せびらかし（釣った魚を頭の上に掲げて、名前とサイズをどーんと出す）----------
+  const STARS = { common: '★', uncommon: '★★', rare: '★★★', epic: '★★★★', legendary: '★★★★★' };
+  function startShowoff(fish, size, rec) {
+    game.showoff = { fish, size, t: 0 }; Sfx.catch(fish.rarity); Sfx.splash(true);
+    const el = $('showoff'), q = s => el.querySelector(s);
+    el.className = 'so-' + fish.rarity; el.hidden = false; void el.offsetWidth; el.classList.add('on');
+    q('.so-badge').textContent = rec.isNew ? 'NEW!  図鑑に登録' : rec.isRecord ? '自己ベスト更新！' : STARS[fish.rarity] || '★';
+    q('.so-name').textContent = fish.name + ' を釣り上げた！';
+    q('.so-size').innerHTML = `<b>${size}</b><small>cm</small>`;
+    q('.so-line').textContent = `${RARITY_JA[fish.rarity]}　売値 ${rec.coins} コイン → クーラーへ`;
+    document.body.classList.add('showing');
+  }
+  function endShowoff() { if (!game.showoff) return; game.showoff = null; $('showoff').hidden = true; $('showoff').classList.remove('on'); document.body.classList.remove('showing'); Sfx.click(); }
 
   // 夜になったら拠点（ホテル）に戻って、釣った魚を売り、朝まで休む
   const baseAreaId = () => game.area.interior ? (game.outside ? game.outside.area : 'sand') : game.area.id;
@@ -549,7 +562,9 @@
     cv.addEventListener('pointerdown', e => { touches.set(e.pointerId, [e.clientX, e.clientY]); }, true);
     cv.addEventListener('pointermove', e => { if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, [e.clientX, e.clientY]); if (touches.size === 2) { const [p, q] = [...touches.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (pinch) R3.zoom(pinch / d); pinch = d; } }, true);
     const tEnd = e => { touches.delete(e.pointerId); pinch = 0; }; cv.addEventListener('pointerup', tEnd, true); cv.addEventListener('pointercancel', tEnd, true);
-    cv.addEventListener('pointerdown', e => { if (paused() || od !== null) return; od = e.pointerId; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); });
+    document.addEventListener('pointerdown', () => Sfx.unlock(), true); document.addEventListener('keydown', () => Sfx.unlock(), true);
+    $('showoff').addEventListener('pointerdown', () => { if (game.showoff && game.showoff.t > 0.9) endShowoff(); });
+    cv.addEventListener('pointerdown', e => { if (game.showoff && game.showoff.t > 0.9) { endShowoff(); return; } if (paused() || od !== null) return; od = e.pointerId; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', e => { if (e.pointerId !== od) return; R3.orbit(-(e.clientX - lx) * 0.0055, (e.clientY - ly) * 0.0045); lx = e.clientX; ly = e.clientY; });
     const end = e => { if (e.pointerId === od) od = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   }
@@ -563,19 +578,25 @@
     if (!$('map-overlay').hidden) drawMap();
     requestAnimationFrame(frame);
   }
+  let sfxPhase = 'idle';
   function update(dt) {
     msgTimer -= dt;
+    if (game.fs.phase === 'retrieve' && sfxPhase === 'idle') { Sfx.cast(); setTimeout(() => Sfx.splash(false), 650); }
     if (use3d && (keys.has('q') || keys.has('e'))) { R3.orbit(((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * 1.8 * dt, 0); }
     if (game.fs.phase === 'idle') game.reelV = 0;
     const ev = C.tick(state, dt); if (ev.slotChanged) { save(); if (state.ad) say('ホテルの掲示板に新しい広告が出た！', 5); }
     if (state.event) { Tn.tickBots(state.event, state.clock); if (state.clock >= state.event.end) finishEvent(); }
     if (C.isNight(state)) { goToHotel(); return; }
-    if (game.fs.phase === 'idle') move(dt);
+    if (game.showoff) { game.showoff.t += dt; if (game.showoff.t > 4.5) endShowoff(); game.moving = false; }
+    else if (game.fs.phase === 'idle') move(dt);
     else {
       const v = reelSpeed(dt); game.reelV = v; F.update(game.fs, state, v, dt);
+      if (game.fs.phase === 'fight' && sfxPhase === 'retrieve') Sfx.hit();
+      game.reelAcc = (game.reelAcc || 0) + v * dt * 6; if (game.reelAcc > 1) { game.reelAcc = 0; Sfx.reel(v); }
       if (game.fs.phase === 'done') finishFishing();
     }
     game.area.waypoints.forEach(w => { if (!state.waypoints.includes(w.id) && Math.hypot(w.x - game.x, w.y - game.y) < T * 2.5) { state.waypoints.push(w.id); save(); say(`ワープポイント「${w.name}」を解放！ 地図からワープできる`, 4); } });
+    sfxPhase = game.fs.phase;
     hudT -= dt; if (hudT <= 0) { renderHud(); hudT = 0.25; }
     updateUi();
   }
