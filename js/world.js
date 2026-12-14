@@ -20,7 +20,7 @@
     A.isWaterPx = (x, y) => WATER.includes(A.tileAtPx(x, y));
     // mode: 'foot'（草地・砂・桟橋）/ 'boat'（小型ボートが入れる水面）。判定は体の四隅。
     A.canStand = (x, y, mode, half = 8) => {
-      const ok = mode === 'boat' ? A.boatWater : '.adqc';   // q=岩場 c=コンクリート（歩ける）
+      const ok = mode === 'boat' ? A.boatWater : '.adqcF';   // F=屋内の床   // q=岩場 c=コンクリート（歩ける）
       return ok !== '' && [[-half, -half], [half, -half], [-half, half], [half, half]].every(([dx, dy]) => ok.includes(A.tileAtPx(x + dx, y + dy)));
     };
     A.createBoats = () => A.boatSpots.map(b => ({ id: b.id, x: (b.c + 0.5) * T, y: (b.r + 0.5) * T }));
@@ -172,24 +172,63 @@
     let best = null, bd = 1e9;
     for (let r = gr - 12; r <= gr + 12; r++) for (let c = gc - 12; c <= gc + 12; c++) {
       let ok = true;
-      for (let dy = -1; dy <= 6 && ok; dy++) for (let dx = -3; dx <= 9 && ok; dx++) if (!landOk(A.tileAt(c + dx, r + dy))) ok = false;
+      for (let dy = -1; dy <= 7 && ok; dy++) for (let dx = -3; dx <= 14 && ok; dx++) if (!landOk(A.tileAt(c + dx, r + dy))) ok = false;
+      if (ok && A.waypoints.some(w => w.c >= c - 3 && w.c <= c + 12 && w.r >= r - 1 && w.r <= r + 4)) ok = false;   // ワープポイントの上には建てない
       const d = Math.hypot(c + 1 - gc, r + 2 - gr); if (ok && d >= 4 && d < bd) { bd = d; best = [c, r]; }
     }
     if (!best) throw new Error('no hotel spot ' + A.id);
     const [c, r] = best;
-    for (let dy = -1; dy <= 6; dy++) for (let dx = -3; dx <= 9; dx++) { const ch = A.tileAt(c + dx, r + dy); if (ch === '#') A.grid[r + dy][c + dx] = '.'; }
-    A.rect(c, r, c + 2, r + 1, 'h'); A.set(c - 2, r + 2, 'b'); A.rect(c + 6, r, c + 8, r + 1, 'g');   // g=釣具屋
-    A.hotel = { c, r, w: 3, h: 2 }; A.bulletin = { c: c - 2, r: r + 2 };
-    A.home = { x: (c + 1.5) * T, y: (r + 3.5) * T };
-    A.bike = { x: (c - 0.6) * T, y: (r + 1.2) * T };   // バイクの駐輪場所（ホテルの横）
-    A.shop = { c: c + 6, r, w: 3, h: 2 }; A.shopPos = { x: (c + 7.5) * T, y: (r + 3.5) * T };
+    for (let dy = -1; dy <= 7; dy++) for (let dx = -3; dx <= 14; dx++) { const ch = A.tileAt(c + dx, r + dy); if (ch === '#') A.grid[r + dy][c + dx] = '.'; }
+    // ホテル 5×3（2階建て）・釣具屋 4×3。どちらも正面のドアから中に入れる
+    A.rect(c, r, c + 4, r + 2, 'h'); A.set(c - 2, r + 3, 'b'); A.rect(c + 8, r, c + 11, r + 2, 'g');   // g=釣具屋
+    A.hotel = { c, r, w: 5, h: 3 }; A.bulletin = { c: c - 2, r: r + 3 };
+    A.shop = { c: c + 8, r, w: 4, h: 3 };
+    A.hotelDoor = { x: (c + 2.5) * T, y: (r + 3.7) * T }; A.shopDoor = { x: (c + 10) * T, y: (r + 3.7) * T };
+    A.home = A.hotelDoor;   // 外に出たとき・大型ボートから戻ったときの場所
+    A.bike = { x: (c - 0.7) * T, y: (r + 1.5) * T };   // バイクの駐輪場所（ホテルの横）
+    A.spots = [{ act: 'door', to: 'hotel_in', label: 'ホテルに入る', x: A.hotelDoor.x, y: A.hotelDoor.y }, { act: 'door', to: 'shop_in', label: '釣具屋に入る', x: A.shopDoor.x, y: A.shopDoor.y }];
   });
-  const areas = { stream, biglake, amazon, sand, rocks, harbor, tropical };
+  // ---- 建物の中（どのエリアのホテル・釣具屋も同じ間取り。出口から元のエリアへ戻る）----
+  // F=床 W=壁 X=家具など（通れない）。props は3D描画用の家具、spots は話しかけ・出入りできる場所
+  function makeRoom(id, name, W, H, opts) {
+    const A = makeArea(id, name, W, H, opts); A.interior = true; A.props = []; A.spots = [];
+    A.rect(0, 0, W - 1, H - 1, 'W'); A.rect(1, 1, W - 2, H - 2, 'F');
+    A.prop = (type, c, r, w = 1, h = 1, o = {}) => { A.props.push(Object.assign({ type, c, r, w, h }, o)); if (!o.walk) A.rect(c, r, c + w - 1, r + h - 1, 'X'); };
+    A.spot = (act, label, c, r, o = {}) => { const s = Object.assign({ act, label, x: c * T, y: r * T }, o); A.spots.push(s); return s; };
+    return A;
+  }
+  // ホテルのロビー（ポケモンセンター風: 正面にカウンター、左に階段、右に掲示板とソファ）
+  const lobby = makeRoom('hotel_in', 'ホテル ロビー', 15, 11, { theme: { floor: '#e8cfa6', wall: '#fbe6c8', accent: '#e8727a' } });
+  lobby.prop('counter', 4, 2, 7, 1); lobby.prop('clerk', 7, 1, 1, 1, { walk: true, color: 0xe8727a, name: 'フロント' });
+  lobby.prop('stairs', 1, 1, 2, 3); lobby.prop('board', 12, 1, 2, 1); lobby.prop('sofa', 11, 6, 3, 1); lobby.prop('table', 12, 5, 1, 1);
+  lobby.prop('plant', 1, 8); lobby.prop('plant', 13, 8); lobby.prop('plant', 3, 1); lobby.prop('rug', 5, 5, 5, 4, { walk: true, color: 0xe8727a });
+  lobby.prop('window', 5, 0, 2, 1, { walk: true }); lobby.prop('window', 9, 0, 2, 1, { walk: true }); lobby.prop('mat', 7, 9, 1, 1, { walk: true });
+  lobby.spawn = { x: 7.5 * T, y: 8.6 * T };
+  lobby.counter = { x: 7.5 * T, y: 3.8 * T }; lobby.bulletin = { c: 12, r: 1 };
+  lobby.spot('exit', '外に出る', 7.5, 9.5); lobby.spot('door', '自分の部屋へ（2階）', 2, 4.6, { to: 'room', tx: 5 * T, ty: 5.6 * T });
+  // 自分の部屋（ベッドで休む・クローゼットで着がえ）
+  const room = makeRoom('room', '自分の部屋', 10, 8, { theme: { floor: '#d9b48a', wall: '#dff0ff', accent: '#4aa3df' } });
+  room.prop('bed', 1, 1, 2, 3); room.prop('closet', 7, 1, 2, 1); room.prop('desk', 4, 1, 2, 1); room.prop('chair', 4, 2, 1, 1, { walk: true });
+  room.prop('plant', 8, 6); room.prop('rug', 3, 3, 4, 3, { walk: true, color: 0x7cc8f6 }); room.prop('window', 4, 0, 2, 1, { walk: true }); room.prop('lamp', 3, 1);
+  room.spawn = { x: 5 * T, y: 5.6 * T };
+  room.spot('bed', 'ベッドで休む（朝まで）', 3.6, 2.6); room.spot('closet', 'クローゼット（着がえ）', 8, 2.6); room.spot('door', 'ロビーへ（1階）', 5, 6.6, { to: 'hotel_in', tx: 2.2 * T, ty: 5 * T });
+  // 釣具屋の中（実際の釣具店風: 竿のラック、ルアーの壁、餌の冷蔵庫、ウェアのコーナー、レジ）
+  const shopIn = makeRoom('shop_in', '釣具屋', 15, 11, { theme: { floor: '#cfd6dd', wall: '#f4f1e8', accent: '#4aa3df' } });
+  shopIn.prop('rodrack', 1, 1, 5, 1); shopIn.prop('lurewall', 6, 1, 4, 1); shopIn.prop('fridge', 1, 4, 1, 3);
+  shopIn.prop('counter', 11, 3, 3, 1); shopIn.prop('register', 12, 3, 1, 1, { walk: true }); shopIn.prop('clerk', 12, 2, 1, 1, { walk: true, color: 0x4aa3df, name: '店長' });
+  shopIn.prop('table', 5, 5, 2, 1); shopIn.prop('table', 8, 5, 2, 1); shopIn.prop('mannequin', 12, 7, 1, 1, { color: 0xff8a5c }); shopIn.prop('mannequin', 13, 7, 1, 1, { color: 0x5cc97a });
+  shopIn.prop('clothrack', 11, 9, 3, 1); shopIn.prop('bikestand', 1, 8, 2, 2); shopIn.prop('window', 4, 0, 1, 1, { walk: true }); shopIn.prop('window', 11, 0, 2, 1, { walk: true }); shopIn.prop('mat', 7, 9, 1, 1, { walk: true });
+  shopIn.spawn = { x: 7.5 * T, y: 8.6 * T };
+  shopIn.shopCounter = { x: 12.5 * T, y: 4.9 * T };
+  shopIn.spot('exit', '外に出る', 7.5, 9.5);
+  const interiors = { hotel_in: lobby, room, shop_in: shopIn };
+
+  const areas = { stream, biglake, amazon, sand, rocks, harbor, tropical, hotel_in: lobby, room, shop_in: shopIn };
   const order = ['stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
   const allWaypoints = order.flatMap(id => areas[id].waypoints);
   // 最初から使えるワープポイント（各エリアの入口）
   const START_WAYPOINTS = ['stream_gate', 'biglake_gate', 'amazon_gate', 'sand_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'];
 
-  root.GameWorld = { T, WATER, areas, order, allWaypoints, START_WAYPOINTS };
+  root.GameWorld = { interiors, T, WATER, areas, order, allWaypoints, START_WAYPOINTS };
   if (typeof module !== 'undefined') module.exports = root.GameWorld;
 })(typeof window !== 'undefined' ? window : globalThis);

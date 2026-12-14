@@ -140,6 +140,7 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
 #btn-shop { background: linear-gradient(#7cc8f6, #3c96dc) !important; }
 #btn-bulletin { background: linear-gradient(#e0a86a, #b97a3e) !important; }
 #btn-bike { background: linear-gradient(#ffd36e, #efa83c) !important; }
+#btn-interact { background: linear-gradient(#5fd0c0, #2fa79a) !important; font-size: 15px !important; }
 #btn-board { background: linear-gradient(#7ad897, #3fae62) !important; }
 #bait-bar button { background: linear-gradient(#a78ae6, #7a5bc8) !important; }
 #bait-bar button.lure { background: linear-gradient(#ff9ab0, #e8607e) !important; }

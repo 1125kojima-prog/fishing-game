@@ -15,7 +15,7 @@
   }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
-  const game = { area: Wd.areas.sand, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [], riding: false, bikePark: {},
+  const game = { area: Wd.areas.sand, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [], riding: false, bikePark: {}, outside: null,
     fs: F.create(), castDir: { x: 0, y: 1 }, aim: null };
   const boatsOf = a => game.boatsByArea[a.id] || (game.boatsByArea[a.id] = a.createBoats());
   const DPR = Math.min(Math.max(devicePixelRatio || 1, 2), 3);   // 地図は高解像度で描く（画面が低解像度でも縮小してなめらかに）
@@ -117,13 +117,30 @@
   // ---------- バイク（500コインで購入。どのエリアでも使える。ホテルの横に止まっている）----------
   const BIKE_SPEED = 2.3;
   const bikeSpot = () => game.bikePark[game.area.id] || game.area.bike;
-  const nearBike = () => { const b = bikeSpot(); return state.ownedBike && !game.boat && !game.big && Math.hypot(b.x - game.x, b.y - game.y) < T * 2.4; };
+  const nearBike = () => { const b = bikeSpot(); return !!b && state.ownedBike && !game.boat && !game.big && Math.hypot(b.x - game.x, b.y - game.y) < T * 2.4; };
   function toggleBike() {
     if (paused() || game.fs.phase !== 'idle') return;
     if (game.riding) { game.riding = false; game.bikePark[game.area.id] = { x: game.x, y: game.y, yaw: Math.atan2(game.face.x, game.face.y) }; say('バイクをおりた'); return; }
     if (!nearBike()) return; game.riding = true; say('バイクにのった！ スティックで走る。釣るときはおりよう');
   }
   $('btn-bike').onclick = toggleBike;
+
+  // ---------- 建物の出入り・ベッド・クローゼット（近くに行くとボタンが出る）----------
+  const nearSpot = () => { let best = null, bd = T * 1.5; (game.area.spots || []).forEach(s => { const d = Math.hypot(s.x - game.x, s.y - game.y); if (d < bd) { bd = d; best = s; } }); return best; };
+  function interact() {
+    const s = nearSpot(); if (!s || paused() || game.fs.phase !== 'idle') return;
+    if (s.act === 'door') {
+      const to = Wd.areas[s.to];
+      if (!game.area.interior) game.outside = { area: game.area.id, x: s.x, y: s.y + T * 0.5 };
+      const p = s.tx != null ? { x: s.tx, y: s.ty } : to.spawn; switchArea(s.to, p.x, p.y); game.face = { x: 0, y: -1 };
+      say({ hotel_in: 'いらっしゃいませ！ フロントで魚を売れる。2階は自分の部屋', shop_in: 'いらっしゃい！ 奥のレジで道具や服が買えるよ', room: '自分の部屋。ベッドで休む・クローゼットで着がえ' }[s.to] || '', 4);
+    } else if (s.act === 'exit') {
+      const o = game.outside || { area: 'sand', x: Wd.areas.sand.home.x, y: Wd.areas.sand.home.y }; switchArea(o.area, o.x, o.y); game.face = { x: 0, y: 1 };
+    } else if (s.act === 'bed') {
+      if (state.cooler.length) openSale(() => sleepAndBanner(true)); else sleepAndBanner(true);
+    } else if (s.act === 'closet') { bagTab = 'wear'; renderBag(); $('bag-overlay').hidden = false; }
+  }
+  $('btn-interact').onclick = interact;
   function toggleBoat() {
     if (paused() || game.fs.phase !== 'idle' || game.riding) return;
     if (game.big) { const h = game.area.home; switchArea(game.area.id, h.x, h.y); say('大型ボートで港に戻り、ホテルへ帰った'); return; }
@@ -172,11 +189,16 @@
   }
 
   // 夜になったら拠点（ホテル）に戻って、釣った魚を売り、朝まで休む
+  const baseAreaId = () => game.area.interior ? (game.outside ? game.outside.area : 'sand') : game.area.id;
+  function goToRoom() { // いまのエリアのホテルの自分の部屋へ（外へ出るとホテルの前）
+    const base = baseAreaId(), h = Wd.areas[base].home; game.outside = { area: base, x: h.x, y: h.y };
+    const bed = Wd.areas.room.spots.find(s => s.act === 'bed'); switchArea('room', bed.x, bed.y + T * 0.6); game.face = { x: 0, y: -1 };
+  }
   function goToHotel() {
-    const h = game.area.home; switchArea(game.area.id, h.x, h.y);
+    goToRoom();
     if (state.cooler.length) openSale(sleepAndBanner); else sleepAndBanner();
   }
-  function sleepAndBanner() {
+  function sleepAndBanner(byBed) {
     C.sleep(state);
     let extra = '';
     if (state.entry && state.entry.day <= state.day) {
@@ -184,7 +206,7 @@
       else state.entry = null;
     }
     save(); renderHud();
-    banner(`夜になったのでホテルに戻りました。（${game.area.name}）\nぐっすり眠って…\n\nDay ${state.day} の朝です${extra}`, 3800);
+    banner(`${byBed === true ? 'ベッドで休みました。' : '夜になったのでホテルに戻りました。（' + Wd.areas[baseAreaId()].name + '）'}\nぐっすり眠って…\n\nDay ${state.day} の朝です${extra}`, 3800);
     if (!extra && state.ad) setTimeout(() => say('ホテルの掲示板に広告が出ている！', 6), 3900);
   }
 
@@ -305,7 +327,7 @@
   let mapArea = 'sand', mapPx = 3, mapBase = null, selectedWp = null;
   const areaUnlocked = id => Wd.areas[id].waypoints.some(w => state.waypoints.includes(w.id));
   function toggleMap() { if ($('map-overlay').hidden) openMap(); else $('map-overlay').hidden = true; }
-  function openMap() { if (!$('menu').hidden) return; mapArea = game.area.id; selectedWp = null; $('map-overlay').hidden = false; buildMap(); }
+  function openMap() { if (!$('menu').hidden) return; mapArea = baseAreaId(); selectedWp = null; $('map-overlay').hidden = false; buildMap(); }
   function buildMap() {
     const a = Wd.areas[mapArea], cv = $('map-canvas'), maxW = Math.min(innerWidth * 0.9, 1300), maxH = innerHeight * 0.52;
     mapPx = Math.max(2, Math.min(36, maxW * DPR / a.W, maxH * DPR / a.H));
@@ -486,9 +508,10 @@
     const b = nearestBoat(); $('btn-board').hidden = fishing || game.riding || !(game.boat || b || game.big);
     $('btn-bike').hidden = fishing || !state.ownedBike || !(game.riding || nearBike()); $('btn-bike').textContent = game.riding ? 'バイクをおりる' : 'バイクにのる';
     $('btn-board').textContent = game.big ? 'もどる（港へ）' : game.boat ? 'おりる' : 'のる';
-    const home = game.area.home; $('btn-counter').hidden = fishing || !home || Math.hypot(home.x - game.x, home.y - game.y) > T * 2.8;
+    const home = game.area.counter; $('btn-counter').hidden = fishing || !home || Math.hypot(home.x - game.x, home.y - game.y) > T * 1.8;
     const bd = game.area.bulletin; $('btn-bulletin').hidden = fishing || !bd || Math.hypot((bd.c + 0.5) * T - game.x, (bd.r + 0.5) * T - game.y) > T * 2.6;
-    const sp = game.area.shopPos; $('btn-shop').hidden = fishing || !sp || Math.hypot(sp.x - game.x, sp.y - game.y) > T * 2.8;
+    const sp = game.area.shopCounter; $('btn-shop').hidden = fishing || !sp || Math.hypot(sp.x - game.x, sp.y - game.y) > T * 1.8;
+    const spot = nearSpot(); $('btn-interact').hidden = fishing || !spot || !$('banner').hidden; if (spot) $('btn-interact').textContent = spot.label;
     const bt = C.byId(D.BAITS, state.bait); $('bait-bar').hidden = fishing;
     $('btn-kind').textContent = (bt.kind === 'lure' ? 'ルアー：' : '餌：') + bt.name; $('btn-kind').classList.toggle('lure', bt.kind === 'lure');
     $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';

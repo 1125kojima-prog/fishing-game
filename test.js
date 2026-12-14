@@ -85,7 +85,9 @@ let evs = 0; for (let t = 0; t < 600; t += 0.5) { const e = C.tick(sc, 0.5); if 
 assert(C.isNight(sc) && sc.clock >= 19 && sc.clock < 19.1);
 C.sleep(sc); assert(sc.day === 2 && sc.time === 'morning' && sc.clock === 6);
 assert(C.slotOf(23) === 'night' && C.slotOf(2) === 'night' && C.slotOf(12) === 'noon');
-for (const id of W.order) { const A = W.areas[id]; assert(!A.canStand((A.hotel.c + 0.5) * 32, (A.hotel.r + 0.5) * 32, 'foot'), id + ' hotel is solid'); assert(!A.canStand((A.bulletin.c + 0.5) * 32, (A.bulletin.r + 0.5) * 32, 'foot'), id + ' board is solid'); assert(A.canStand(A.home.x, A.home.y, 'foot'), id + ' home'); assert(!A.canStand((A.shop.c + 0.5) * 32, (A.shop.r + 0.5) * 32, 'foot') && A.canStand(A.shopPos.x, A.shopPos.y, 'foot'), id + ' shop'); }
+for (const id of W.order) { const A = W.areas[id]; assert(!A.canStand((A.hotel.c + 0.5) * 32, (A.hotel.r + 0.5) * 32, 'foot'), id + ' hotel is solid'); assert(!A.canStand((A.bulletin.c + 0.5) * 32, (A.bulletin.r + 0.5) * 32, 'foot'), id + ' board is solid'); assert(A.canStand(A.home.x, A.home.y, 'foot'), id + ' home'); assert(!A.canStand((A.shop.c + 0.5) * 32, (A.shop.r + 0.5) * 32, 'foot') && A.canStand(A.shopDoor.x, A.shopDoor.y, 'foot') && A.canStand(A.hotelDoor.x, A.hotelDoor.y, 'foot'), id + ' shop'); }
+// 建物の中: 出入口・家具の前に立てる
+for (const A of Object.values(W.interiors)) { assert(A.canStand(A.spawn.x, A.spawn.y, 'foot'), A.id + ' spawn'); A.spots.forEach(s => assert(A.canStand(s.x, s.y, 'foot') || A.canStand(s.x, s.y - 16, 'foot'), A.id + ' spot ' + s.label)); if (A.counter) assert(A.canStand(A.counter.x, A.counter.y, 'foot')); if (A.shopCounter) assert(A.canStand(A.shopCounter.x, A.shopCounter.y, 'foot')); }
 
 // ---- 掲示板の広告 ----
 const sad = C.newState();
