@@ -365,7 +365,7 @@
     [['rod', D.RODS], ['bait', D.BAITS]].forEach(([kind, list]) => list.forEach(it => {
       const owned = (kind === 'rod' ? state.ownedRods : state.ownedBaits).includes(it.id);
       const d = document.createElement('div'); d.className = 'card';
-      d.textContent = `[${kind === 'rod' ? '竿' : it.kind === 'lure' ? 'ルアー' : '餌'}] ${it.name} — ${it.desc} `;
+      d.textContent = `[${kind === 'rod' ? '竿' : it.kind === 'lure' ? 'ルアー' : '餌'}] ${it.name}${it.size ? '（対応サイズ ' + it.size[0] + '〜' + it.size[1] + 'cm）' : ''} — ${it.desc} `;
       const b = document.createElement('button'); b.textContent = owned ? '所持済み' : it.price + 'コイン';
       b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { save(); renderAll(); } };
       d.appendChild(b); $('shop-list').appendChild(d);

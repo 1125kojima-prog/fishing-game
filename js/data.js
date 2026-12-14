@@ -44,6 +44,10 @@
 
   // ルアー（巻いて誘う）か、餌（止めて待つ）か
   const LURES = ['minnow', 'spinner', 'worm', 'egi', 'jig', 'popper', 'spoon', 'crank', 'jighead', 'pencil'];
+  // 対応サイズ（狙える魚の大きさ cm）。表示のみ
+  const BAIT_SIZE = { mimizu: [10, 40], aoimushi: [10, 40], okiami: [5, 30], neriesa: [5, 40], ebi: [20, 100], ikagire: [20, 80], sanma: [40, 150], zarigani: [30, 120],
+    minnow: [15, 60], spinner: [10, 40], worm: [15, 60], egi: [15, 50], jig: [40, 200], popper: [30, 130], spoon: [10, 45], crank: [20, 70], jighead: [10, 35], pencil: [40, 110] };
+  BAITS.forEach(b => { b.size = BAIT_SIZE[b.id]; });
   BAITS.forEach(b => { b.kind = LURES.includes(b.id) ? 'lure' : 'bait'; });
 
   const f = (id, name, sci, locs, rarity, size, baits, difficulty, price) =>
