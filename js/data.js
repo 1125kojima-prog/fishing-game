@@ -15,12 +15,24 @@
   ];
 
   const RODS = [
-    { id: 'keiryu',   name: '渓流竿',       power: 1, price: 0,    desc: '軽くて繊細な、渓流向けの竿。' },
-    { id: 'lure',     name: 'ルアーロッド', power: 2, price: 300,  desc: '汎用性の高い疑似餌用の竿。' },
-    { id: 'iso',      name: '磯竿',         power: 3, price: 900,  desc: 'しなやかで粘る、海釣り用の竿。' },
-    { id: 'fune',     name: '船竿',         power: 5, price: 2500, desc: '大物に耐える、船釣り用の竿。' },
+    // rarity は魚と同じ5段階。color は3Dモデルの竿の色
+    { id: 'keiryu',   name: '渓流竿',         power: 1, price: 0,    rarity: 'common',    color: 0x3a3a52, desc: '軽くて繊細な、渓流向けの竿。' },
+    { id: 'lure',     name: 'ルアーロッド',   power: 2, price: 300,  rarity: 'common',    color: 0x2b4a6a, desc: '汎用性の高い疑似餌用の竿。' },
+    { id: 'iso',      name: '磯竿',           power: 3, price: 900,  rarity: 'uncommon',  color: 0x6a3a2a, desc: 'しなやかで粘る、海釣り用の竿。' },
+    { id: 'carbon',   name: 'カーボンロッド', power: 4, price: 1800, rarity: 'rare',      color: 0x22252e, desc: '軽くて強い高級素材。巻き上げが速い。' },
+    { id: 'fune',     name: '船竿',           power: 5, price: 2500, rarity: 'rare',      color: 0x8a6a2a, desc: '大物に耐える、船釣り用の竿。' },
+    { id: 'kohaku',   name: '琥珀の竿',       power: 5, price: 5200, rarity: 'epic',      color: 0xd89a3a, desc: '琥珀色に輝く名竿。どんな引きにも粘る。' },
+    { id: 'ryujin',   name: '龍神の竿',       power: 6, price: 9800, rarity: 'legendary', color: 0x2fb8a8, desc: '伝説の釣り師が使ったという竿。主（ぬし）も寄せる。' },
   ];
 
+  // リール: gear = 巻き取りの速さの倍率、drag = 糸が切れにくくなる度合い（0〜0.4）
+  const REELS = [
+    { id: 'basic',   name: 'ベーシックリール', gear: 1.0,  drag: 0,    price: 0,    rarity: 'common',    color: 0xd8dde6, desc: 'くせのない、はじめの1台。' },
+    { id: 'hispeed', name: 'ハイギアリール',   gear: 1.2,  drag: 0,    price: 450,  rarity: 'uncommon',  color: 0x3a7be0, desc: '1回転で多く巻ける。寄せるのが速い。' },
+    { id: 'smooth',  name: 'スムースドラグ',   gear: 1.1,  drag: 0.15, price: 1300, rarity: 'rare',      color: 0x3ac08a, desc: '糸が出るのがなめらかで、切れにくい。' },
+    { id: 'gouriki', name: '剛力リール',       gear: 1.0,  drag: 0.3,  price: 3600, rarity: 'epic',      color: 0x8a5ad0, desc: '大物の突っ込みにも耐える頑丈なリール。' },
+    { id: 'ginrei',  name: '銀嶺リール',       gear: 1.3,  drag: 0.35, price: 9200, rarity: 'legendary', color: 0xf0f4ff, desc: '雪山の名工の作。速くて、切れない。' },
+  ];
   const BAITS = [
     { id: 'mimizu',   name: 'ミミズ',         price: 0,   desc: '定番の生き餌。' },
     { id: 'aoimushi', name: 'アオイソメ',     price: 80,  desc: '海釣りの定番、ゴカイの仲間。' },
@@ -228,6 +240,6 @@
     add.forEach(x => { if (!fi.baits.includes(x)) fi.baits.push(x); }); });
   FISH.forEach(fi => { fi.times = HABITS[fi.id].times; fi.weather = HABITS[fi.id].weather; });
 
-  root.GameData = { CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
+  root.GameData = { REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
   if (typeof module !== 'undefined') module.exports = root.GameData;
 })(typeof window !== 'undefined' ? window : globalThis);

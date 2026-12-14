@@ -492,7 +492,8 @@
       x.strokeStyle = '#a0484a'; x.lineWidth = 3.5; x.lineCap = 'round'; x.beginPath(); x.moveTo(118, 114); x.quadraticCurveTo(128, 121, 138, 114); x.stroke();
     });
   }
-  function buildPlayer(outfit) {
+  function buildPlayer(outfit, st) {
+    const rodD = (st && root.GameData.RODS.find(r => r.id === st.rod)) || { color: 0x3a3a52, rarity: 'common' }, reelD = (st && (root.GameData.REELS || []).find(r => r.id === st.reel)) || { color: 0xd8dde6 };
     const D = root.GameData, C = (slot, def) => (D.CLOTHES || []).find(c => c.id === (outfit && outfit[slot])) || (D.CLOTHES || []).find(c => c.id === def) || {};
     const hat = C('hat', 'cap'), top = C('top', 'vest'), bot = C('bottom', 'jeans'), shoes = C('shoes', 'boots');
     const skin = 0xffe3cc, hairC = 0x5a3a28, HIP = 0.8;
@@ -562,7 +563,7 @@
     const grip = part(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8), 0x2b2b3a); grip.rotation.x = Math.PI / 2; grip.position.z = 0.02; rod.add(grip);
     const cork = part(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 8), 0xc9a06a, { outline: false }); cork.rotation.x = Math.PI / 2; cork.position.z = -0.08; rod.add(cork);
     const reel = new THREE.Group(); reel.position.set(0, -0.065, 0.1); rod.add(reel);
-    const rb = part(new THREE.CylinderGeometry(0.055, 0.055, 0.085, 16), 0xd8dde6); rb.rotation.z = Math.PI / 2; reel.add(rb);
+    const rb = part(new THREE.CylinderGeometry(0.055, 0.055, 0.085, 16), reelD.color); rb.rotation.z = Math.PI / 2; reel.add(rb);
     const spool = part(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 16), 0xe8727a, { outline: false }); spool.rotation.x = Math.PI / 2; spool.position.z = 0.06; reel.add(spool);
     const spin = new THREE.Group(); spin.position.set(0.07, 0, 0); reel.add(spin); P.spin = spin;
     const arm = part(new THREE.BoxGeometry(0.018, 0.018, 0.13), 0x9aa4b0, { outline: false }); arm.position.z = 0.065; spin.add(arm);
@@ -570,8 +571,8 @@
     const N = 7, len = 0.3; P.segs = []; let parent = rod, z = 0.2;
     for (let i = 0; i < N; i++) {
       const s = new THREE.Group(); s.position.z = z; parent.add(s);
-      const r0 = lerp(0.02, 0.007, i / N), r1 = lerp(0.02, 0.007, (i + 1) / N), m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 6), toon(i % 2 ? 0x2b2b3a : 0x3a3a52)); m.rotation.x = Math.PI / 2; m.position.z = len / 2; s.add(m);
-      if (i % 2 === 1) { const gd = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 4, 8), toon(0xd8dde6)); gd.position.set(0, -0.02, len / 2); s.add(gd); }
+      const r0 = lerp(0.02, 0.007, i / N), r1 = lerp(0.02, 0.007, (i + 1) / N), m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 6), toon(i % 2 ? new THREE.Color(rodD.color).multiplyScalar(0.8).getHex() : rodD.color, rodD.rarity === 'legendary' || rodD.rarity === 'epic' ? { emissive: new THREE.Color(rodD.color).multiplyScalar(0.25) } : {})); m.rotation.x = Math.PI / 2; m.position.z = len / 2; s.add(m);
+      if (i % 2 === 1) { const gd = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 4, 8), toon(rodD.rarity === 'legendary' || rodD.rarity === 'epic' ? 0xffd23a : 0xd8dde6)); gd.position.set(0, -0.02, len / 2); s.add(gd); }
       P.segs.push(s); parent = s; z = len;
     }
     P.tip = new THREE.Object3D(); P.tip.position.z = len; parent.add(P.tip);
@@ -719,7 +720,7 @@
     if (!R3.ready) return;
     const area = game.area, fs = game.fs;
     if (curArea !== area) showArea(area, game);
-    { const key = JSON.stringify(state.outfit || {}); if (key !== P.key) { const old = P.root, ry = old ? old.rotation.y : 0; if (old) scene.remove(old); buildPlayer(state.outfit); P.root.rotation.y = ry; scene.add(P.root); P.key = key; } }
+    { const key = JSON.stringify(state.outfit || {}) + state.rod + state.reel; if (key !== P.key) { const old = P.root, ry = old ? old.rotation.y : 0; if (old) scene.remove(old); buildPlayer(state.outfit, state); P.root.rotation.y = ry; scene.add(P.root); P.key = key; } }
     const view = areaViews[area.id];
 
     // --- 時刻・天気 ---

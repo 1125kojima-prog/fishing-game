@@ -13,7 +13,7 @@
   const lureDist = fs => fs.phase === 'fight' ? fs.fishDist : fs.dist;
 
   function begin(fs, state, dist) {
-    Object.assign(fs, { phase: 'retrieve', dist, rod: C.rodOf(state),
+    Object.assign(fs, { phase: 'retrieve', dist, rod: C.rodOf(state), reel: C.reelOf(state),
       bait: C.byId(root.GameData.BAITS, state.bait), result: null, msg: 'リールをまわして誘おう', mode: 'calm' });
   }
   function cancel(fs) { fs.phase = 'done'; fs.result = { type: 'cancel' }; }
@@ -26,7 +26,7 @@
 
   function update(fs, state, v, dt, rng = Math.random) {
     if (fs.phase === 'retrieve') {
-      fs.dist -= v * RETRIEVE_TILES * dt;
+      fs.dist -= v * RETRIEVE_TILES * (fs.reel ? fs.reel.gear : 1) * dt;
       if (fs.dist > 1.5 && rng() < BITE_RATE * biteFactor(fs.bait, v) * dt) {
         const fish = C.rollFish(state, rng);
         Object.assign(fs, { phase: 'fight', fish, size: C.rollSize(fish, rng), fishDist: fs.dist,
@@ -35,11 +35,11 @@
         fs.phase = 'done'; fs.result = { type: 'none' };
       }
     } else if (fs.phase === 'fight') {
-      const { fish, rod } = fs, ratio = v / vmax(rod);
+      const { fish, rod } = fs, reel = fs.reel || { gear: 1, drag: 0 }, ratio = v / (vmax(rod) * (1 + reel.drag));
       const sizeK = 0.8 + 0.4 * (fs.size - fish.size[0]) / (fish.size[1] - fish.size[0]);
       const pull = fs.mode === 'run' ? Math.max(0.15, 0.35 + 0.18 * fish.difficulty - 0.04 * rod.power) * sizeK
                                      : 0.05 * fish.difficulty;
-      fs.fishDist = Math.max(0, fs.fishDist + (pull - v * FIGHT_TILES) * dt);
+      fs.fishDist = Math.max(0, fs.fishDist + (pull - v * FIGHT_TILES * reel.gear) * dt);
       // tension: 0=たるみすぎ(青) / 0.5=ちょうどいい / 1=巻きすぎ(赤)。どちらの端でもラインが切れる
       const target = fs.mode === 'run' ? (0.3 + 0.45 * ratio) * (1 + 0.03 * fish.difficulty) : 0.62 * ratio;
       fs.tension += (target - fs.tension) * Math.min(1, 1.6 * dt); // ゲージはゆっくり動く

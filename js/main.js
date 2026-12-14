@@ -6,13 +6,17 @@
   const T = Wd.T, KEY = 'fishing-collection-v3';
   const Sfx = window.GameSfx || new Proxy({}, { get: () => () => {} });
   const $ = id => document.getElementById(id);
-  const RARITY_JA = { common: 'コモン', uncommon: 'アンコモン', rare: 'レア', legendary: '伝説' };
+  const RARITY_JA = { common: 'コモン', uncommon: 'アンコモン', rare: 'レア', epic: 'エピック', legendary: '伝説' };
+  const Ic = window.GameIcons;
+  // レア度のバッジ（★の数と色）
+  const rarBadge = r => `<span class="rar rar-${r}">${{ common: '★', uncommon: '★★', rare: '★★★', epic: '★★★★', legendary: '★★★★★' }[r]} ${RARITY_JA[r]}</span>`;
   const names = (ids, list) => ids.map(i => C.byId(list, i).name).join('・');
 
   let state = load();
   function load() {
     try { const s = Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
-      ['nohat', 'cap', 'vest', 'jeans', 'boots'].forEach(id => { if (!s.ownedClothes.includes(id)) s.ownedClothes.push(id); }); return s; }
+      ['nohat', 'cap', 'vest', 'jeans', 'boots'].forEach(id => { if (!s.ownedClothes.includes(id)) s.ownedClothes.push(id); });
+      if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; return s; }
     catch (e) { return C.newState(); }
   }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -429,22 +433,25 @@
     // ルアーは種類ごとに1枚にまとめ、色ごとのボタンで買う
     D.BAITS.filter(b => b.kind === 'lure' && b.family === b.id).forEach(base => {
       const d = document.createElement('div'); d.className = 'card';
-      d.textContent = `[ルアー] ${base.name}（対応サイズ ${base.size}） — ${base.desc} `;
+      d.classList.add('shop-item'); d.innerHTML = `<div class="si-icon">${Ic.lure(base.id, base.hex)}</div><div class="si-text"><div class="si-name">[ルアー] ${base.name}</div><div class="si-desc">対応サイズ ${base.size} — ${base.desc}</div></div>`;
       const row = document.createElement('div'); row.className = 'colors';
       D.BAITS.filter(x => x.family === base.id).forEach(it => {
         const owned = state.ownedBaits.includes(it.id), b = document.createElement('button');
-        b.style.borderLeft = '10px solid ' + it.hex; b.textContent = it.colorName + ' ' + (owned ? '所持済み' : it.price + 'コイン');
-        b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, 'bait', it.id)) { save(); renderAll(); } };
+        b.className = 'color-btn'; b.innerHTML = `${Ic.lure(it.family, it.hex)}<span>${it.colorName}<br><small>${owned ? '所持済み' : it.price + 'コイン'}</small></span>`;
+        b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, 'bait', it.id)) { Sfx.coin(); save(); renderAll(); renderHud(); } };
         row.appendChild(b);
       });
       d.appendChild(row); $('shop-list').appendChild(d);
     });
-    [['rod', D.RODS], ['bait', D.BAITS.filter(b => b.kind !== 'lure')]].forEach(([kind, list]) => list.forEach(it => {
-      const owned = (kind === 'rod' ? state.ownedRods : state.ownedBaits).includes(it.id);
-      const d = document.createElement('div'); d.className = 'card';
-      d.textContent = `[${kind === 'rod' ? '竿' : it.kind === 'lure' ? 'ルアー' : '餌'}] ${it.name}${it.size ? '（対応サイズ ' + it.size + '）' : ''} — ${it.desc} `;
+    [['rod', D.RODS], ['reel', D.REELS], ['bait', D.BAITS.filter(b => b.kind !== 'lure')]].forEach(([kind, list]) => list.forEach(it => {
+      if (kind === 'reel' && !it.price) return;
+      const owned = (kind === 'rod' ? state.ownedRods : kind === 'reel' ? state.ownedReels : state.ownedBaits).includes(it.id);
+      const d = document.createElement('div'); d.className = 'card shop-item' + (it.rarity ? ' r-' + it.rarity : '');
+      const icon = kind === 'rod' ? Ic.rod(it) : kind === 'reel' ? Ic.reel(it) : Ic.bait(it.id);
+      const stat = kind === 'rod' ? `パワー ${'▮'.repeat(it.power)}` : kind === 'reel' ? `巻き ${Math.round(it.gear * 100)}%${it.drag ? '・切れにくさ +' + Math.round(it.drag * 100) + '%' : ''}` : '対応サイズ ' + it.size;
+      d.innerHTML = `<div class="si-icon">${icon}</div><div class="si-text"><div class="si-name">[${kind === 'rod' ? '竿' : kind === 'reel' ? 'リール' : '餌'}] ${it.name} ${it.rarity ? rarBadge(it.rarity) : ''}</div><div class="si-desc">${stat} — ${it.desc}</div></div>`;
       const b = document.createElement('button'); b.textContent = owned ? '所持済み' : it.price + 'コイン';
-      b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { save(); renderAll(); } };
+      b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { if (kind === 'reel') state.reel = it.id; if (kind === 'rod') state.rod = it.id; Sfx.coin(); save(); renderAll(); renderHud(); } };
       d.appendChild(b); $('shop-list').appendChild(d);
     }));
   }
@@ -454,17 +461,19 @@
   });
   // ---------- バッグ（所持品をカテゴリーごとに見る・装備する）----------
   let bagTab = 'rod';
-  const BAG_TABS = [['rod', '竿'], ['bait', '餌'], ['lure', 'ルアー'], ['wear', '服'], ['fish', 'クーラーの魚']];
+  const BAG_TABS = [['rod', '竿'], ['reel', 'リール'], ['bait', '餌'], ['lure', 'ルアー'], ['wear', '服'], ['fish', 'クーラーの魚']];
   function renderBag() {
     const tabs = $('bag-tabs'), body = $('bag-body'); tabs.innerHTML = ''; body.innerHTML = '';
     BAG_TABS.forEach(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.classList.toggle('active', id === bagTab); b.onclick = () => { bagTab = id; renderBag(); }; tabs.appendChild(b); });
     const idle = game.fs.phase === 'idle';
-    const item = (text, equipped, chip, onclick) => { const b = document.createElement('button'); b.className = 'bag-item' + (equipped ? ' equipped' : '');
-      if (chip) { const c = document.createElement('span'); c.className = 'bag-chip'; c.style.background = chip; b.appendChild(c); }
-      b.appendChild(document.createTextNode(text + (equipped ? '　【装備中】' : ''))); b.onclick = onclick; body.appendChild(b); };
-    if (bagTab === 'rod') D.RODS.filter(r => state.ownedRods.includes(r.id)).forEach(r => item(r.name + ' — ' + r.desc, state.rod === r.id, null, () => { if (!idle) return; state.rod = r.id; save(); renderBag(); }));
-    else if (bagTab === 'bait') D.BAITS.filter(b => b.kind === 'bait' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '（対応サイズ ' + b.size + '）— ' + b.desc, state.bait === b.id, null, () => { if (idle) setBait(b.id); renderBag(); }));
-    else if (bagTab === 'lure') D.BAITS.filter(b => b.kind === 'lure' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '（対応サイズ ' + b.size + '）', state.bait === b.id, b.hex, () => { if (idle) setBait(b.id); renderBag(); }));
+    const item = (text, equipped, chip, onclick, icon, rar) => { const b = document.createElement('button'); b.className = 'bag-item' + (equipped ? ' equipped' : '') + (rar ? ' r-' + rar : '');
+      if (icon) { const s = document.createElement('span'); s.className = 'si-icon'; s.innerHTML = icon; b.appendChild(s); }
+      else if (chip) { const c = document.createElement('span'); c.className = 'bag-chip'; c.style.background = chip; b.appendChild(c); }
+      const t = document.createElement('span'); t.className = 'bi-text'; t.innerHTML = (rar ? text.replace(/(<br>|$)/, ' ' + rarBadge(rar) + '$1') : text) + (equipped ? '　<b class="eq">装備中</b>' : ''); b.appendChild(t); b.onclick = onclick; body.appendChild(b); };
+    if (bagTab === 'rod') D.RODS.filter(r => state.ownedRods.includes(r.id)).forEach(r => item(r.name + '<br><small>パワー ' + '▮'.repeat(r.power) + ' — ' + r.desc + '</small>', state.rod === r.id, null, () => { if (!idle) return; state.rod = r.id; save(); renderBag(); }, Ic.rod(r), r.rarity));
+    else if (bagTab === 'reel') D.REELS.filter(r => state.ownedReels.includes(r.id)).forEach(r => item(r.name + '<br><small>巻き ' + Math.round(r.gear * 100) + '%' + (r.drag ? '・切れにくさ +' + Math.round(r.drag * 100) + '%' : '') + ' — ' + r.desc + '</small>', state.reel === r.id, null, () => { if (!idle) return; state.reel = r.id; save(); renderBag(); }, Ic.reel(r), r.rarity));
+    else if (bagTab === 'bait') D.BAITS.filter(b => b.kind === 'bait' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '<br><small>対応サイズ ' + b.size + ' — ' + b.desc + '</small>', state.bait === b.id, null, () => { if (idle) setBait(b.id); renderBag(); }, Ic.bait(b.id)));
+    else if (bagTab === 'lure') D.BAITS.filter(b => b.kind === 'lure' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '<br><small>対応サイズ ' + b.size + '</small>', state.bait === b.id, b.hex, () => { if (idle) setBait(b.id); renderBag(); }, Ic.lure(b.family, b.hex)));
     else if (bagTab === 'wear') {
       ['hat', 'top', 'bottom', 'shoes'].forEach(slot => { const h = document.createElement('h3'); h.textContent = D.SLOT_NAME[slot]; h.style.margin = '8px 0 2px'; body.appendChild(h);
         D.CLOTHES.filter(c => c.slot === slot && state.ownedClothes.includes(c.id)).forEach(c => item(c.name, state.outfit[slot] === c.id, c.color != null ? '#' + c.color.toString(16).padStart(6, '0') : null, () => { if (C.wear(state, c.id)) { save(); renderBag(); } })); });

@@ -11,7 +11,7 @@
   function newState() {
     return {
       coins: 0,
-      ownedRods: ['keiryu'], ownedBike: false, ownedClothes: ['nohat', 'cap', 'vest', 'jeans', 'boots'], outfit: { hat: 'cap', top: 'vest', bottom: 'jeans', shoes: 'boots' }, ownedBaits: ['mimizu', 'spoon'], lastBait: { bait: 'mimizu', lure: 'spoon' },
+      ownedRods: ['keiryu'], ownedReels: ['basic'], reel: 'basic', ownedBike: false, ownedClothes: ['nohat', 'cap', 'vest', 'jeans', 'boots'], outfit: { hat: 'cap', top: 'vest', bottom: 'jeans', shoes: 'boots' }, ownedBaits: ['mimizu', 'spoon'], lastBait: { bait: 'mimizu', lure: 'spoon' },
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
       clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
@@ -24,6 +24,7 @@
   }
 
   const rodOf = s => byId(D.RODS, s.rod);
+  const reelOf = s => byId(D.REELS, s.reel) || D.REELS[0];
   const locOf = s => byId(D.LOCATIONS, s.location);
   const canFish = s => true;   // どの竿でもどこでも投げられる（強い竿ほど遠くまで飛び、大物に耐える）
 
@@ -82,8 +83,8 @@
   const BIKE_PRICE = 500;
   function buyBike(s) { if (s.ownedBike || s.coins < BIKE_PRICE) return false; s.coins -= BIKE_PRICE; s.ownedBike = true; return true; }
   function buy(s, kind, id) {
-    const item = byId(kind === 'rod' ? D.RODS : D.BAITS, id);
-    const owned = kind === 'rod' ? s.ownedRods : s.ownedBaits;
+    const item = byId(kind === 'rod' ? D.RODS : kind === 'reel' ? D.REELS : D.BAITS, id);
+    const owned = kind === 'rod' ? s.ownedRods : kind === 'reel' ? s.ownedReels : s.ownedBaits;
     if (!item || owned.includes(id)) return false;
     if (s.coins < item.price) return false;
     s.coins -= item.price; owned.push(id);
@@ -127,7 +128,7 @@
 
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
 
-  root.GameCore = { buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, locOf, canFish, fishWeights, rollFish, rollSize,
+  root.GameCore = { buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
     hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);
