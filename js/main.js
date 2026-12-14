@@ -10,7 +10,7 @@
   function load() { try { return Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { return C.newState(); } }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
-  const game = { x: Wd.spawn.x, y: Wd.spawn.y, face: { x: 0, y: 1 }, boat: null, boats: Wd.createBoats(),
+  const game = { x: Wd.spawn.x, y: Wd.spawn.y, face: { x: 0, y: 1 }, boat: null, big: false, boats: Wd.createBoats(),
     fs: F.create(), castDir: { x: 0, y: 1 }, aim: null };
 
   // ---------- メッセージ ----------
@@ -29,7 +29,7 @@
     if (k === ' ' || k === 'enter') { if (!paused()) pressAction(); }
     if (k === 'b') toggleBoat();
     if (k === 'm') toggleMap();
-    if (k === 'escape') { $('menu').hidden = true; $('map-overlay').hidden = true; }
+    if (k === 'escape') { $('menu').hidden = true; $('map-overlay').hidden = true; $('bulletin-overlay').hidden = true; }
   });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 
@@ -81,14 +81,14 @@
   }
 
   // ---------- 行動 ----------
-  const paused = () => !$('menu').hidden || !$('map-overlay').hidden || !$('banner').hidden || !$('sell-overlay').hidden;
+  const paused = () => !$('menu').hidden || !$('map-overlay').hidden || !$('banner').hidden || !$('sell-overlay').hidden || !$('bulletin-overlay').hidden;
 
   function pressAction() {
     if (game.fs.phase === 'idle') cast();
   }
   function cast() {
     const rod = C.rodOf(state);
-    const tg = Wd.findCastTarget(game.x, game.y, game.face, 3 + rod.power);
+    const tg = Wd.findCastTarget(game.x, game.y, game.face, 3 + rod.power, game.big);
     if (!tg) { say('水の方を向いてキャストしよう'); return; }
     state.location = tg.zone;
     if (!C.canFish(state)) { say(`この竿では${C.locOf(state).name}は厳しい…もっと強い竿が必要。`); return; }
@@ -99,6 +99,7 @@
 
   function toggleBoat() {
     if (paused() || game.fs.phase !== 'idle') return;
+    if (game.big) { game.big = false; const h = Wd.WAYPOINTS[0]; game.x = h.x; game.y = h.y; say('大型ボートで港に戻った'); return; }
     if (game.boat) {
       const land = Wd.findLanding(game.x, game.y, game.face);
       if (!land) { say('ここでは降りられない（岸に近づこう）'); return; }
@@ -108,12 +109,13 @@
       game.boat = b; game.x = b.x; game.y = b.y; say('ボートに乗った！ 水の上を移動できる');
     }
   }
-  const nearestBoat = () => game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
+  const nearestBoat = () => game.big ? null : game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
 
   function move(dt) {
     const s = moveInput(), len = Math.hypot(s.x, s.y); if (len < 0.12) return;
     const nx = s.x / len, ny = s.y / len, sp = (game.boat ? 95 : 125) * Math.min(1, len) * dt, mode = game.boat ? 'boat' : 'foot';
     game.face = { x: nx, y: ny };
+    if (game.big) return; // 大型ボートの上では向きだけ変えられる
     if (Wd.canStand(game.x + nx * sp, game.y, mode)) game.x += nx * sp;
     if (Wd.canStand(game.x, game.y + ny * sp, mode)) game.y += ny * sp;
     if (game.boat) { game.boat.x = game.x; game.boat.y = game.y; }
@@ -138,11 +140,12 @@
   // 夜になったら拠点（ホテル）に戻って朝まで休む
   function goToHotel() {
     if (game.fs.phase !== 'idle') { game.fs.phase = 'idle'; game.fs.result = null; }
-    game.boat = null; const h = Wd.WAYPOINTS[0]; game.x = h.x; game.y = h.y;
+    game.boat = null; game.big = false; const h = Wd.WAYPOINTS[0]; game.x = h.x; game.y = h.y;
     if (state.cooler.length) openSale(sleepAndBanner); else sleepAndBanner(); // まず釣った魚を売ってから休む
   }
   function sleepAndBanner() {
     C.sleep(state); save(); renderHud();
+    if (state.ad) setTimeout(() => say('ホテルの掲示板に大型ボート釣りの広告が出ている！', 6), 3600);
     banner(`夜になったのでホテルに戻りました。\nぐっすり眠って…\n\nDay ${state.day} の朝です`, 3500);
   }
 
@@ -193,8 +196,32 @@
     const w = Wd.WAYPOINTS.find(x => x.id === id);
     if (!w || !state.waypoints.includes(id)) return;
     if (game.fs.phase !== 'idle') { say('釣りの最中はワープできない'); return; }
+    if (game.big) { say('大型ボートの上ではワープできない（「もどる」で港へ）'); return; }
     game.boat = null; game.x = w.x; game.y = w.y; $('map-overlay').hidden = true; say(w.name + 'にワープ！');
   }
+
+  // ---------- ホテルの掲示板（大型ボート釣りの広告）----------
+  function bulletinState() {
+    const fee = C.BIGBOAT_FEE, minPower = C.byId(D.LOCATIONS, 'offshore').minPower;
+    const noRod = C.rodOf(state).power < minPower, noCoin = state.coins < fee;
+    return { fee, minPower, noRod, noCoin, ok: !!state.ad && !noRod && !noCoin };
+  }
+  function renderBulletin() {
+    const body = $('bulletin-body'), go = $('btn-bulletin-go'), b = bulletinState();
+    if (!state.ad) { body.innerHTML = '<p>いまは広告がありません。時間がたつと新しい広告が貼られるかも？</p>'; go.hidden = true; return; }
+    body.innerHTML = '<div class="poster"><h3>⚓ 大型ボート釣りツアー ⚓</h3><p>沖合の大物を狙おう！<br>マダイ・ヒラメ・ブリ・カツオ・クロマグロ</p>'
+      + '<p>参加費 ' + b.fee + 'コイン ／ 必要: 竿パワー' + b.minPower + '以上（船竿）<br>※この時間帯だけの募集</p></div>'
+      + (b.noRod ? '<p class="note">いまの竿では参加できません（道具で船竿を買おう）</p>' : b.noCoin ? '<p class="note">コインが足りません</p>' : '');
+    go.hidden = false; go.disabled = !b.ok;
+  }
+  $('btn-bulletin').onclick = () => { if (paused() || game.fs.phase !== 'idle') return; renderBulletin(); $('bulletin-overlay').hidden = false; };
+  $('btn-bulletin-close').onclick = () => { $('bulletin-overlay').hidden = true; };
+  $('btn-bulletin-go').onclick = () => {
+    const b = bulletinState(); if (!b.ok) return;
+    state.coins -= b.fee; state.ad = null; game.boat = null; game.big = true; game.x = Wd.BIG_BOAT.x; game.y = Wd.BIG_BOAT.y;
+    $('bulletin-overlay').hidden = true; save(); renderHud();
+    say('大型ボートで沖合へ出港！ 向きを変えてキャスト。戻るときは「もどる」', 7);
+  };
 
   // ---------- 地図 ----------
   const mini = { px: 3, base: null };
@@ -311,9 +338,11 @@
     const fs = game.fs, fishing = fs.phase !== 'idle';
     $('btn-action').classList.toggle('reeling', fishing);
     $('pad-label').textContent = fishing ? 'まわす' : 'なげる';
-    const b = nearestBoat(); $('btn-board').hidden = fishing || !(game.boat || b);
-    $('btn-board').textContent = game.boat ? 'おりる' : 'のる';
+    const b = nearestBoat(); $('btn-board').hidden = fishing || !(game.boat || b || game.big);
+    $('btn-board').textContent = game.big ? 'もどる（港へ）' : game.boat ? 'おりる' : 'のる';
     const home = Wd.WAYPOINTS[0]; $('btn-counter').hidden = fishing || !!game.boat || Math.hypot(home.x - game.x, home.y - game.y) > T * 2.8;
+    const bd = Wd.BULLETIN; $('btn-bulletin').hidden = fishing || game.big || !!game.boat || Math.hypot((bd.c + 0.5) * T - game.x, (bd.r + 0.5) * T - game.y) > T * 2.6;
+    $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';
     $('meters').hidden = fs.phase !== 'fight'; $('arch').hidden = fs.phase !== 'fight';
     if (fs.phase === 'fight') drawArch(fs.tension);
     if (fs.phase === 'fight') {
@@ -321,7 +350,7 @@
     }
     if (fishing) say(fs.msg, 1); else if (msgTimer <= 0) $('message').textContent = '';
     game.aim = null;
-    if (!fishing) { const tg = Wd.findCastTarget(game.x, game.y, game.face, 3 + C.rodOf(state).power); if (tg) game.aim = tg; }
+    if (!fishing) { const tg = Wd.findCastTarget(game.x, game.y, game.face, 3 + C.rodOf(state).power, game.big); if (tg) game.aim = tg; }
   }
 
   // ---------- ループ ----------
@@ -339,7 +368,7 @@
   }
   function update(dt) {
     msgTimer -= dt;
-    const ev = C.tick(state, dt); if (ev.slotChanged) save();
+    const ev = C.tick(state, dt); if (ev.slotChanged) { save(); if (state.ad) say('ホテルの掲示板に大型ボート釣りの広告が出た！', 5); }
     if (C.isNight(state)) { goToHotel(); return; }
     if (game.fs.phase === 'idle') move(dt);
     else {
