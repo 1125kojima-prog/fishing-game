@@ -1,0 +1,60 @@
+// ルアー釣りの状態機械。DOM非依存。
+// idle → retrieve（リールを巻いて誘う）→ fight（掛かった魚とやり取り）→ done
+// 入力は v = リールを回す速さ（回転/秒）だけ。
+(function (root) {
+  const C = root.GameCore || require('./core.js');
+  const RETRIEVE_TILES = 0.7; // 1回転で巻き取る距離（誘い中）
+  const FIGHT_TILES = 1.0;    // 1回転で寄せる距離（ファイト中）
+  const BITE_RATE = 0.35;     // 1秒あたりの基本アタリ確率
+
+  const vmax = rod => 1.0 + 0.25 * rod.power; // これ以上速く巻くとテンションが危険
+  const create = () => ({ phase: 'idle' });
+  const lureDist = fs => fs.phase === 'fight' ? fs.fishDist : fs.dist;
+
+  function begin(fs, state, dist) {
+    Object.assign(fs, { phase: 'retrieve', dist, rod: C.rodOf(state),
+      bait: C.byId(root.GameData.BAITS, state.bait), result: null, msg: 'リールをまわして誘おう', mode: 'calm' });
+  }
+  function cancel(fs) { fs.phase = 'done'; fs.result = { type: 'cancel' }; }
+
+  // 誘い方の良し悪し。ルアーは一定の速さで巻く、餌は止めて待つのが効く。
+  function biteFactor(bait, v) {
+    if (bait.kind === 'lure') return v < 0.5 ? 0.5 : v <= 1.6 ? 1.4 : 0.3;
+    return v < 0.5 ? 1.4 : v <= 1.2 ? 0.8 : 0.3;
+  }
+
+  function update(fs, state, v, dt, rng = Math.random) {
+    if (fs.phase === 'retrieve') {
+      fs.dist -= v * RETRIEVE_TILES * dt;
+      if (fs.dist > 1.5 && rng() < BITE_RATE * biteFactor(fs.bait, v) * dt) {
+        const fish = C.rollFish(state, rng);
+        Object.assign(fs, { phase: 'fight', fish, size: C.rollSize(fish, rng), fishDist: fs.dist,
+          maxDist: fs.dist + 3, tension: 0.5, mode: 'calm', modeT: 2 + rng() * 2, msg: 'ヒット！ まわして寄せろ！' });
+      } else if (fs.dist <= 0.5) {
+        fs.phase = 'done'; fs.result = { type: 'none' };
+      }
+    } else if (fs.phase === 'fight') {
+      const { fish, rod } = fs, ratio = v / vmax(rod);
+      const sizeK = 0.8 + 0.4 * (fs.size - fish.size[0]) / (fish.size[1] - fish.size[0]);
+      const pull = fs.mode === 'run' ? Math.max(0.15, 0.35 + 0.18 * fish.difficulty - 0.04 * rod.power) * sizeK
+                                     : 0.05 * fish.difficulty;
+      fs.fishDist = Math.max(0, fs.fishDist + (pull - v * FIGHT_TILES) * dt);
+      // tension: 0=たるみすぎ(青) / 0.5=ちょうどいい / 1=巻きすぎ(赤)。どちらの端でもラインが切れる
+      const target = fs.mode === 'run' ? (0.35 + 0.6 * ratio) * (1 + 0.05 * fish.difficulty) : 0.62 * ratio;
+      fs.tension += (target - fs.tension) * Math.min(1, 2.5 * dt);
+      fs.modeT -= dt;
+      if (fs.modeT <= 0) {
+        fs.mode = fs.mode === 'calm' ? 'run' : 'calm';
+        fs.modeT = fs.mode === 'run' ? 1 + rng() : 2.5 + rng() * 2;
+      }
+      fs.msg = fs.mode === 'run' ? '暴れてる！ ゆっくり！' : '今だ！ 巻け！';
+      if (fs.tension >= 0.98) { fs.phase = 'done'; fs.result = { type: 'break' }; }
+      else if (fs.tension <= 0.02) { fs.phase = 'done'; fs.result = { type: 'slack' }; }
+      else if (fs.fishDist >= fs.maxDist) { fs.phase = 'done'; fs.result = { type: 'escape' }; }
+      else if (fs.fishDist <= 0.5) { fs.phase = 'done'; fs.result = { type: 'caught', fish, size: fs.size }; }
+    }
+  }
+
+  root.GameFishing = { create, begin, cancel, update, vmax, lureDist, biteFactor };
+  if (typeof module !== 'undefined') module.exports = root.GameFishing;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,88 +1,264 @@
-// 画面制御。ロジックは GameCore、データは GameData。
+// 画面制御・入力・ゲームループ。ロジックは GameCore / GameWorld / GameFishing。
 (function () {
-  const D = GameData, C = GameCore, KEY = 'fishing-collection-v1';
+  'use strict';
+  const D = GameData, C = GameCore, Wd = GameWorld, F = GameFishing, R = GameRender;
+  const T = Wd.T, KEY = 'fishing-collection-v2';
   const $ = id => document.getElementById(id);
   const RARITY_JA = { common: 'コモン', uncommon: 'アンコモン', rare: 'レア', legendary: '伝説' };
 
   let state = load();
-  function load() {
-    try { return Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY))); }
-    catch (e) { return C.newState(); }
-  }
+  function load() { try { return Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { return C.newState(); } }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
-  // ---- 釣りの進行: idle → waiting → bite → (結果) → idle ----
-  let phase = 'idle', timer = null, raf = null, current = null;
+  const game = { x: Wd.spawn.x, y: Wd.spawn.y, face: { x: 0, y: 1 }, boat: null, boats: Wd.createBoats(),
+    fs: F.create(), castDir: { x: 0, y: 1 }, aim: null };
 
-  function setMessage(t) { $('message').textContent = t; }
+  // ---------- メッセージ ----------
+  let msgTimer = 0;
+  function say(t, sec = 3) { $('message').textContent = t; msgTimer = sec; }
+  function banner(t, ms) { const b = $('banner'); b.textContent = t; b.hidden = false; setTimeout(() => { b.hidden = true; }, ms); }
 
+  // ---------- 入力 ----------
+  const keys = new Set();
+  const stick = { x: 0, y: 0, id: null };
+  let dialAccum = 0, dialV = 0, dialId = null, dialLast = 0;
+
+  addEventListener('keydown', e => {
+    const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    if (e.repeat) return; keys.add(k);
+    if (k === ' ' || k === 'enter') { if (!paused()) pressAction(); }
+    if (k === 'b') toggleBoat();
+    if (k === 'm') toggleMap();
+    if (k === 'escape') { $('menu').hidden = true; $('map-overlay').hidden = true; }
+  });
+  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+
+  function bindStick() {
+    const el = $('stick'), knob = $('stick-knob');
+    const upd = e => {
+      const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R0 = r.width / 2;
+      let dx = (e.clientX - cx) / R0, dy = (e.clientY - cy) / R0; const l = Math.hypot(dx, dy);
+      if (l > 1) { dx /= l; dy /= l; }
+      stick.x = dx; stick.y = dy; knob.style.transform = `translate(${dx * 35}px,${dy * 35}px)`;
+    };
+    el.addEventListener('pointerdown', e => { stick.id = e.pointerId; el.setPointerCapture(e.pointerId); upd(e); });
+    el.addEventListener('pointermove', e => { if (e.pointerId === stick.id) upd(e); });
+    const end = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; } };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
+  function moveInput() {
+    let x = stick.x, y = stick.y;
+    if (keys.has('arrowleft') || keys.has('a')) x -= 1; if (keys.has('arrowright') || keys.has('d')) x += 1;
+    if (keys.has('arrowup') || keys.has('w')) y -= 1; if (keys.has('arrowdown') || keys.has('s')) y += 1;
+    return { x, y };
+  }
+
+  // 右のボタン: 待機中はタップでキャスト、釣り中は指でぐるぐる回してリール
+  let padAngle = 0;
+  function bindPad() {
+    const el = $('btn-action'), ring = $('pad-ring');
+    const ang = e => { const r = el.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
+    el.addEventListener('pointerdown', e => {
+      if (paused()) return;
+      el.setPointerCapture(e.pointerId);
+      if (game.fs.phase === 'idle') { pressAction(); return; }
+      dialId = e.pointerId; dialLast = ang(e);
+    });
+    el.addEventListener('pointermove', e => {
+      if (e.pointerId !== dialId) return;
+      const a = ang(e); let d = a - dialLast; dialLast = a;
+      if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+      if (d > 0) { dialAccum += d / (2 * Math.PI); padAngle += d; ring.style.transform = `rotate(${padAngle}rad)`; } // 時計回りだけ巻ける
+    });
+    const end = e => { if (e.pointerId === dialId) dialId = null; };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
+  // リールを回す速さ(回転/秒)。ダイヤルの回転を平滑化。キーボード: R=普通 / Shift+R=速い
+  function reelSpeed(dt) {
+    dialV += (dialAccum / dt - dialV) * Math.min(1, 10 * dt); dialAccum = 0;
+    const kv = keys.has('r') ? (keys.has('shift') ? 2.4 : 1.2) : 0;
+    return Math.max(dialV, kv);
+  }
+
+  // ---------- 行動 ----------
+  const paused = () => !$('menu').hidden || !$('map-overlay').hidden || !$('banner').hidden || !$('sell-overlay').hidden;
+
+  function pressAction() {
+    if (game.fs.phase === 'idle') cast();
+  }
   function cast() {
-    if (!C.canFish(state)) { setMessage('この竿では ' + C.locOf(state).name + ' は厳しい…もっと強い竿が必要。'); return; }
-    phase = 'waiting'; $('result').hidden = true;
-    $('btn-action').textContent = '待機中…'; $('btn-action').disabled = true;
-    setMessage('ウキを見つめる…');
-    timer = setTimeout(bite, 1500 + Math.random() * 3000);
-  }
-
-  function bite() {
-    const fish = C.rollFish(state);
     const rod = C.rodOf(state);
-    const width = C.hitZoneWidth(fish, rod), start = Math.random() * (1 - width);
-    current = { fish, size: C.rollSize(fish), start, width };
-    $('zone').style.left = start * 100 + '%'; $('zone').style.width = width * 100 + '%';
-    $('meter').hidden = false; phase = 'bite';
-    $('btn-action').disabled = false; $('btn-action').textContent = '合わせる！';
-    setMessage('アタリ！ 緑のゾーンで押せ！');
-    const t0 = performance.now(), speed = 700 + fish.difficulty * 150; // 往復周期(ms)
-    (function tick(now) {
-      const p = ((now - t0) % speed) / speed; current.pos = p < .5 ? p * 2 : (1 - p) * 2;
-      $('marker').style.left = current.pos * 96 + '%';
-      raf = requestAnimationFrame(tick);
-    })(t0);
+    const tg = Wd.findCastTarget(game.x, game.y, game.face, 3 + rod.power);
+    if (!tg) { say('水の方を向いてキャストしよう'); return; }
+    state.location = tg.zone;
+    if (!C.canFish(state)) { say(`この竿では${C.locOf(state).name}は厳しい…もっと強い竿が必要。`); return; }
+    game.castDir = { x: game.face.x, y: game.face.y };
+    F.begin(game.fs, state, tg.dist);
+    say(C.locOf(state).name + 'にキャスト！ 右のボタンをぐるぐる回して巻こう', 4);
   }
 
-  function hook() {
-    cancelAnimationFrame(raf); $('meter').hidden = true;
-    const ok = current.pos >= current.start && current.pos <= current.start + current.width;
-    phase = 'idle'; $('btn-action').textContent = 'キャスト';
-    C.advance(state);
-    if (!ok) { save(); render(); setMessage('逃げられた…'); return; }
-    const { fish, size } = current, r = C.recordCatch(state, fish, size);
-    save(); render();
-    setMessage(fish.name + ' ' + size + 'cm を釣った！');
-    const el = $('result'); el.hidden = false;
-    el.className = 'card rarity-' + fish.rarity;
-    el.textContent = `${fish.name}（${RARITY_JA[fish.rarity]}） ${size}cm  +${r.coins}コイン`
-      + (r.isNew ? '  ★図鑑に登録！' : r.isRecord ? '  ☆自己ベスト更新！' : '');
+  function toggleBoat() {
+    if (paused() || game.fs.phase !== 'idle') return;
+    if (game.boat) {
+      const land = Wd.findLanding(game.x, game.y, game.face);
+      if (!land) { say('ここでは降りられない（岸に近づこう）'); return; }
+      game.x = land.x; game.y = land.y; game.boat = null; say('ボートから降りた');
+    } else {
+      const b = nearestBoat(); if (!b) return;
+      game.boat = b; game.x = b.x; game.y = b.y; say('ボートに乗った！ 水の上を移動できる');
+    }
+  }
+  const nearestBoat = () => game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
+
+  function move(dt) {
+    const s = moveInput(), len = Math.hypot(s.x, s.y); if (len < 0.12) return;
+    const nx = s.x / len, ny = s.y / len, sp = (game.boat ? 95 : 125) * Math.min(1, len) * dt, mode = game.boat ? 'boat' : 'foot';
+    game.face = { x: nx, y: ny };
+    if (Wd.canStand(game.x + nx * sp, game.y, mode)) game.x += nx * sp;
+    if (Wd.canStand(game.x, game.y + ny * sp, mode)) game.y += ny * sp;
+    if (game.boat) { game.boat.x = game.x; game.boat.y = game.y; }
   }
 
-  $('btn-action').onclick = () => { if (phase === 'idle') cast(); else if (phase === 'bite') hook(); };
+  function finishFishing() {
+    const r = game.fs.result; game.fs.phase = 'idle'; game.fs.result = null;
+    if (r.type === 'caught') {
+      const rec = C.recordCatch(state, r.fish, r.size), el = $('result');
+      el.className = 'card rarity-' + r.fish.rarity; el.hidden = false;
+      el.textContent = `${r.fish.name}（${RARITY_JA[r.fish.rarity]}） ${r.size}cm  売値${rec.coins}コイン→クーラーへ` + (rec.isNew ? '  ★図鑑に登録！' : rec.isRecord ? '  ☆自己ベスト！' : '');
+      setTimeout(() => { el.hidden = true; }, 3500);
+      say(r.fish.name + 'を釣った！');
+    } else if (r.type === 'break') say('ラインが切れた！ 巻きすぎ注意');
+    else if (r.type === 'slack') say('ラインがたるんで切れた！ もっと巻こう');
+    else if (r.type === 'escape') say('逃げられた…');
+    else if (r.type === 'none') say('何も食いつかなかった。もう一度！');
+    else say('ラインを巻き上げた');
+    save(); renderHud();
+  }
 
-  // ---- セレクタ ----
-  function fillSelect(id, items, value, labelFn) {
+  // 夜になったら拠点（ホテル）に戻って朝まで休む
+  function goToHotel() {
+    if (game.fs.phase !== 'idle') { game.fs.phase = 'idle'; game.fs.result = null; }
+    game.boat = null; const h = Wd.WAYPOINTS[0]; game.x = h.x; game.y = h.y;
+    if (state.cooler.length) openSale(sleepAndBanner); else sleepAndBanner(); // まず釣った魚を売ってから休む
+  }
+  function sleepAndBanner() {
+    C.sleep(state); save(); renderHud();
+    banner(`夜になったのでホテルに戻りました。\nぐっすり眠って…\n\nDay ${state.day} の朝です`, 3500);
+  }
+
+  // ---------- カウンターで魚を売る ----------
+  const FISH_COLOR = { common: '#8ecae6', uncommon: '#90be6d', rare: '#b39cff', legendary: '#ffb703' };
+  // 仮の魚イラスト（design ブランチで assets/fish/<id>.png などに差し替える）
+  const fishSvg = rar => `<svg viewBox="0 0 200 110"><path d="M175 55 L200 25 L200 85 Z" fill="${FISH_COLOR[rar]}" stroke="#345" stroke-width="3"/><ellipse cx="95" cy="55" rx="85" ry="42" fill="${FISH_COLOR[rar]}" stroke="#345" stroke-width="3"/><circle cx="45" cy="45" r="7" fill="#fff" stroke="#345" stroke-width="2"/><circle cx="43" cy="45" r="3" fill="#345"/><path d="M118 25 Q130 55 118 85" fill="none" stroke="#345" stroke-width="3" opacity=".4"/></svg>`;
+  let sale = null;
+  function makeCard(item) {
+    const f = C.byId(D.FISH, item.id), d = document.createElement('div');
+    d.className = 'sell-card rarity-' + f.rarity;
+    d.innerHTML = '<div class="fish-art">' + fishSvg(f.rarity) + '</div><div class="fish-name"></div><div class="fish-sub"></div>';
+    d.querySelector('.fish-name').textContent = f.name; d.querySelector('.fish-sub').textContent = f.sci + ' / ' + RARITY_JA[f.rarity];
+    return d;
+  }
+  function slideIn(card) { $('sell-stage').appendChild(card); card.getBoundingClientRect(); card.classList.add('in'); }
+  function showFish(i) {
+    const it = sale.items[i], n = sale.items.length;
+    sale.card = makeCard(it); slideIn(sale.card);
+    $('sell-size').textContent = 'サイズ ' + it.size + 'cm'; $('sell-price').textContent = '+' + it.coins + ' コイン';
+    $('sell-count').textContent = (i + 1) + ' / ' + n; $('btn-sell-next').textContent = i === n - 1 ? 'おわり' : '次へ';
+  }
+  function showSummary() {
+    const c = document.createElement('div'); c.className = 'sell-card';
+    c.innerHTML = '<div class="fish-name"></div><div class="fish-sub"></div>';
+    c.querySelector('.fish-name').textContent = sale.items.length ? '売却かんりょう！' : '売る魚がありません';
+    c.querySelector('.fish-sub').textContent = sale.items.length ? sale.items.length + '匹を売りました' : 'クーラーは空っぽです';
+    sale.card = c; slideIn(c); sale.done = true;
+    $('sell-size').textContent = sale.items.length ? '合計' : ''; $('sell-price').textContent = sale.items.length ? '+' + sale.total + ' コイン' : '';
+    $('sell-count').textContent = ''; $('btn-sell-next').textContent = 'とじる';
+  }
+  function openSale(after) {
+    const r = C.sellAll(state); save(); renderHud();
+    sale = { items: r.items, total: r.total, i: 0, after, busy: false, done: false };
+    $('sell-stage').innerHTML = ''; $('sell-overlay').hidden = false;
+    if (r.items.length) showFish(0); else showSummary();
+  }
+  $('btn-sell-next').onclick = () => {
+    if (!sale || sale.busy) return;
+    if (sale.done) { const a = sale.after; sale = null; $('sell-overlay').hidden = true; if (a) a(); return; }
+    sale.busy = true; sale.card.classList.remove('in'); sale.card.classList.add('out'); // 左へスライドアウト
+    const old = sale.card;
+    setTimeout(() => { old.remove(); sale.busy = false; if (sale.i < sale.items.length - 1) showFish(++sale.i); else showSummary(); }, 450);
+  };
+  $('btn-counter').onclick = () => { if (!paused() && game.fs.phase === 'idle') openSale(null); };
+
+  function warpTo(id) {
+    const w = Wd.WAYPOINTS.find(x => x.id === id);
+    if (!w || !state.waypoints.includes(id)) return;
+    if (game.fs.phase !== 'idle') { say('釣りの最中はワープできない'); return; }
+    game.boat = null; game.x = w.x; game.y = w.y; $('map-overlay').hidden = true; say(w.name + 'にワープ！');
+  }
+
+  // ---------- 地図 ----------
+  const mini = { px: 3, base: null };
+  let mapPx = 8, mapBase = null, selectedWp = null;
+  function toggleMap() { if ($('map-overlay').hidden) openMap(); else $('map-overlay').hidden = true; }
+  function openMap() {
+    if ($('menu').hidden === false) return;
+    $('map-overlay').hidden = false;
+    const cv = $('map-canvas'), wpx = Math.min(innerWidth * 0.86, 620);
+    mapPx = Math.max(6, Math.floor(wpx / Wd.W)); cv.width = Wd.W * mapPx; cv.height = Wd.H * mapPx;
+    mapBase = R.buildBase(mapPx); drawMap(); renderWpList();
+  }
+  function drawMap() {
+    const cv = $('map-canvas'), ctx = cv.getContext('2d'); ctx.drawImage(mapBase, 0, 0);
+    R.drawMarkers(ctx, mapPx, game, state);
+    if (selectedWp) { const w = Wd.WAYPOINTS.find(x => x.id === selectedWp), k = mapPx / T; ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(w.x * k, w.y * k, 11, 0, 7); ctx.stroke(); }
+  }
+  function renderWpList() {
+    const box = $('wp-list'); box.innerHTML = '';
+    Wd.WAYPOINTS.forEach(w => {
+      const on = state.waypoints.includes(w.id), b = document.createElement('button');
+      b.textContent = on ? w.name + (selectedWp === w.id ? ' → ワープ！' : '') : '？？？（未解放）';
+      b.className = on ? '' : 'locked';
+      b.onclick = () => { if (!on) return; if (selectedWp === w.id) { selectedWp = null; warpTo(w.id); } else { selectedWp = w.id; drawMap(); renderWpList(); } };
+      box.appendChild(b);
+    });
+  }
+  $('map-canvas').addEventListener('click', e => {
+    const cv = $('map-canvas'), r = cv.getBoundingClientRect(), k = mapPx / T, sx = cv.width / r.width;
+    const mx = (e.clientX - r.left) * sx, my = (e.clientY - r.top) * sx;
+    const w = Wd.WAYPOINTS.find(w => Math.hypot(w.x * k - mx, w.y * k - my) < 14);
+    if (w && state.waypoints.includes(w.id)) { selectedWp = w.id; drawMap(); renderWpList(); }
+  });
+  $('minimap').addEventListener('click', () => { if (!paused()) openMap(); });
+  $('btn-map-close').onclick = () => { $('map-overlay').hidden = true; };
+
+  function drawMinimap() {
+    const cv = $('minimap'), ctx = cv.getContext('2d'), px = mini.px; if (!mini.base) mini.base = R.buildBase(px);
+    // プレイヤー中心の切り抜き
+    const cw = cv.width, chh = cv.height, k = px / T;
+    const sx = Math.min(Math.max(0, game.x * k - cw / 2), Wd.W * px - cw), sy = Math.min(Math.max(0, game.y * k - chh / 2), Wd.H * px - chh);
+    ctx.clearRect(0, 0, cw, chh); ctx.save(); ctx.translate(-sx, -sy); ctx.drawImage(mini.base, 0, 0); R.drawMarkers(ctx, px, game, state); ctx.restore();
+  }
+
+  // ---------- メニュー ----------
+  function fillSelect(id, items, value) {
     const sel = $(id); sel.innerHTML = '';
-    items.forEach(it => { const o = document.createElement('option'); o.value = it.id; o.textContent = labelFn(it); sel.appendChild(o); });
+    items.forEach(it => { const o = document.createElement('option'); o.value = it.id; o.textContent = it.name + (it.kind ? (it.kind === 'lure' ? '（ルアー）' : '（餌）') : ''); sel.appendChild(o); });
     sel.value = value;
   }
-  function renderSelectors() {
-    fillSelect('sel-location', D.LOCATIONS, state.location, l => l.name);
-    fillSelect('sel-rod', D.RODS.filter(r => state.ownedRods.includes(r.id)), state.rod, r => r.name);
-    fillSelect('sel-bait', D.BAITS.filter(b => state.ownedBaits.includes(b.id)), state.bait, b => b.name);
-    $('loc-desc').textContent = C.locOf(state).desc;
+  function renderEquip() {
+    fillSelect('sel-rod', D.RODS.filter(r => state.ownedRods.includes(r.id)), state.rod);
+    fillSelect('sel-bait', D.BAITS.filter(b => state.ownedBaits.includes(b.id)), state.bait);
   }
-  [['sel-location', 'location'], ['sel-rod', 'rod'], ['sel-bait', 'bait']].forEach(([id, k]) =>
-    $(id).onchange = e => { if (phase !== 'idle') { renderSelectors(); return; } state[k] = e.target.value; save(); renderSelectors(); });
-
-  // ---- 図鑑・ショップ ----
+  [['sel-rod', 'rod'], ['sel-bait', 'bait']].forEach(([id, k]) => $(id).onchange = e => {
+    if (game.fs.phase !== 'idle') { renderEquip(); return; } state[k] = e.target.value; save();
+  });
   function renderBook() {
     $('book-list').innerHTML = '';
     D.FISH.forEach(f => {
       const e = state.book[f.id], d = document.createElement('div');
       d.className = 'card rarity-' + f.rarity + (e ? '' : ' unknown');
-      d.textContent = e
-        ? `${f.name}（${f.sci}） ${RARITY_JA[f.rarity]} / 釣った数 ${e.count} / 最大 ${e.maxSize}cm / ${f.locs.map(l => C.byId(D.LOCATIONS, l).name).join('・')}
-          / 好む時間 ${f.times.map(t => C.byId(D.TIMES, t).name).join('・')} / 好む天気 ${f.weather.map(t => C.byId(D.WEATHERS, t).name).join('・')}`
-        : '？？？（未発見）';
+      const names = (ids, list) => ids.map(i => C.byId(list, i).name).join('・');
+      d.textContent = e ? `${f.name}（${f.sci}） ${RARITY_JA[f.rarity]} / 釣った数 ${e.count} / 最大 ${e.maxSize}cm / ${names(f.locs, D.LOCATIONS)} / 好む時間 ${names(f.times, D.TIMES)} / 好む天気 ${names(f.weather, D.WEATHERS)}` : '？？？（未発見）';
       $('book-list').appendChild(d);
     });
   }
@@ -91,26 +267,92 @@
     [['rod', D.RODS], ['bait', D.BAITS]].forEach(([kind, list]) => list.forEach(it => {
       const owned = (kind === 'rod' ? state.ownedRods : state.ownedBaits).includes(it.id);
       const d = document.createElement('div'); d.className = 'card';
-      d.textContent = `[${kind === 'rod' ? '竿' : '餌'}] ${it.name} — ${it.desc} `;
-      const b = document.createElement('button');
-      b.textContent = owned ? '所持済み' : it.price + 'コイン';
-      b.disabled = owned || state.coins < it.price;
-      b.onclick = () => { if (C.buy(state, kind, it.id)) { save(); render(); } };
+      d.textContent = `[${kind === 'rod' ? '竿' : it.kind === 'lure' ? 'ルアー' : '餌'}] ${it.name} — ${it.desc} `;
+      const b = document.createElement('button'); b.textContent = owned ? '所持済み' : it.price + 'コイン';
+      b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { save(); renderAll(); } };
       d.appendChild(b); $('shop-list').appendChild(d);
     }));
   }
-
-  function render() {
-    const p = C.progress(state);
-    $('coins').textContent = state.coins + ' コイン'; $('progress').textContent = `図鑑 ${p.caught}/${p.total}`;
-    $('env').textContent = C.byId(D.TIMES, state.time).name + ' / ' + C.byId(D.WEATHERS, state.weather).name;
-    renderSelectors(); renderBook(); renderShop();
-  }
-
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
     document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
-    ['fishing', 'book', 'shop'].forEach(t => $('tab-' + t).hidden = t !== b.dataset.tab);
+    ['equip', 'book', 'shop'].forEach(t => $('tab-' + t).hidden = t !== b.dataset.tab);
   });
+  $('btn-menu').onclick = () => { if (!$('banner').hidden) return; renderAll(); $('menu').hidden = false; };
+  $('btn-menu-close').onclick = () => { $('menu').hidden = true; };
+  $('btn-board').onclick = toggleBoat;
 
-  render();
+  function renderHud() {
+    const p = C.progress(state);
+    $('datetime').textContent = `Day ${state.day} ${C.clockText(state)}（${C.byId(D.TIMES, state.time).name}）`;
+    $('env').textContent = C.byId(D.WEATHERS, state.weather).name;
+    $('cooler').textContent = 'クーラー ' + state.cooler.length + '匹';
+    $('coins').textContent = state.coins + ' コイン'; $('progress').textContent = `図鑑 ${p.caught}/${p.total}`;
+  }
+  function renderAll() { renderHud(); renderEquip(); renderBook(); renderShop(); }
+
+  // 逆U字ゲージ。左端=たるみすぎ(青)、右端=巻きすぎ(赤)、頂点付近=ちょうどいい(緑)
+  function drawArch(T) {
+    const cv = $('arch'), g = cv.getContext('2d'), cx = 170, cy = 175, rad = 130, a = p => Math.PI + p * Math.PI;
+    g.clearRect(0, 0, cv.width, cv.height); g.lineCap = 'round';
+    const arc = (p0, p1, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(cx, cy, rad, a(p0), a(p1)); g.stroke(); };
+    arc(0, 1, 'rgba(0,0,0,.35)', 34); arc(0, 1, 'rgba(255,255,255,.55)', 26);
+    arc(0.38, 0.62, '#7ddc7a', 26);                                   // ちょうどいいゾーン
+    const blue = Math.max(0, (0.5 - T) / 0.5), red = Math.max(0, (T - 0.5) / 0.5);
+    if (blue > 0.02) arc(0, blue * 0.5, '#3b7bff', 26);               // 巻かなさすぎ → 左から青が広がる
+    if (red > 0.02) arc(1 - red * 0.5, 1, '#ff3b3b', 26);            // 巻きすぎ → 右から赤が広がる
+    const nx = cx + Math.cos(a(T)) * rad, ny = cy + Math.sin(a(T)) * rad;   // 針
+    g.fillStyle = '#fff'; g.strokeStyle = '#333'; g.lineWidth = 3; g.beginPath(); g.arc(nx, ny, 9, 0, 7); g.fill(); g.stroke();
+    g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.6)';
+    [['たるむ', 30, '#9cc3ff'], ['巻きすぎ', 310, '#ff9c9c']].forEach(([t, x, c]) => { g.strokeText(t, x, 195); g.fillStyle = c; g.fillText(t, x, 195); });
+  }
+
+  // 画面の状態（ボタンの文言など）
+  function updateUi() {
+    const fs = game.fs, fishing = fs.phase !== 'idle';
+    $('btn-action').classList.toggle('reeling', fishing);
+    $('pad-label').textContent = fishing ? 'まわす' : 'なげる';
+    const b = nearestBoat(); $('btn-board').hidden = fishing || !(game.boat || b);
+    $('btn-board').textContent = game.boat ? 'おりる' : 'のる';
+    const home = Wd.WAYPOINTS[0]; $('btn-counter').hidden = fishing || !!game.boat || Math.hypot(home.x - game.x, home.y - game.y) > T * 2.8;
+    $('meters').hidden = fs.phase !== 'fight'; $('arch').hidden = fs.phase !== 'fight';
+    if (fs.phase === 'fight') drawArch(fs.tension);
+    if (fs.phase === 'fight') {
+      $('bar-dist').style.width = Math.max(0, 100 - (fs.fishDist / fs.maxDist) * 100) + '%';
+    }
+    if (fishing) say(fs.msg, 1); else if (msgTimer <= 0) $('message').textContent = '';
+    game.aim = null;
+    if (!fishing) { const tg = Wd.findCastTarget(game.x, game.y, game.face, 3 + C.rodOf(state).power); if (tg) game.aim = tg; }
+  }
+
+  // ---------- ループ ----------
+  const cv = $('world'), ctx = cv.getContext('2d');
+  function resize() { const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d; }
+  addEventListener('resize', resize); resize();
+  let last = performance.now(), hudT = 0, miniT = 0, t0 = last;
+  function frame(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+    if (!paused()) update(dt);
+    R.draw(ctx, cv.width, cv.height, devicePixelRatio || 1, game, state, (now - t0) / 1000);
+    miniT -= dt; if (miniT <= 0) { drawMinimap(); miniT = 0.1; }
+    if (!$('map-overlay').hidden) drawMap();
+    requestAnimationFrame(frame);
+  }
+  function update(dt) {
+    msgTimer -= dt;
+    const ev = C.tick(state, dt); if (ev.slotChanged) save();
+    if (C.isNight(state)) { goToHotel(); return; }
+    if (game.fs.phase === 'idle') move(dt);
+    else {
+      F.update(game.fs, state, reelSpeed(dt), dt);
+      if (game.fs.phase === 'done') finishFishing();
+    }
+    Wd.WAYPOINTS.forEach(w => { if (!state.waypoints.includes(w.id) && Math.hypot(w.x - game.x, w.y - game.y) < T * 2.5) { state.waypoints.push(w.id); save(); say(`ワープポイント「${w.name}」を解放！ 地図からワープできる`, 4); } });
+    hudT -= dt; if (hudT <= 0) { renderHud(); hudT = 0.25; }
+    updateUi();
+  }
+
+  bindStick(); bindPad(); renderAll();
+  say('スティックで移動して、水辺でなげよう！ 右下がなげる／リール', 6);
+  requestAnimationFrame(frame);
+  window.__game = { game, state: () => state };
 })();
