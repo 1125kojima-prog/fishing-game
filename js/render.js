@@ -39,13 +39,14 @@
     } else if (ch === '#') drawTree(ctx, th(area, 'tree'), x, y, size);
   }
 
-  function drawHotel(ctx, size, h) {
+  function drawHotel(ctx, size, h, label, wall, roof) {
+    label = label || 'HOTEL'; wall = wall || '#fff3d6'; roof = roof || '#e8727a';
     const x = h.c * size, y = h.r * size, w = h.w * size, hh = h.h * size;
-    ctx.fillStyle = '#fff3d6'; ctx.fillRect(x, y + hh * .3, w, hh * .7);
-    ctx.fillStyle = '#e8727a'; ctx.beginPath(); ctx.moveTo(x - 4, y + hh * .35); ctx.lineTo(x + w / 2, y - hh * .1); ctx.lineTo(x + w + 4, y + hh * .35); ctx.fill();
+    ctx.fillStyle = wall; ctx.fillRect(x, y + hh * .3, w, hh * .7);
+    ctx.fillStyle = roof; ctx.beginPath(); ctx.moveTo(x - 4, y + hh * .35); ctx.lineTo(x + w / 2, y - hh * .1); ctx.lineTo(x + w + 4, y + hh * .35); ctx.fill();
     ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + w / 2 - size * .3, y + hh - size * .8, size * .6, size * .8);
     ctx.fillStyle = '#fff'; ctx.font = `bold ${size * .4}px sans-serif`; ctx.textAlign = 'center';
-    ctx.fillText('HOTEL', x + w / 2, y + hh * .55); ctx.textAlign = 'start';
+    ctx.fillText(label, x + w / 2, y + hh * .55); ctx.textAlign = 'start';
   }
 
   // ホテルの掲示板。広告が出ている間は光って「!」が跳ねる
@@ -64,6 +65,7 @@
     const ctx = cv.getContext('2d');
     for (let r = 0; r < area.H; r++) for (let c = 0; c < area.W; c++) drawTile(ctx, area, area.tileAt(c, r), c, r, px, 0, false);
     if (area.hotel) { ctx.fillStyle = '#e8727a'; ctx.fillRect(area.hotel.c * px, area.hotel.r * px, area.hotel.w * px, area.hotel.h * px); }
+    if (area.shop) { ctx.fillStyle = '#4aa3df'; ctx.fillRect(area.shop.c * px, area.shop.r * px, area.shop.w * px, area.shop.h * px); }
     return cv;
   }
 
@@ -103,6 +105,7 @@
     const r0 = Math.max(0, Math.floor((cy - vh / 2) / T)), r1 = Math.min(area.H - 1, Math.ceil((cy + vh / 2) / T));
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) drawTile(ctx, area, area.tileAt(c, r), c, r, T, t, true);
     if (area.hotel) drawHotel(ctx, T, area.hotel);
+    if (area.shop) drawHotel(ctx, T, area.shop, '釣具', '#dff3ff', '#4aa3df');
     if (area.bulletin) drawBoard(ctx, T, area.bulletin, state, t);
     area.waypoints.forEach(w => { // ワープポイント
       if (w.x < cx - vw / 2 - 40 || w.x > cx + vw / 2 + 40 || w.y < cy - vh / 2 - 40 || w.y > cy + vh / 2 + 40) return;

@@ -375,7 +375,13 @@
     document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
     ['equip', 'book', 'shop'].forEach(t => $('tab-' + t).hidden = t !== b.dataset.tab);
   });
-  $('btn-menu').onclick = () => { if (!$('banner').hidden) return; renderAll(); $('menu').hidden = false; };
+  function openMenu(tab, shopMode) {
+    if (!$('banner').hidden) return; renderAll(); $('tab-btn-shop').hidden = !shopMode;
+    const t = tab || 'equip'; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x.dataset.tab === t));
+    ['equip', 'book', 'shop'].forEach(k => $('tab-' + k).hidden = k !== t); $('menu').hidden = false;
+  }
+  $('btn-menu').onclick = () => openMenu('equip', false);
+  $('btn-shop').onclick = () => { if (!paused() && game.fs.phase === 'idle') openMenu('shop', true); };
   $('btn-menu-close').onclick = () => { $('menu').hidden = true; };
   $('btn-board').onclick = toggleBoat;
 
@@ -420,6 +426,7 @@
     $('btn-board').textContent = game.big ? 'もどる（港へ）' : game.boat ? 'おりる' : 'のる';
     const home = game.area.home; $('btn-counter').hidden = fishing || !home || Math.hypot(home.x - game.x, home.y - game.y) > T * 2.8;
     const bd = game.area.bulletin; $('btn-bulletin').hidden = fishing || !bd || Math.hypot((bd.c + 0.5) * T - game.x, (bd.r + 0.5) * T - game.y) > T * 2.6;
+    const sp = game.area.shopPos; $('btn-shop').hidden = fishing || !sp || Math.hypot(sp.x - game.x, sp.y - game.y) > T * 2.8;
     const bt = C.byId(D.BAITS, state.bait); $('bait-bar').hidden = fishing;
     $('btn-kind').textContent = (bt.kind === 'lure' ? 'ルアー：' : '餌：') + bt.name; $('btn-kind').classList.toggle('lure', bt.kind === 'lure');
     $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';

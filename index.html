@@ -26,6 +26,7 @@
   <div id="pad-area">
     <button id="btn-bulletin" hidden>掲示板</button>
     <button id="btn-counter" hidden>カウンター（魚を売る）</button>
+    <button id="btn-shop" hidden>釣具屋（道具を買う）</button>
     <button id="btn-board" hidden>のる</button>
     <div id="bait-bar"><button id="btn-kind">餌</button><button id="btn-next">つぎ ▶</button></div>
     <div id="btn-action"><div id="pad-ring"></div><span id="pad-label">なげる</span></div>
@@ -77,7 +78,7 @@
       <nav id="tabs">
         <button data-tab="equip" class="active">そうび</button>
         <button data-tab="book">魚図鑑</button>
-        <button data-tab="shop">道具</button>
+        <button data-tab="shop" id="tab-btn-shop" hidden>道具</button>
       </nav>
       <section id="tab-equip">
         <div class="row"><label>竿 <select id="sel-rod"></select></label></div>

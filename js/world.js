@@ -172,15 +172,16 @@
     let best = null, bd = 1e9;
     for (let r = gr - 12; r <= gr + 12; r++) for (let c = gc - 12; c <= gc + 12; c++) {
       let ok = true;
-      for (let dy = -1; dy <= 6 && ok; dy++) for (let dx = -3; dx <= 5 && ok; dx++) if (!landOk(A.tileAt(c + dx, r + dy))) ok = false;
+      for (let dy = -1; dy <= 6 && ok; dy++) for (let dx = -3; dx <= 9 && ok; dx++) if (!landOk(A.tileAt(c + dx, r + dy))) ok = false;
       const d = Math.hypot(c + 1 - gc, r + 2 - gr); if (ok && d >= 4 && d < bd) { bd = d; best = [c, r]; }
     }
     if (!best) throw new Error('no hotel spot ' + A.id);
     const [c, r] = best;
-    for (let dy = -1; dy <= 6; dy++) for (let dx = -3; dx <= 5; dx++) { const ch = A.tileAt(c + dx, r + dy); if (ch === '#') A.grid[r + dy][c + dx] = '.'; }
-    A.rect(c, r, c + 2, r + 1, 'h'); A.set(c - 2, r + 2, 'b');
+    for (let dy = -1; dy <= 6; dy++) for (let dx = -3; dx <= 9; dx++) { const ch = A.tileAt(c + dx, r + dy); if (ch === '#') A.grid[r + dy][c + dx] = '.'; }
+    A.rect(c, r, c + 2, r + 1, 'h'); A.set(c - 2, r + 2, 'b'); A.rect(c + 6, r, c + 8, r + 1, 'g');   // g=釣具屋
     A.hotel = { c, r, w: 3, h: 2 }; A.bulletin = { c: c - 2, r: r + 2 };
     A.home = { x: (c + 1.5) * T, y: (r + 3.5) * T };
+    A.shop = { c: c + 6, r, w: 3, h: 2 }; A.shopPos = { x: (c + 7.5) * T, y: (r + 3.5) * T };
   });
   const areas = { stream, biglake, amazon, sand, rocks, harbor, tropical };
   const order = ['stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];

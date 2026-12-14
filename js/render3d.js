@@ -84,16 +84,17 @@
 
     // ホテル・掲示板（町）
     let board = null;
-    if (area.hotel) {
-      const h = area.hotel, cx = h.c + h.w / 2, cz = h.r + h.h / 2, g = new THREE.Group();
-      const body = part(new THREE.BoxGeometry(h.w, 1.6, h.h), 0xfff3d6); body.position.set(cx, 0.8, cz); g.add(body);
-      const roof = part(new THREE.ConeGeometry(Math.max(h.w, h.h) * 0.78, 1.1, 4), 0xe8727a); roof.rotation.y = Math.PI / 4; roof.position.set(cx, 2.15, cz); g.add(roof);
+    [[area.hotel, 'HOTEL', 0xfff3d6, 0xe8727a, '#e8727a'], [area.shop, '釣具', 0xdff3ff, 0x4aa3df, '#4aa3df']].forEach(([h, label, wallC, roofC, signC]) => {
+      if (!h) return;
+      const cx = h.c + h.w / 2, cz = h.r + h.h / 2, g = new THREE.Group();
+      const body = part(new THREE.BoxGeometry(h.w, 1.6, h.h), wallC); body.position.set(cx, 0.8, cz); g.add(body);
+      const roof = part(new THREE.ConeGeometry(Math.max(h.w, h.h) * 0.78, 1.1, 4), roofC); roof.rotation.y = Math.PI / 4; roof.position.set(cx, 2.15, cz); g.add(roof);
       const door = part(new THREE.BoxGeometry(0.7, 1.0, 0.1), 0x8a5a2b); door.position.set(cx, 0.5, h.r + h.h + 0.03); g.add(door);
       const sc = document.createElement('canvas'); sc.width = 256; sc.height = 96; const sx = sc.getContext('2d');
-      sx.fillStyle = '#e8727a'; sx.fillRect(0, 0, 256, 96); sx.fillStyle = '#fff'; sx.font = 'bold 60px sans-serif'; sx.textAlign = 'center'; sx.fillText('HOTEL', 128, 68);
+      sx.fillStyle = signC; sx.fillRect(0, 0, 256, 96); sx.fillStyle = '#fff'; sx.font = 'bold 60px sans-serif'; sx.textAlign = 'center'; sx.fillText(label, 128, 68);
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) })); sign.position.set(cx, 1.35, h.r + h.h + 0.04); g.add(sign);
       group.add(g);
-    }
+    });
     if (area.bulletin) {
       const b = area.bulletin, g = new THREE.Group(); g.position.set(b.c + 0.5, 0, b.r + 0.5);
       [-0.38, 0.38].forEach(x => { const p = part(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), 0x8a5a2b); p.position.set(x, 0.65, 0); g.add(p); });

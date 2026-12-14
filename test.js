@@ -85,7 +85,7 @@ let evs = 0; for (let t = 0; t < 600; t += 0.5) { const e = C.tick(sc, 0.5); if 
 assert(C.isNight(sc) && sc.clock >= 19 && sc.clock < 19.1);
 C.sleep(sc); assert(sc.day === 2 && sc.time === 'morning' && sc.clock === 6);
 assert(C.slotOf(23) === 'night' && C.slotOf(2) === 'night' && C.slotOf(12) === 'noon');
-for (const id of W.order) { const A = W.areas[id]; assert(!A.canStand((A.hotel.c + 0.5) * 32, (A.hotel.r + 0.5) * 32, 'foot'), id + ' hotel is solid'); assert(!A.canStand((A.bulletin.c + 0.5) * 32, (A.bulletin.r + 0.5) * 32, 'foot'), id + ' board is solid'); assert(A.canStand(A.home.x, A.home.y, 'foot'), id + ' home'); }
+for (const id of W.order) { const A = W.areas[id]; assert(!A.canStand((A.hotel.c + 0.5) * 32, (A.hotel.r + 0.5) * 32, 'foot'), id + ' hotel is solid'); assert(!A.canStand((A.bulletin.c + 0.5) * 32, (A.bulletin.r + 0.5) * 32, 'foot'), id + ' board is solid'); assert(A.canStand(A.home.x, A.home.y, 'foot'), id + ' home'); assert(!A.canStand((A.shop.c + 0.5) * 32, (A.shop.r + 0.5) * 32, 'foot') && A.canStand(A.shopPos.x, A.shopPos.y, 'foot'), id + ' shop'); }
 
 // ---- 掲示板の広告 ----
 const sad = C.newState();
