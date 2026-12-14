@@ -1,0 +1,12 @@
+/* 最低限のレイアウトのみ。世界観（アニメ調）のデザインは design ブランチで上書きする。 */
+body { font-family: sans-serif; max-width: 640px; margin: 0 auto; padding: 8px; }
+#hud { display: flex; gap: 12px; align-items: baseline; }
+#hud h1 { font-size: 1.2rem; margin: 0; flex: 1; }
+#tabs button.active { font-weight: bold; }
+.row { margin: 6px 0; }
+#meter { position: relative; height: 24px; background: #ccd; margin: 8px 0; }
+#zone { position: absolute; top: 0; bottom: 0; background: #6c6; }
+#marker { position: absolute; top: 0; bottom: 0; width: 4px; background: #c33; }
+.card { border: 1px solid #aaa; padding: 6px; margin: 4px 0; }
+.card.unknown { opacity: .5; }
+.rarity-uncommon { border-color: #4a4; } .rarity-rare { border-color: #48c; } .rarity-legendary { border-color: #d90; }

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>釣りコレクション</title>
+  <!-- 見た目は design ブランチが css/ と assets/ を担当。ここは構造とクラス名のみ。 -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="hud">
+    <h1>釣りコレクション</h1>
+    <span id="coins"></span>
+    <span id="progress"></span>
+  </header>
+
+  <nav id="tabs">
+    <button data-tab="fishing" class="active">釣り</button>
+    <button data-tab="book">魚図鑑</button>
+    <button data-tab="shop">道具</button>
+  </nav>
+
+  <main>
+    <section id="tab-fishing">
+      <div class="row"><label>場所 <select id="sel-location"></select></label></div>
+      <div class="row"><label>竿 <select id="sel-rod"></select></label>
+                       <label>餌・ルアー <select id="sel-bait"></select></label></div>
+      <p id="loc-desc"></p>
+      <div id="stage">
+        <p id="message">場所と道具を選んで「キャスト」！</p>
+        <div id="meter" hidden><div id="zone"></div><div id="marker"></div></div>
+        <button id="btn-action">キャスト</button>
+      </div>
+      <div id="result" hidden></div>
+    </section>
+
+    <section id="tab-book" hidden><div id="book-list"></div></section>
+    <section id="tab-shop" hidden><div id="shop-list"></div></section>
+  </main>
+
+  <script src="js/data.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
