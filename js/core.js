@@ -11,7 +11,7 @@
   function newState() {
     return {
       coins: 0,
-      ownedRods: ['keiryu'], ownedBaits: ['mimizu'],
+      ownedRods: ['keiryu'], ownedBaits: ['mimizu', 'spoon'], lastBait: { bait: 'mimizu', lure: 'spoon' },
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
       clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分

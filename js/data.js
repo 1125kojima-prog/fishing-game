@@ -33,10 +33,17 @@
     { id: 'jig',      name: 'メタルジグ',     price: 600, desc: '金属製の重いルアー。沖の青物向け。' },
     { id: 'popper',   name: 'ポッパー',       price: 500, desc: '水面でポコポコ音を立てるルアー。大型肉食魚向け。' },
     { id: 'ebi',      name: '生きエビ',       price: 150, desc: '大型魚も好む生き餌。' },
+    { id: 'ikagire',  name: 'イカの切り身',   price: 180, desc: '匂いが強い餌。根魚や青物に。' },
+    { id: 'sanma',    name: 'サンマの切り身', price: 220, desc: '脂の多い切り身。大物が寄ってくる。' },
+    { id: 'zarigani', name: 'ザリガニ',       price: 160, desc: '淡水の肉食魚が好む生き餌。' },
+    { id: 'spoon',    name: 'スプーン',       price: 0,   desc: '最初から持っているルアー。ひらひら揺れて誘う。' },
+    { id: 'crank',    name: 'クランクベイト', price: 300, desc: '潜りながら泳ぐハードルアー。' },
+    { id: 'jighead',  name: 'ジグヘッド',     price: 160, desc: 'ワームを付けて使う小型ルアー。' },
+    { id: 'pencil',   name: 'ペンシルベイト', price: 450, desc: '水面を左右に滑らせる表層ルアー。' },
   ];
 
   // ルアー（巻いて誘う）か、餌（止めて待つ）か
-  const LURES = ['minnow', 'spinner', 'worm', 'egi', 'jig', 'popper'];
+  const LURES = ['minnow', 'spinner', 'worm', 'egi', 'jig', 'popper', 'spoon', 'crank', 'jighead', 'pencil'];
   BAITS.forEach(b => { b.kind = LURES.includes(b.id) ? 'lure' : 'bait'; });
 
   const f = (id, name, sci, locs, rarity, size, baits, difficulty, price) =>
@@ -166,6 +173,11 @@
     bora: { times: [N], weather: [S, C] },     karei: { times: [E], weather: [C] },
     suzuki: { times: [G, E], weather: [R, C] },
   };
+  // 新しい餌・ルアーの効く魚（似た仲間のルアー・餌に反応する）
+  const ALSO = { spinner: ['spoon'], minnow: ['crank'], worm: ['jighead'], popper: ['pencil'], jig: ['sanma', 'ikagire'], aoimushi: ['ikagire'], ebi: ['ikagire'] };
+  FISH.forEach(fi => { const add = []; fi.baits.forEach(b => (ALSO[b] || []).forEach(x => add.push(x)));
+    if (fi.locs.some(l => ['stream', 'biglake', 'amazon'].includes(l)) && fi.baits.includes('worm')) add.push('zarigani');
+    add.forEach(x => { if (!fi.baits.includes(x)) fi.baits.push(x); }); });
   FISH.forEach(fi => { fi.times = HABITS[fi.id].times; fi.weather = HABITS[fi.id].weather; });
 
   root.GameData = { LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };

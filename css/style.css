@@ -20,6 +20,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; fon
 #btn-action.reeling { background: #4aa3df; }
 #pad-ring { position: absolute; inset: 8px; border-radius: 50%; border: 4px dashed rgba(255,255,255,.7); }
 #pad-label { position: relative; pointer-events: none; }
+#bait-bar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+#bait-bar button { padding: 10px 16px; border-radius: 18px; border: 2px solid #fff; color: #fff; font-weight: bold; font-size: 15px; background: #8a6bd0; }
+#bait-bar button.lure { background: #e8727a; }
 #btn-board { padding: 8px 18px; border-radius: 18px; border: 2px solid #fff; background: #5bbf7a; color: #fff; font-weight: bold; }
 #banner { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px;
   background: rgba(10,15,40,.82); color: #fff; font-size: 22px; white-space: pre-line; pointer-events: none; }

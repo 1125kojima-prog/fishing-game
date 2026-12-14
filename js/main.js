@@ -229,6 +229,22 @@
     const old = sale.card;
     setTimeout(() => { old.remove(); sale.busy = false; if (sale.i < sale.items.length - 1) showFish(++sale.i); else showSummary(); }, 450);
   };
+  // 餌 ⇄ ルアー の切り替え（持っている中から選ぶ）
+  const baitKind = () => C.byId(D.BAITS, state.bait).kind;
+  const ownedOf = k => D.BAITS.filter(b => b.kind === k && state.ownedBaits.includes(b.id));
+  function setBait(id) { const k = C.byId(D.BAITS, id).kind; state.bait = id; (state.lastBait = state.lastBait || {})[k === 'lure' ? 'lure' : 'bait'] = id; save(); renderHud(); }
+  $('btn-kind').onclick = () => {
+    if (paused() || game.fs.phase !== 'idle') return;
+    const to = baitKind() === 'lure' ? 'bait' : 'lure', list = ownedOf(to);
+    if (!list.length) { say((to === 'lure' ? 'ルアー' : '餌') + 'をまだ持っていない（メニューのショップで買える）'); return; }
+    const last = (state.lastBait || {})[to === 'lure' ? 'lure' : 'bait']; setBait(list.some(b => b.id === last) ? last : list[0].id);
+    say(C.byId(D.BAITS, state.bait).name + ' に切り替えた');
+  };
+  $('btn-next').onclick = () => {
+    if (paused() || game.fs.phase !== 'idle') return;
+    const list = ownedOf(baitKind()); if (list.length < 2) { say('同じ種類で他に持っているものがない'); return; }
+    setBait(list[(list.findIndex(b => b.id === state.bait) + 1) % list.length].id); say(C.byId(D.BAITS, state.bait).name + ' に切り替えた');
+  };
   $('btn-counter').onclick = () => { if (!paused() && game.fs.phase === 'idle') openSale(null); };
 
   // ---------- ホテルの掲示板（大型ボート釣り・釣り大会の広告）----------
@@ -404,6 +420,8 @@
     $('btn-board').textContent = game.big ? 'もどる（港へ）' : game.boat ? 'おりる' : 'のる';
     const home = game.area.home; $('btn-counter').hidden = fishing || !home || Math.hypot(home.x - game.x, home.y - game.y) > T * 2.8;
     const bd = game.area.bulletin; $('btn-bulletin').hidden = fishing || !bd || Math.hypot((bd.c + 0.5) * T - game.x, (bd.r + 0.5) * T - game.y) > T * 2.6;
+    const bt = C.byId(D.BAITS, state.bait); $('bait-bar').hidden = fishing;
+    $('btn-kind').textContent = (bt.kind === 'lure' ? 'ルアー：' : '餌：') + bt.name; $('btn-kind').classList.toggle('lure', bt.kind === 'lure');
     $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';
     $('meters').hidden = fs.phase !== 'fight'; $('arch').hidden = fs.phase !== 'fight';
     if (fs.phase === 'fight') { drawArch(fs.tension); $('bar-dist').style.width = Math.max(0, 100 - (fs.fishDist / fs.maxDist) * 100) + '%'; }
