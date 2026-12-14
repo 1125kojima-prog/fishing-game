@@ -14,8 +14,10 @@
       ownedRods: ['keiryu'], ownedBaits: ['mimizu'],
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
-      clock: 6, day: 1, waypoints: ['home'], // clock = ゲーム内の時刻(時)。1日=現実の10分
-      ad: null, // ホテルの掲示板の広告（'bigboat' か null）
+      clock: 6, day: 1, waypoints: ['home', 'stream_gate', 'amazon_gate', 'sand_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
+      ad: null,    // ホテルの掲示板の広告 { type:'bigboat' } / { type:'tourney', kind:'size'|'count', area }
+      entry: null, // 釣り大会の参加登録 { kind, area, day }（開催日の朝に始まる）
+      event: null, // 開催中の釣り大会
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
       book: {}, // fishId -> { count, maxSize }
     };
@@ -99,8 +101,12 @@
     for (const w of D.WEATHERS) { r -= w.weight; if (r <= 0) { s.weather = w.id; break; } }
   }
   // ホテルの掲示板: 時間帯が変わるたびに、ときどき大型ボート釣りの広告が出る
-  const AD_CHANCE = 0.35, BIGBOAT_FEE = 300;
-  const rollAd = (s, rng = Math.random) => { s.ad = rng() < AD_CHANCE ? 'bigboat' : null; };
+  const AD_CHANCE = 0.4, BIGBOAT_FEE = 300, TOURNEY_AREAS = ['stream', 'amazon', 'sand', 'tropical'];
+  function rollAd(s, rng = Math.random) {
+    if (rng() >= AD_CHANCE) { s.ad = null; return; }
+    s.ad = rng() < 0.4 ? { type: 'bigboat' }
+      : { type: 'tourney', kind: rng() < 0.5 ? 'size' : 'count', area: TOURNEY_AREAS[Math.floor(rng() * TOURNEY_AREAS.length)] };
+  }
   function tick(s, dt, rng = Math.random) {
     s.clock += dt * 24 / DAY_SECONDS;
     const prev = s.time; s.time = slotOf(s.clock);
@@ -115,6 +121,6 @@
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
 
   root.GameCore = { newState, rodOf, locOf, canFish, fishWeights, rollFish, rollSize,
-    hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
+    hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);

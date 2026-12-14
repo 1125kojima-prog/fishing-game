@@ -5,6 +5,7 @@
   const C = root.GameCore || require('./core.js');
   const RETRIEVE_TILES = 0.7; // 1回転で巻き取る距離（誘い中）
   const FIGHT_TILES = 1.0;    // 1回転で寄せる距離（ファイト中）
+  const DANGER_LIMIT = 0.8;   // 危険ゾーンに居続けて切れるまでの猶予(秒)
   const BITE_RATE = 0.35;     // 1秒あたりの基本アタリ確率
 
   const vmax = rod => 1.0 + 0.25 * rod.power; // これ以上速く巻くとテンションが危険
@@ -29,7 +30,7 @@
       if (fs.dist > 1.5 && rng() < BITE_RATE * biteFactor(fs.bait, v) * dt) {
         const fish = C.rollFish(state, rng);
         Object.assign(fs, { phase: 'fight', fish, size: C.rollSize(fish, rng), fishDist: fs.dist,
-          maxDist: fs.dist + 3, tension: 0.5, mode: 'calm', modeT: 2 + rng() * 2, msg: 'ヒット！ まわして寄せろ！' });
+          maxDist: fs.dist + 3, tension: 0.5, danger: 0, mode: 'calm', modeT: 2 + rng() * 2, msg: 'ヒット！ まわして寄せろ！' });
       } else if (fs.dist <= 0.5) {
         fs.phase = 'done'; fs.result = { type: 'none' };
       }
@@ -40,16 +41,18 @@
                                      : 0.05 * fish.difficulty;
       fs.fishDist = Math.max(0, fs.fishDist + (pull - v * FIGHT_TILES) * dt);
       // tension: 0=たるみすぎ(青) / 0.5=ちょうどいい / 1=巻きすぎ(赤)。どちらの端でもラインが切れる
-      const target = fs.mode === 'run' ? (0.35 + 0.6 * ratio) * (1 + 0.05 * fish.difficulty) : 0.62 * ratio;
-      fs.tension += (target - fs.tension) * Math.min(1, 2.5 * dt);
+      const target = fs.mode === 'run' ? (0.3 + 0.45 * ratio) * (1 + 0.03 * fish.difficulty) : 0.62 * ratio;
+      fs.tension += (target - fs.tension) * Math.min(1, 1.6 * dt); // ゲージはゆっくり動く
+      // 端に触れても少しの間は猶予がある（約0.8秒続いたら切れる）
+      const inDanger = fs.tension > 0.95 || fs.tension < 0.05;
+      fs.danger = Math.max(0, fs.danger + (inDanger ? dt : -dt * 0.5));
       fs.modeT -= dt;
       if (fs.modeT <= 0) {
         fs.mode = fs.mode === 'calm' ? 'run' : 'calm';
         fs.modeT = fs.mode === 'run' ? 1 + rng() : 2.5 + rng() * 2;
       }
       fs.msg = fs.mode === 'run' ? '暴れてる！ ゆっくり！' : '今だ！ 巻け！';
-      if (fs.tension >= 0.98) { fs.phase = 'done'; fs.result = { type: 'break' }; }
-      else if (fs.tension <= 0.02) { fs.phase = 'done'; fs.result = { type: 'slack' }; }
+      if (fs.danger > DANGER_LIMIT) { fs.phase = 'done'; fs.result = { type: fs.tension >= 0.5 ? 'break' : 'slack' }; }
       else if (fs.fishDist >= fs.maxDist) { fs.phase = 'done'; fs.result = { type: 'escape' }; }
       else if (fs.fishDist <= 0.5) { fs.phase = 'done'; fs.result = { type: 'caught', fish, size: fs.size }; }
     }
