@@ -30,6 +30,79 @@
     return g;
   }
 
+  // ===== 水面シェーダー（波のゆらぎ・空の映り込み・太陽のきらめき・岸の白波・深さで色が変わる）=====
+  const waterU = { time: { value: 0 }, sunDir: { value: new THREE.Vector3(-0.5, 0.8, 0.3).normalize() }, sunColor: { value: new THREE.Color(0xffffff) },
+    skyTop: { value: new THREE.Color(0x4a9ee8) }, skyHorizon: { value: new THREE.Color(0xbfe9ff) }, light: { value: 1 } };
+  function waterMaterial() {
+    return new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, fog: true, vertexColors: true,
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
+      vertexShader: `
+        attribute float shore; varying float vShore; varying vec3 vColor; varying vec3 vWorld;
+        uniform float time;
+        #include <fog_pars_vertex>
+        void main() {
+          vShore = shore; vColor = color;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          wp.y += (sin(wp.x * 1.3 + time * 1.4) + sin(wp.z * 1.1 - time * 1.1)) * 0.012 * smoothstep(0.0, 0.4, shore);
+          vWorld = wp.xyz;
+          vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
+        }`,
+      fragmentShader: `
+        uniform float time; uniform vec3 sunDir; uniform vec3 sunColor; uniform vec3 skyTop; uniform vec3 skyHorizon; uniform float light;
+        varying float vShore; varying vec3 vColor; varying vec3 vWorld;
+        #include <fog_pars_fragment>
+        float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+        void main() {
+          vec2 p = vWorld.xz;
+          // 波の法線（いくつかの方向の波を重ねる）
+          vec2 g = vec2(0.0);
+          g += vec2(0.8, 0.6) * cos(dot(p, vec2(0.8, 0.6)) * 2.1 + time * 1.6) * 0.09;
+          g += vec2(-0.5, 0.9) * cos(dot(p, vec2(-0.5, 0.9)) * 3.3 + time * 2.1) * 0.06;
+          g += vec2(0.2, -1.0) * cos(dot(p, vec2(0.2, -1.0)) * 5.7 + time * 2.7) * 0.035;
+          g += (vec2(n2(p * 3.0 + time * 0.4), n2(p * 3.0 - time * 0.35)) - 0.5) * 0.12;
+          vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+          vec3 v = normalize(cameraPosition - vWorld);
+          float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+          // 色: 浅いところは明るく透明感、深いところは濃い
+          float depth = smoothstep(0.0, 1.0, vShore);
+          vec3 shallow = mix(vColor * 1.08, vec3(0.25, 0.72, 0.72), 0.3);
+          vec3 deep = vColor * 0.62 + vec3(0.0, 0.02, 0.06);
+          vec3 col = mix(shallow, deep, depth);
+          // 空の映り込み
+          vec3 r = reflect(-v, n); vec3 sky = mix(skyHorizon, skyTop, clamp(r.y * 1.6, 0.0, 1.0));
+          col = mix(col, sky, clamp(fres * 0.7 + 0.05, 0.0, 0.55));
+          // 太陽のきらめき（アニメ調にくっきり）
+          float sp = pow(max(dot(reflect(-sunDir, n), v), 0.0), 120.0);
+          float glint = step(0.35, sp) * 0.9 + sp * 0.6;
+          float sparkle = step(0.993, n2(p * 9.0 + time * 0.8) * n2(p * 7.0 - time * 0.6) * 1.9) * 0.5;
+          col += sunColor * (glint + sparkle * light) * light;
+          // 岸の白波（ゆっくり寄せては返す）
+          float sh = 1.0 - smoothstep(0.0, 0.1, vShore);
+          float band = smoothstep(0.55, 0.95, sin(vShore * 40.0 - time * 2.2 + n2(p * 2.0) * 4.0) * 0.5 + 0.5);
+          float foam = clamp(sh * (0.55 + band * 0.8) * (0.7 + n2(p * 6.0 + time) * 0.5), 0.0, 1.0);
+          col = mix(col, vec3(1.0), foam * 0.6);
+          col *= mix(0.45, 1.0, light);
+          float alpha = mix(0.8, 0.96, depth) + foam * 0.2;
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
+          #include <fog_fragment>
+        }`,
+    });
+  }
+  function addShore(area, geo) {   // 各頂点で「岸からの距離」（0=岸 … 1=6タイル以上沖）
+    const W = area.W, H = area.H, isW = ch => Wd.WATER.includes(ch), D = Array.from({ length: H }, () => new Float32Array(W).fill(99)), q = [];
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (!isW(area.grid[r][c])) { D[r][c] = 0; q.push(c, r); }
+    for (let i = 0; i < q.length; i += 2) { const c = q[i], r = q[i + 1], d = D[r][c]; if (d >= 6) continue;
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const cc = c + dx, rr = r + dy; if (cc >= 0 && rr >= 0 && cc < W && rr < H && D[rr][cc] > d + 1) { D[rr][cc] = d + 1; q.push(cc, rr); } }); }
+    const p = geo.attributes.position, s = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) { const x = Math.round(p.getX(i)), z = Math.round(p.getZ(i)); let sum = 0, n = 0;
+      for (const [c, r] of [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]]) if (c >= 0 && r >= 0 && c < W && r < H) { sum += Math.min(6, D[r][c]); n++; }
+      s[i] = Math.min(1, Math.max(0, (sum / Math.max(1, n) - 0.5) / 5)); }
+    geo.setAttribute('shore', new THREE.BufferAttribute(s, 1));
+  }
   // 水面の波模様テクスチャ
   let _wave = null;
   function waveTexture() {
@@ -209,11 +282,11 @@
     }
     const mk = (P, C, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
     group.add(mk(lp, lc, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })));
-    const water = mk(wp, wc, toon(0xffffff, { vertexColors: true, transparent: true, opacity: 0.92, side: THREE.DoubleSide })); group.add(water);
+    const water = mk(wp, wc, waterMaterial()); addShore(area, water.geometry); water.material.uniforms = Object.assign(water.material.uniforms, waterU); water.renderOrder = 1; group.add(water);
     // 水面の波模様（白い筋がゆっくり流れてきらきら見える）。UVはワールド座標
     { const g = water.geometry, p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) * 0.25; uv[i * 2 + 1] = p.getZ(i) * 0.25; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       const mkWave = (scale, speed, op) => { const tx = waveTexture().clone(); tx.needsUpdate = true; tx.repeat.set(scale, scale); const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })); o.position.y = 0.012; o.userData.speed = speed; group.add(o); return o; };
-      water.userData.waves = [mkWave(1, [0.02, 0.011], 0.55), mkWave(1.7, [-0.015, 0.02], 0.35)]; }
+      water.userData.waves = [mkWave(1, [0.02, 0.011], 0.22), mkWave(1.7, [-0.015, 0.02], 0.14)]; }
     // 草地の花と草むら（地面のさみしさを減らす）
     { const fl = [], tf = [], cols = [0xff9ac0, 0xffe066, 0xffffff, 0xc9a7ff, 0xff8a65];
       for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) { if (G[r][c] !== '.') continue; const h = hash(c, r, 21); if (h < 0.05) fl.push([c + 0.2 + hash(c, r, 22) * 0.6, r + 0.2 + hash(c, r, 23) * 0.6, cols[Math.floor(hash(c, r, 24) * cols.length)]]); else if (h < 0.16) tf.push([c + hash(c, r, 25), r + hash(c, r, 26), hash(c, r, 27)]); }
@@ -502,12 +575,13 @@
     const sk = sky(state.clock, state.weather); renderer.setClearColor(sk.skyC); scene.fog.color.copy(sk.skyC);
     sun.color.copy(sk.sunC); sun.intensity = sk.sunI; hemi.intensity = sk.amb; hemi.groundColor.copy(sk.skyC).multiplyScalar(0.5);
     view.water.position.y = Math.sin(t * 1.3) * 0.015;
+    waterU.time.value = t; waterU.sunColor.value.copy(sk.sunC); waterU.light.value = Math.min(1, 0.35 + sk.sunI * 1.4); waterU.sunDir.value.set(-Math.cos(Math.min(1, Math.max(0, (state.clock - 6) / 13)) * Math.PI), 0.55, -0.6).normalize();
     (view.water.userData.waves || []).forEach(w => { const o = w.userData.speed; w.material.map.offset.set(t * o[0], t * o[1]); w.position.y = 0.012 + Math.sin(t * 1.3) * 0.015; });
     // 空: カメラに追従。時刻で色が変わる。太陽は昼に高く、夕方に低く
     skyDome.position.copy(camera.position);
     const night = state.clock < 6 || state.clock >= 19, dayT = Math.min(1, Math.max(0, (state.clock - 6) / 13)), ang = dayT * Math.PI;
     skyU.horizon.value.copy(sk.skyC).lerp(new THREE.Color(0xffffff), night ? 0.05 : 0.45); skyU.top.value.copy(sk.skyC).multiplyScalar(night ? 0.55 : 0.78).lerp(new THREE.Color(0x3a7fd0), night ? 0 : 0.35);
-    scene.fog.color.copy(skyU.horizon.value); renderer.setClearColor(skyU.horizon.value);
+    scene.fog.color.copy(skyU.horizon.value); renderer.setClearColor(skyU.horizon.value); waterU.skyTop.value.copy(skyU.top.value); waterU.skyHorizon.value.copy(skyU.horizon.value);
     sunSprite.visible = !night && state.weather !== 'rainy'; sunSprite.position.set(camera.position.x - Math.cos(ang) * 110, camera.position.y + Math.sin(ang) * 80 + 8, camera.position.z - 60); sunSprite.material.color.copy(sk.sunC);
     // 建物の中: 空や雨は見せず、あたたかい室内の明かり
     const indoor = !!view.interior;
