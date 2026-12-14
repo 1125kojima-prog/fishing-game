@@ -10,6 +10,7 @@
     { id: 'sand',     name: '砂浜',       desc: '日本の海岸。砂浜から海へ投げて釣る。', minPower: 2 },
     { id: 'amazon',   name: 'アマゾン川', desc: '密林を流れる南米の大河。',   minPower: 3 },
     { id: 'tropical', name: 'ビーチ',     desc: '南国リゾートの透き通る海。', minPower: 3 },
+    { id: 'sandfar',  name: '遠投',       desc: '砂浜から思い切り遠投して届く沖。強い竿が必要。', minPower: 3 },
     { id: 'offshore', name: '沖合',       desc: '大型ボートで出る外洋（ホテルの掲示板の広告から）。', minPower: 4 },
   ];
 
@@ -66,10 +67,10 @@
     f('kurodai',  'クロダイ',       'Acanthopagrus schlegelii',   ['sand', 'harbor', 'rocks'], 'rare',      [25, 55],  ['okiami', 'aoimushi'], 4, 260),
     f('aori',     'アオリイカ',     'Sepioteuthis lessoniana',    ['sand', 'harbor'], 'rare',      [20, 45],  ['egi'],                4, 280),
     // 沖合
-    f('madai',    'マダイ',         'Pagrus major',               ['offshore'], 'uncommon', [30, 80], ['okiami', 'jig'],      3, 350),
-    f('hirame',   'ヒラメ',         'Paralichthys olivaceus',     ['offshore'], 'rare',     [40, 90], ['minnow', 'jig'],      4, 500),
-    f('buri',     'ブリ',           'Seriola quinqueradiata',     ['offshore'], 'rare',     [60, 100],['jig'],                4, 600),
-    f('katsuo',   'カツオ',         'Katsuwonus pelamis',         ['offshore'], 'uncommon', [40, 80], ['jig'],                3, 300),
+    f('madai',    'マダイ',         'Pagrus major',               ['sandfar', 'offshore'], 'uncommon', [30, 80], ['okiami', 'jig'],      3, 350),
+    f('hirame',   'ヒラメ',         'Paralichthys olivaceus',     ['sandfar', 'offshore'], 'rare',     [40, 90], ['minnow', 'jig'],      4, 500),
+    f('buri',     'ブリ',           'Seriola quinqueradiata',     ['sandfar', 'offshore'], 'rare',     [60, 100],['jig'],                4, 600),
+    f('katsuo',   'カツオ',         'Katsuwonus pelamis',         ['sandfar', 'offshore'], 'uncommon', [40, 80], ['jig'],                3, 300),
     f('kuromaguro','クロマグロ',    'Thunnus orientalis',         ['offshore'], 'legendary',[120,280],['jig'],                5, 3000),
     // アマゾン川
     f('piranha',  'ピラニア',       'Pygocentrus nattereri',      ['amazon'], 'common',    [15, 35],  ['minnow', 'ebi'],      2, 70),
@@ -89,7 +90,7 @@
     f('gt',       'ロウニンアジ',   'Caranx ignobilis',           ['tropical'], 'rare',    [60, 150], ['popper', 'jig'],      5, 650),
     f('napoleon', 'ナポレオンフィッシュ','Cheilinus undulatus',    ['tropical'], 'legendary',[100, 200],['ebi', 'okiami'],     5, 2800),
     // 沖合（大型ボートのトローリング）
-    f('shiira',   'シイラ',         'Coryphaena hippurus',        ['offshore'], 'uncommon',[60, 130], ['jig'],                3, 320),
+    f('shiira',   'シイラ',         'Coryphaena hippurus',        ['sandfar', 'offshore'], 'uncommon',[60, 130], ['jig'],                3, 320),
     f('kihada',   'キハダ',         'Thunnus albacares',          ['offshore'], 'rare',    [80, 180], ['jig'],                5, 900),
     f('makajiki', 'マカジキ',       'Kajikia audax',              ['offshore'], 'rare',    [150, 280],['jig', 'popper'],      5, 1500),
     f('kurokajiki','クロカジキ',    'Makaira mazara',             ['offshore'], 'legendary',[250, 450],['jig'],               5, 6000),

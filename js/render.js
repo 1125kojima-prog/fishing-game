@@ -2,7 +2,7 @@
 // エリアごとの配色・木の種類は area.theme（world.js）で指定する。
 (function (root) {
   const Wd = root.GameWorld, T = Wd.T;
-  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', x: '#3d8fae', y: '#5fb0c8', q: '#9a9da8', c: '#cfd2d6', a: '#f3e2b0', d: '#d9a86a', tree: 'round' };
+  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', f: '#4aa3e0', x: '#3d8fae', y: '#5fb0c8', q: '#9a9da8', c: '#cfd2d6', a: '#f3e2b0', d: '#d9a86a', tree: 'round' };
   const th = (area, k) => (area.theme && area.theme[k]) || DEF[k];
 
   function drawTree(ctx, style, x, y, size) {

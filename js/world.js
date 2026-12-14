@@ -1,7 +1,7 @@
 // エリア（別マップ）と移動判定。DOM非依存。
 // タイル: '.'草地 '#'木 'r'川 'p'池 's'海 'o'沖 'w'浅い南国の海 'm'深い南国の海 'a'砂 'd'桟橋 'h'ホテル 'b'掲示板
 (function (root) {
-  const T = 32, WATER = 'rpsowmkxy';   // k=北の湖 x=磯の海 y=港の海
+  const T = 32, WATER = 'rpsowmkxyf';   // k=北の湖 x=磯の海 y=港の海
 
   function makeArea(id, name, W, H, opts = {}) {
     const grid = Array.from({ length: H }, () => Array(W).fill('.'));
@@ -125,9 +125,9 @@
   amazon.placeBoats(8);
 
   // ---- 砂浜エリア（日本の海岸。沖は大型ボートで）----
-  const sand = addTools(makeArea('sand', '砂浜', 240, 140, { zones: { s: 'sand', o: 'offshore' } }));
+  const sand = addTools(makeArea('sand', '砂浜', 240, 140, { zones: { s: 'sand', f: 'sandfar', o: 'offshore' } }));
   const coast = y => 96 + 14 * Math.sin(y / 19) + 6 * Math.sin(y / 6);
-  for (let r = 1; r < 139; r++) { const cx = coast(r); for (let c = 1; c < 239; c++) sand.grid[r][c] = c < cx - 6 ? '.' : c <= cx ? 'a' : c < cx + 55 ? 's' : 'o'; }
+  for (let r = 1; r < 139; r++) { const cx = coast(r); for (let c = 1; c < 239; c++) sand.grid[r][c] = c < cx - 6 ? '.' : c <= cx ? 'a' : c < cx + 6 ? 's' : c < cx + 55 ? 'f' : 'o'; }
   sand.forest(0.68, 9, 9, 0.6); sand.border();
   sand.placeWaypoints('sand', ['砂浜', '北の砂浜', '南の砂浜', '夕日ヶ浜', '岩礁の見える浜', '灯台の浜', '漁港のそば', '松林の浜'], [96, 70]);
   sand.bigBoat = { x: 195 * T, y: 70 * T };
