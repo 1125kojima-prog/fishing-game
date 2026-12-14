@@ -9,7 +9,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; fon
 #hud #btn-menu { margin-left: 0; }
 #bag-overlay { z-index: 5; }
 #bag-overlay .panel { position: relative; background: #fff8e6; border-radius: 14px; padding: 14px; width: min(560px, 94vw); max-height: 86vh; overflow: auto; }
-#btn-bag-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; background: #e0503a; color: #fff; font-size: 26px; font-weight: bold; }
+/* 閉じるボタンは一番上の右端に固定（リストが長くてもスクロールで隠れない） */
+.x-close { position: sticky; top: 0; float: right; z-index: 3; width: 48px; height: 48px; margin: 0 0 6px 8px; border-radius: 50%; border: 3px solid #fff; background: #e8727a; color: #fff; font-size: 28px; line-height: 1; font-weight: bold; box-shadow: 0 2px 6px #0005; cursor: pointer; }
+#tabs { padding-right: 56px; }
 #bag-tabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
 #bag-tabs button { padding: 8px 14px; border-radius: 16px; border: 2px solid #c98a4b; background: #fff; font-weight: bold; }
 #bag-tabs button.active { background: #c98a4b; color: #fff; }
