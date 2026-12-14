@@ -2,45 +2,78 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>釣りコレクション</title>
-  <!-- 見た目は design ブランチが css/ と assets/ を担当。ここは構造とクラス名のみ。 -->
+  <!-- 見た目は design ブランチが css/・assets/・js/render.js を担当 -->
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header id="hud">
-    <h1>釣りコレクション</h1>
-    <span id="env"></span>
-    <span id="coins"></span>
-    <span id="progress"></span>
-  </header>
+  <canvas id="world"></canvas>
 
-  <nav id="tabs">
-    <button data-tab="fishing" class="active">釣り</button>
-    <button data-tab="book">魚図鑑</button>
-    <button data-tab="shop">道具</button>
-  </nav>
+  <canvas id="minimap" width="132" height="92" title="タップで地図（M）"></canvas>
+  <div id="hud">
+    <span id="datetime"></span><span id="env"></span><span id="coins"></span><span id="cooler"></span><span id="progress"></span>
+    <button id="btn-menu">メニュー</button>
+  </div>
+  <div id="message"></div>
+  <div id="meters" hidden>
+    <div class="meter"><span>きょり</span><div class="bar"><div id="bar-dist"></div></div></div>
+  </div>
 
-  <main>
-    <section id="tab-fishing">
-      <div class="row"><label>場所 <select id="sel-location"></select></label></div>
-      <div class="row"><label>竿 <select id="sel-rod"></select></label>
-                       <label>餌・ルアー <select id="sel-bait"></select></label></div>
-      <p id="loc-desc"></p>
-      <div id="stage">
-        <p id="message">場所と道具を選んで「キャスト」！</p>
-        <div id="meter" hidden><div id="zone"></div><div id="marker"></div></div>
-        <button id="btn-action">キャスト</button>
-      </div>
-      <div id="result" hidden></div>
-    </section>
+  <canvas id="arch" width="340" height="200" hidden></canvas>
 
-    <section id="tab-book" hidden><div id="book-list"></div></section>
-    <section id="tab-shop" hidden><div id="shop-list"></div></section>
-  </main>
+  <div id="stick"><div id="stick-knob"></div></div>
+  <div id="pad-area">
+    <button id="btn-counter" hidden>カウンター（魚を売る）</button>
+    <button id="btn-board" hidden>のる</button>
+    <div id="btn-action"><div id="pad-ring"></div><span id="pad-label">なげる</span></div>
+  </div>
+
+  <div id="banner" hidden></div>
+  <div id="result" class="card" hidden></div>
+
+  <div id="sell-overlay" class="overlay" hidden>
+    <div id="sell-panel">
+      <h2>ホテルのカウンター</h2>
+      <div id="sell-stage"></div>
+      <div id="sell-info"><div id="sell-size"></div><div id="sell-price"></div></div>
+      <div id="sell-count"></div>
+      <button id="btn-sell-next">次へ</button>
+    </div>
+  </div>
+
+  <div id="map-overlay" class="overlay" hidden>
+    <div class="panel">
+      <h2>地図 <small>（ワープポイントを選んでワープ）</small></h2>
+      <canvas id="map-canvas"></canvas>
+      <div id="wp-list"></div>
+      <button id="btn-map-close">とじる</button>
+    </div>
+  </div>
+
+  <div id="menu" class="overlay" hidden>
+    <div class="panel">
+      <nav id="tabs">
+        <button data-tab="equip" class="active">そうび</button>
+        <button data-tab="book">魚図鑑</button>
+        <button data-tab="shop">道具</button>
+      </nav>
+      <section id="tab-equip">
+        <div class="row"><label>竿 <select id="sel-rod"></select></label></div>
+        <div class="row"><label>餌・ルアー <select id="sel-bait"></select></label></div>
+        <p id="equip-help">ルアーは一定の速さで巻く／餌は止めて待つのが効く。</p>
+      </section>
+      <section id="tab-book" hidden><div id="book-list"></div></section>
+      <section id="tab-shop" hidden><div id="shop-list"></div></section>
+      <button id="btn-menu-close">とじる</button>
+    </div>
+  </div>
 
   <script src="js/data.js"></script>
   <script src="js/core.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/fishing.js"></script>
+  <script src="js/render.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

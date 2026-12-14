@@ -14,6 +14,8 @@
       ownedRods: ['keiryu'], ownedBaits: ['mimizu'],
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
+      clock: 6, day: 1, waypoints: ['home'], // clock = ゲーム内の時刻(時)。1日=現実の10分
+      cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
       book: {}, // fishId -> { count, maxSize }
     };
   }
@@ -58,8 +60,15 @@
     const isRecord = !e || size > e.maxSize;
     s.book[fi.id] = { count: (e ? e.count : 0) + 1, maxSize: isRecord ? size : e.maxSize };
     const coins = sellPrice(fi, size);
-    s.coins += coins;
+    s.cooler.push({ id: fi.id, size, coins }); // お金になるのはホテルのカウンターで売ったとき
     return { isNew, isRecord, coins };
+  }
+
+  // クーラーの魚をすべて売る。売った内容を返す（売却画面の演出用）
+  function sellAll(s) {
+    const items = s.cooler.splice(0), total = items.reduce((a, x) => a + x.coins, 0);
+    s.coins += total;
+    return { items, total };
   }
 
   function buy(s, kind, id) {
@@ -81,9 +90,27 @@
     }
   }
 
+  // ---- ゲーム内時計: 1日(24時間)=現実の10分。19時で夜、ホテルで朝まで休む ----
+  const DAY_SECONDS = 600;
+  const slotOf = h => h >= 6 && h < 11 ? 'morning' : h >= 11 && h < 16 ? 'noon' : h >= 16 && h < 19 ? 'evening' : 'night';
+  function rerollWeather(s, rng = Math.random) {
+    let r = rng() * D.WEATHERS.reduce((a, w) => a + w.weight, 0);
+    for (const w of D.WEATHERS) { r -= w.weight; if (r <= 0) { s.weather = w.id; break; } }
+  }
+  function tick(s, dt, rng = Math.random) {
+    s.clock += dt * 24 / DAY_SECONDS;
+    const prev = s.time; s.time = slotOf(s.clock);
+    const slotChanged = prev !== s.time;
+    if (slotChanged && rng() < 0.5) rerollWeather(s, rng);
+    return { slotChanged };
+  }
+  const isNight = s => s.time === 'night';
+  function sleep(s, rng = Math.random) { s.day += 1; s.clock = 6; s.time = 'morning'; rerollWeather(s, rng); }
+  const clockText = s => { const h = Math.floor(s.clock) % 24, m = Math.floor((s.clock % 1) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
+
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
 
   root.GameCore = { newState, rodOf, locOf, canFish, fishWeights, rollFish, rollSize,
-    hitZoneWidth, sellPrice, recordCatch, buy, advance, progress, byId };
+    hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -28,6 +28,10 @@
     { id: 'jig',      name: 'メタルジグ',     price: 600, desc: '金属製の重いルアー。沖の青物向け。' },
   ];
 
+  // ルアー（巻いて誘う）か、餌（止めて待つ）か
+  const LURES = ['minnow', 'spinner', 'worm', 'egi', 'jig'];
+  BAITS.forEach(b => { b.kind = LURES.includes(b.id) ? 'lure' : 'bait'; });
+
   const f = (id, name, sci, locs, rarity, size, baits, difficulty, price) =>
     ({ id, name, sci, locs, rarity, size, baits, difficulty, price });
 

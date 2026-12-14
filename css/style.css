@@ -1,12 +1,56 @@
 /* 最低限のレイアウトのみ。世界観（アニメ調）のデザインは design ブランチで上書きする。 */
-body { font-family: sans-serif; max-width: 640px; margin: 0 auto; padding: 8px; }
-#hud { display: flex; gap: 12px; align-items: baseline; }
-#hud h1 { font-size: 1.2rem; margin: 0; flex: 1; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; font-family: sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none; }
+#world { position: fixed; inset: 0; width: 100%; height: 100%; }
+#minimap { position: fixed; left: 8px; top: 8px; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 2px 6px #0007; cursor: pointer; }
+#hud { position: fixed; top: 8px; left: 156px; right: 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  color: #fff; text-shadow: 0 1px 3px #000; font-size: 14px; }
+#hud #btn-menu { margin-left: auto; }
+#message { position: fixed; top: 112px; left: 8px; right: 8px; text-align: center; color: #fff; text-shadow: 0 1px 3px #000; font-size: 16px; pointer-events: none; }
+#meters { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); width: min(70vw, 360px); color: #fff; text-shadow: 0 1px 3px #000; }
+.meter { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; } .meter span { width: 70px; }
+.bar { flex: 1; height: 12px; background: #0006; border-radius: 6px; overflow: hidden; }
+#bar-tension { height: 100%; width: 0; background: #6c6; } #bar-tension.danger { background: #e44; }
+#bar-dist { height: 100%; width: 0; background: #5ae; }
+#stick { position: fixed; left: 24px; bottom: 24px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.25); touch-action: none; }
+#stick-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.75); }
+#pad-area { position: fixed; right: 24px; bottom: 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#btn-action { position: relative; width: 130px; height: 130px; border-radius: 50%; background: #ff8a5c; border: 4px solid #fff;
+  display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; font-size: 20px; touch-action: none; cursor: pointer; }
+#btn-action.reeling { background: #4aa3df; }
+#pad-ring { position: absolute; inset: 8px; border-radius: 50%; border: 4px dashed rgba(255,255,255,.7); }
+#pad-label { position: relative; pointer-events: none; }
+#btn-board { padding: 8px 18px; border-radius: 18px; border: 2px solid #fff; background: #5bbf7a; color: #fff; font-weight: bold; }
+#banner { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px;
+  background: rgba(10,15,40,.82); color: #fff; font-size: 22px; white-space: pre-line; pointer-events: none; }
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; touch-action: auto; }
+.overlay[hidden], [hidden] { display: none !important; }
+.panel { background: #fff; border-radius: 12px; padding: 12px; width: min(92vw, 640px); max-height: 88vh; overflow: auto; }
+.panel h2 { margin: 0 0 8px; font-size: 18px; } .panel h2 small { font-weight: normal; color: #666; }
+#map-canvas { width: 100%; background: #123; border-radius: 8px; touch-action: manipulation; }
+#wp-list button { margin: 4px 4px 0 0; } #wp-list .locked { opacity: .5; }
 #tabs button.active { font-weight: bold; }
 .row { margin: 6px 0; }
-#meter { position: relative; height: 24px; background: #ccd; margin: 8px 0; }
-#zone { position: absolute; top: 0; bottom: 0; background: #6c6; }
-#marker { position: absolute; top: 0; bottom: 0; width: 4px; background: #c33; }
-.card { border: 1px solid #aaa; padding: 6px; margin: 4px 0; }
+.card { border: 1px solid #aaa; padding: 6px; margin: 4px 0; background: #fff; border-radius: 6px; }
 .card.unknown { opacity: .5; }
+#result { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); font-size: 18px; text-align: center; pointer-events: none; }
 .rarity-uncommon { border-color: #4a4; } .rarity-rare { border-color: #48c; } .rarity-legendary { border-color: #d90; }
+
+#btn-counter { padding: 8px 16px; border-radius: 18px; border: 2px solid #fff; background: #e8727a; color: #fff; font-weight: bold; }
+/* 売却画面: 魚が右からスライドイン → 次へで左へスライドアウト */
+#sell-overlay { background: rgba(10,15,40,.7); z-index: 5; }
+#sell-panel { background: #fff7e6; border-radius: 16px; padding: 14px; width: min(92vw, 460px); text-align: center; }
+#sell-panel h2 { margin: 0 0 8px; font-size: 18px; }
+#sell-stage { position: relative; height: 230px; overflow: hidden; border-radius: 12px; background: #cfeaff; }
+.sell-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  transform: translateX(120%); transition: transform .45s ease; }
+.sell-card.in { transform: translateX(0); } .sell-card.out { transform: translateX(-120%); }
+.fish-art { width: 190px; height: 110px; } .fish-art svg { width: 100%; height: 100%; }
+.fish-name { font-size: 24px; font-weight: bold; margin-top: 6px; } .fish-sub { font-size: 12px; color: #567; }
+#sell-info { margin-top: 10px; min-height: 56px; } #sell-size { font-size: 18px; } #sell-price { font-size: 26px; font-weight: bold; color: #d9534f; }
+#sell-count { font-size: 12px; color: #666; margin: 4px 0; }
+#btn-sell-next { padding: 10px 36px; font-size: 18px; border-radius: 22px; border: 0; background: #ff8a5c; color: #fff; font-weight: bold; }
+#btn-sell-next:disabled { opacity: .5; }
+
+/* ファイト中の逆U字ゲージ（画面中央）: 左=青(巻かなさすぎ) / 右=赤(巻きすぎ) */
+#arch { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(80vw, 340px); pointer-events: none; }

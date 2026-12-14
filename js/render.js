@@ -1,0 +1,115 @@
+// 描画（仮の図形）。アニメ調の見た目は design ブランチでここを差し替える。
+(function (root) {
+  const Wd = root.GameWorld, T = Wd.T;
+  const COL = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', d: '#d9a86a', wall: '#6bbf6b' };
+  const HOTEL = { c: 22, r: 5, w: 3, h: 2 };
+
+  function drawTile(ctx, ch, c, r, size, t, detail) {
+    const x = c * size, y = r * size;
+    ctx.fillStyle = COL[ch] && ch.length === 1 && 'rpsod'.includes(ch) ? COL[ch] : COL.grass[(c + r) % 2];
+    ctx.fillRect(x, y, size + 0.5, size + 0.5);
+    if (!detail) { if (ch === '#') { ctx.fillStyle = '#4f9a58'; ctx.fillRect(x, y, size, size); } return; }
+    if ('rpso'.includes(ch)) {
+      const o = Math.sin(t * 2 + c * 1.3 + r * 0.7) * 3;
+      ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x + 8 + o, y + 16); ctx.lineTo(x + 20 + o, y + 16); ctx.stroke();
+    } else if (ch === 'd') {
+      ctx.strokeStyle = 'rgba(120,70,20,.5)'; ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + i * size / 4, y); ctx.lineTo(x + i * size / 4, y + size); ctx.stroke(); }
+    } else if (ch === '#') {
+      ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + size * .42, y + size * .55, size * .16, size * .35);
+      ctx.fillStyle = '#4f9a58'; ctx.beginPath(); ctx.arc(x + size / 2, y + size * .42, size * .38, 0, 7); ctx.fill();
+      ctx.fillStyle = '#62b56a'; ctx.beginPath(); ctx.arc(x + size * .42, y + size * .36, size * .2, 0, 7); ctx.fill();
+    }
+  }
+
+  function drawHotel(ctx, size) {
+    const x = HOTEL.c * size, y = HOTEL.r * size, w = HOTEL.w * size, h = HOTEL.h * size;
+    ctx.fillStyle = '#fff3d6'; ctx.fillRect(x, y + h * .3, w, h * .7);
+    ctx.fillStyle = '#e8727a'; ctx.beginPath(); ctx.moveTo(x - 4, y + h * .35); ctx.lineTo(x + w / 2, y - h * .1); ctx.lineTo(x + w + 4, y + h * .35); ctx.fill();
+    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + w / 2 - size * .3, y + h - size * .8, size * .6, size * .8);
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${size * .4}px sans-serif`; ctx.textAlign = 'center';
+    ctx.fillText('HOTEL', x + w / 2, y + h * .55); ctx.textAlign = 'start';
+  }
+
+  // 地形だけを1枚の画像にする（ミニマップ・大きな地図用）。px = 1タイルの大きさ
+  function buildBase(px) {
+    const cv = document.createElement('canvas'); cv.width = Wd.W * px; cv.height = Wd.H * px;
+    const ctx = cv.getContext('2d');
+    for (let r = 0; r < Wd.H; r++) for (let c = 0; c < Wd.W; c++) drawTile(ctx, Wd.tileAt(c, r), c, r, px, 0, false);
+    ctx.fillStyle = '#e8727a'; ctx.fillRect(HOTEL.c * px, HOTEL.r * px, HOTEL.w * px, HOTEL.h * px);
+    return cv;
+  }
+
+  function drawMarkers(ctx, px, game, state) {
+    const k = px / T;
+    Wd.WAYPOINTS.forEach(w => {
+      const on = state.waypoints.includes(w.id), x = w.x * k, y = w.y * k, s = Math.max(4, px * 1.1);
+      ctx.fillStyle = on ? '#31e0ff' : '#9aa4ad'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * .7, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * .7, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+    game.boats.forEach(b => { ctx.fillStyle = '#a0652b'; ctx.fillRect(b.x * k - 2, b.y * k - 1.5, 4, 3); });
+    const x = game.x * k, y = game.y * k, a = Math.atan2(game.face.y, game.face.x), s = Math.max(4, px * 1.2);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    ctx.fillStyle = '#ff4d5e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .7, s * .7); ctx.lineTo(-s * .4, 0); ctx.lineTo(-s * .7, -s * .7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function tint(clock) { // 時刻による色味
+    if (clock >= 16 && clock < 19) return `rgba(255,140,60,${0.05 + (clock - 16) / 3 * 0.18})`;
+    if (clock >= 19 || clock < 5) return 'rgba(10,20,70,.45)';
+    if (clock < 6) return 'rgba(255,170,120,.12)';
+    return null;
+  }
+
+  function draw(ctx, cw, ch, dpr, game, state, t) {
+    const Z = 1.6 * dpr, vw = cw / Z, vh = ch / Z, WW = Wd.W * T, WH = Wd.H * T;
+    const cx = WW <= vw ? WW / 2 : Math.min(WW - vw / 2, Math.max(vw / 2, game.x));
+    const cy = WH <= vh ? WH / 2 : Math.min(WH - vh / 2, Math.max(vh / 2, game.y));
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1d2b3a'; ctx.fillRect(0, 0, cw, ch);
+    ctx.setTransform(Z, 0, 0, Z, vw / 2 * Z - cx * Z, vh / 2 * Z - cy * Z);
+    const c0 = Math.max(0, Math.floor((cx - vw / 2) / T)), c1 = Math.min(Wd.W - 1, Math.ceil((cx + vw / 2) / T));
+    const r0 = Math.max(0, Math.floor((cy - vh / 2) / T)), r1 = Math.min(Wd.H - 1, Math.ceil((cy + vh / 2) / T));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) drawTile(ctx, Wd.tileAt(c, r), c, r, T, t, true);
+    drawHotel(ctx, T);
+    // ワープポイント
+    Wd.WAYPOINTS.forEach(w => {
+      const on = state.waypoints.includes(w.id), bob = Math.sin(t * 3) * 2;
+      ctx.fillStyle = on ? 'rgba(49,224,255,.35)' : 'rgba(150,160,170,.3)'; ctx.beginPath(); ctx.ellipse(w.x, w.y + 8, 12, 6, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = on ? '#31e0ff' : '#9aa4ad'; ctx.beginPath(); ctx.moveTo(w.x, w.y - 18 + bob); ctx.lineTo(w.x + 7, w.y - 6 + bob); ctx.lineTo(w.x, w.y + 4 + bob); ctx.lineTo(w.x - 7, w.y - 6 + bob); ctx.closePath(); ctx.fill();
+    });
+    // ボート
+    game.boats.forEach(b => {
+      ctx.fillStyle = '#a0652b'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 20, 11, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#c98a4b'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 14, 6, 0, 0, 7); ctx.fill();
+    });
+    const fs = game.fs, F = root.GameFishing;
+    if (fs.phase === 'idle' && game.aim) { // 狙い位置
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(game.aim.x, game.aim.y, 9 + Math.sin(t * 5) * 1.5, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (fs.phase === 'retrieve' || fs.phase === 'fight') { // ライン・ルアー・魚影
+      const d = F.lureDist(fs) * T, lx = game.x + game.castDir.x * d, ly = game.y + game.castDir.y * d;
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(game.x, game.y - 10); ctx.lineTo(lx, ly); ctx.stroke();
+      if (fs.phase === 'fight') { ctx.fillStyle = 'rgba(30,50,90,.55)'; ctx.beginPath(); ctx.ellipse(lx, ly, 16 + Math.sin(t * 20) * 2, 7, Math.atan2(game.castDir.y, game.castDir.x), 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#ff5a5a'; ctx.beginPath(); ctx.arc(lx, ly, 4, 0, 7); ctx.fill();
+    }
+    // プレイヤー
+    const px = game.x, py = game.y, f = game.face;
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(px, py + 9, 9, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd36e'; ctx.beginPath(); ctx.arc(px, py + 1, 9, 0, 7); ctx.fill();            // 体
+    ctx.fillStyle = '#ffe6cf'; ctx.beginPath(); ctx.arc(px, py - 7, 8, 0, 7); ctx.fill();            // 頭
+    ctx.fillStyle = '#e8727a'; ctx.beginPath(); ctx.arc(px, py - 10, 8, Math.PI, 0); ctx.fill();     // 帽子
+    ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(px + f.x * 3 - 2.5, py - 6 + f.y * 2, 1.4, 0, 7); ctx.arc(px + f.x * 3 + 2.5, py - 6 + f.y * 2, 1.4, 0, 7); ctx.fill();
+    if (fs.phase === 'fight' && Math.floor(t * 4) % 2 === 0) { ctx.fillStyle = '#ff3b3b'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', px, py - 24); ctx.textAlign = 'start'; }
+    // 時刻の色味
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const tn = tint(state.clock); if (tn) { ctx.fillStyle = tn; ctx.fillRect(0, 0, cw, ch); }
+    if (state.weather === 'rainy') { ctx.strokeStyle = 'rgba(200,220,255,.5)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let i = 0; i < 70; i++) { const x = (i * 97 + t * 300) % cw, y = (i * 53 + t * 700) % ch; ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 12); } ctx.stroke(); }
+    else if (state.weather === 'cloudy') { ctx.fillStyle = 'rgba(80,90,110,.12)'; ctx.fillRect(0, 0, cw, ch); }
+  }
+
+  root.GameRender = { draw, buildBase, drawMarkers };
+})(typeof window !== 'undefined' ? window : globalThis);
