@@ -92,6 +92,13 @@
     if (state.event && state.event.area === area.id && area.spawn) { // 大会の会場マーク
       ctx.fillStyle = '#ffb703'; ctx.font = `bold ${Math.max(12, px * 4)}px sans-serif`; ctx.fillText('🏆', area.spawn.x * k - 6, area.spawn.y * k - 10);
     }
+    // 建物名（原神のマップ風に、建物の上に文字）
+    const fsz = Math.max(13, ctx.canvas.width / 38); ctx.font = 'bold ' + fsz + 'px sans-serif'; ctx.textBaseline = 'bottom'; ctx.lineJoin = 'round'; ctx.lineWidth = fsz * 0.28;
+    [[area.hotel, 'ホテル', '#e8727a', 'right'], [area.shop, '釣具屋', '#4aa3df', 'left']].forEach(([bd, name, col, align]) => {   // 隣り合う2軒の文字が重ならないよう左右にずらす
+      if (!bd) return; ctx.textAlign = align; const x = (bd.c + bd.w / 2) * px + (align === 'right' ? fsz * 0.2 : -fsz * 0.2), y = bd.r * px - fsz * 0.2;
+      ctx.strokeStyle = '#fff'; ctx.strokeText(name, x, y); ctx.fillStyle = col; ctx.fillText(name, x, y);
+    });
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
     if (!showPlayer) return;
     game.boats.forEach(b => { ctx.fillStyle = '#a0652b'; ctx.fillRect(b.x * k - px * .7, b.y * k - px * .5, px * 1.4, px); });
     const x = game.x * k, y = game.y * k, a = Math.atan2(game.face.y, game.face.x), s = Math.max(10, px * 2.4);
