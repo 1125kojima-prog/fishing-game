@@ -9,7 +9,10 @@
   const names = (ids, list) => ids.map(i => C.byId(list, i).name).join('・');
 
   let state = load();
-  function load() { try { return Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { return C.newState(); } }
+  function load() {
+    try { const s = Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' }; return s; }
+    catch (e) { return C.newState(); }
+  }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
   const game = { area: Wd.areas.sand, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [],
@@ -39,7 +42,7 @@
     if (k === ' ' || k === 'enter') { if (!paused()) pressAction(); }
     if (k === 'b') toggleBoat();
     if (k === 'm') toggleMap();
-    if (k === 'escape') ['menu', 'map-overlay', 'bulletin-overlay'].forEach(id => { $(id).hidden = true; });
+    if (k === 'escape') ['bag-overlay', 'menu', 'map-overlay', 'bulletin-overlay'].forEach(id => { $(id).hidden = true; });
   });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 
@@ -91,7 +94,7 @@
   }
 
   // ---------- 行動 ----------
-  const paused = () => ['menu', 'map-overlay', 'banner', 'sell-overlay', 'bulletin-overlay', 'results-overlay'].some(id => !$(id).hidden);
+  const paused = () => ['bag-overlay', 'menu', 'map-overlay', 'banner', 'sell-overlay', 'bulletin-overlay', 'results-overlay'].some(id => !$(id).hidden);
   const pressAction = () => { if (game.fs.phase === 'idle') cast(); };
 
   function cast() {
@@ -387,6 +390,29 @@
     document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
     ['equip', 'book', 'shop'].forEach(t => $('tab-' + t).hidden = t !== b.dataset.tab);
   });
+  // ---------- バッグ（所持品をカテゴリーごとに見る・装備する）----------
+  let bagTab = 'rod';
+  const BAG_TABS = [['rod', '竿'], ['bait', '餌'], ['lure', 'ルアー'], ['fish', 'クーラーの魚']];
+  function renderBag() {
+    const tabs = $('bag-tabs'), body = $('bag-body'); tabs.innerHTML = ''; body.innerHTML = '';
+    BAG_TABS.forEach(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.classList.toggle('active', id === bagTab); b.onclick = () => { bagTab = id; renderBag(); }; tabs.appendChild(b); });
+    const idle = game.fs.phase === 'idle';
+    const item = (text, equipped, chip, onclick) => { const b = document.createElement('button'); b.className = 'bag-item' + (equipped ? ' equipped' : '');
+      if (chip) { const c = document.createElement('span'); c.className = 'bag-chip'; c.style.background = chip; b.appendChild(c); }
+      b.appendChild(document.createTextNode(text + (equipped ? '　【装備中】' : ''))); b.onclick = onclick; body.appendChild(b); };
+    if (bagTab === 'rod') D.RODS.filter(r => state.ownedRods.includes(r.id)).forEach(r => item(r.name + ' — ' + r.desc, state.rod === r.id, null, () => { if (!idle) return; state.rod = r.id; save(); renderBag(); }));
+    else if (bagTab === 'bait') D.BAITS.filter(b => b.kind === 'bait' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '（対応サイズ ' + b.size + '）— ' + b.desc, state.bait === b.id, null, () => { if (idle) setBait(b.id); renderBag(); }));
+    else if (bagTab === 'lure') D.BAITS.filter(b => b.kind === 'lure' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '（対応サイズ ' + b.size + '）', state.bait === b.id, b.hex, () => { if (idle) setBait(b.id); renderBag(); }));
+    else {
+      if (!state.cooler.length) body.textContent = 'クーラーは空です。';
+      const by = {}; state.cooler.forEach(c => { (by[c.id] = by[c.id] || []).push(c.size); });
+      Object.keys(by).forEach(id => { const f = C.byId(D.FISH, id), d = document.createElement('div'); d.className = 'card'; d.textContent = f.name + ' × ' + by[id].length + '（' + by[id].map(s => s + 'cm').join('、') + '）'; body.appendChild(d); });
+    }
+    if (!body.children.length) body.textContent = 'まだ持っていません。';
+    if (!idle && bagTab !== 'fish') { const n = document.createElement('p'); n.textContent = '※ 釣り中は持ち替えられません'; body.prepend(n); }
+  }
+  $('btn-bag').onclick = () => { if (!paused()) { renderBag(); $('bag-overlay').hidden = false; } };
+  $('btn-bag-close').onclick = () => { $('bag-overlay').hidden = true; };
   function openMenu(tab, shopMode) {
     if (!$('banner').hidden) return; renderAll(); $('tab-btn-shop').hidden = !shopMode;
     const t = tab || 'equip'; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x.dataset.tab === t));

@@ -13,6 +13,7 @@
   <canvas id="minimap" width="132" height="92" title="タップで地図（M）"></canvas>
   <div id="hud">
     <span id="area"></span><span id="datetime"></span><span id="env"></span><span id="coins"></span><span id="cooler"></span><span id="progress"></span>
+    <button id="btn-bag" aria-label="バッグ">🎒</button>
     <button id="btn-menu">メニュー</button>
   </div>
   <div id="event-hud" hidden></div>
@@ -70,6 +71,15 @@
       <div id="map-tabs"></div>
       <canvas id="map-canvas"></canvas>
       <div id="wp-list"></div>
+    </div>
+  </div>
+
+  <div id="bag-overlay" class="overlay" hidden>
+    <div class="panel">
+      <button id="btn-bag-close" aria-label="とじる">×</button>
+      <h2>🎒 バッグ</h2>
+      <div id="bag-tabs"></div>
+      <div id="bag-body"></div>
     </div>
   </div>
 
