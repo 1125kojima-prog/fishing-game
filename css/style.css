@@ -391,3 +391,14 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 #btn-strike.bite { animation: strikepulse .25s infinite alternate; }
 @keyframes strikepulse { from { transform: scale(1); } to { transform: scale(1.12); } }
 @media (max-height: 460px) { #btn-strike { bottom: 130px; padding: 10px 16px; font-size: 18px; } }
+
+/* スマホの横画面: 売る画面は左に魚、右に値段とボタンを並べて、「次へ」が画面の下に隠れないようにする */
+@media (max-height: 460px) {
+  #sell-panel { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto 1fr; gap: 4px 14px; width: min(94vw, 700px); padding: 8px 14px; align-items: center; overflow-y: auto; }
+  #sell-panel h2 { grid-column: 1 / -1; margin: 0; font-size: 15px; }
+  #sell-stage { grid-column: 1; grid-row: 2 / span 3; height: 190px; }
+  #sell-info { grid-column: 2; grid-row: 2; margin: 0; min-height: 0; } #sell-price { font-size: 22px; }
+  #sell-count { grid-column: 2; grid-row: 3; margin: 0; }
+  #sell-btns { grid-column: 2; grid-row: 4; align-self: start; }
+  #btn-sell-next { padding: 8px 28px; font-size: 17px; } .sell-sub { padding: 6px 10px; font-size: 13px; }
+}
