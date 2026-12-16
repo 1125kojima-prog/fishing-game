@@ -196,6 +196,16 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   // 古いセーブ（worldRank なし）は、いまのランクまで試験なしで
   assert(Math.ceil(C.anglerRank(Object.assign(C.newState(), { worldRank: 12, bonusExp: 2400 })).rank / 5) === 2, '古いセーブの世界ランクの計算（10→2）'); }
 
+// 登場人物からの依頼（1人1回）
+{ const Q = require('./js/quest.js'); const s = C.newState();
+  Q.NPCS.forEach(n => { const f = D.FISH.find(x => x.id === n.fish); assert(f && f.locs.includes(n.loc) && C.areaRank(n.area) >= 1 && n.area === n.loc && D.BAITS.some(b => b.id === n.bait[0]) && (n.type === 'count' || (n.minSize > f.size[0] && n.minSize < f.size[1])), '依頼人のデータ ' + n.id); });
+  assert(Q.npcAvailable(s).map(n => n.id).join() === 'miyo', '最初は砂浜のミヨさんだけ'); assert(!Q.acceptNpc(s, 'gen'), '行けないエリアの人からは受けられない');
+  assert(Q.acceptNpc(s, 'miyo') && !Q.acceptNpc(s, 'miyo'), '受ける（二重には受けない）'); const aji = D.FISH.find(f => f.id === 'aji'); s.quests = [{ type: 'count', fish: 'none', loc: 'none', n: 1, got: 0, done: true }]; s.questDay = s.day;
+  Q.onCatch(s, aji, 20, 'harbor'); assert(s.npc.miyo.got === 0, '場所が違うと数えない'); Q.onCatch(s, aji, 20, 'sand'); Q.onCatch(s, aji, 20, 'sand'); assert(s.npc.miyo.got === 2 && s.coins === 0, '3匹未満では未達成');
+  const o = Q.onCatch(s, aji, 20, 'sand'); assert(o.npcDone.length === 1 && s.coins === 200 && s.bonusExp === 60 && C.baitLeft(s, 'okiami') === 20 && s.npc.miyo.status === 'done', '達成で報酬（コイン・経験値・餌）');
+  assert(Q.onCatch(s, aji, 20, 'sand').npcDone.length === 0 && s.coins === 200, '二度はもらえない');
+  const big = C.newState(); big.worldRank = 12; big.bonusExp = 2400; assert(['miyo', 'gen', 'yuki'].every((id, i) => i < 2 ? Q.npcAvailable(big).some(n => n.id === id) : true) && !Q.npcAvailable(big).some(n => n.id === 'touma'), 'ランクでエリアが開くと依頼人も増える'); }
+
 // 餌は有限（ミミズ・ルアー以外）。1種類999個まで、釣れるたびに1個減る
 { const s = C.newState(); s.coins = 100000;
   assert(C.baitLeft(s, 'mimizu') === Infinity && C.baitLeft(s, 'spoon') === Infinity && !C.finiteBait(D.BAITS.find(b => b.id === 'spoon')), 'ミミズとルアーは無限');

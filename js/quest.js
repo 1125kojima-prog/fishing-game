@@ -66,6 +66,29 @@
   function startExam(s, rng = Math.random) { if (!examWaiting(s)) return null; s.exam = rollExam(s, rng); s.examNote = null; return s.exam; }
   const describeExam = e => `${byLoc(e.loc).name}で${fishOf(e).name}を${e.minSize}cm以上で1匹釣る（今日のうちに）`;
 
+  // ---- 登場人物からの依頼（1人1回・期限なし）。受けると進みを数え、達成で報酬（コイン・経験値・餌）----
+  const NPCS = [
+    { id: 'miyo', name: 'ミヨばあちゃん', area: 'sand', type: 'count', fish: 'aji', loc: 'sand', n: 3, coins: 200, exp: 60, bait: ['okiami', 20],
+      ask: 'ねえ、今夜の煮つけにマアジが食べたいんだよ。浜で3匹、釣ってきてくれんかね。', thanks: 'まあ立派なアジだこと！ ありがとうね。これは餌のお礼だよ。' },
+    { id: 'gen', name: '漁師のゲンさん', area: 'harbor', type: 'size', fish: 'suzuki', loc: 'harbor', minSize: 55, coins: 700, exp: 160, bait: ['aoimushi', 30],
+      ask: '港のヌシみたいなスズキがいるんだ。55cm以上のやつを1匹、見せてくれ。', thanks: 'おお、でかい！ 腕を上げたな。若いのに大したもんだ。' },
+    { id: 'yuki', name: '山小屋のユキ', area: 'stream', type: 'count', fish: 'iwana', loc: 'stream', n: 2, coins: 500, exp: 140, bait: ['zarigani', 15],
+      ask: '渓流のイワナで塩焼きをしたいの。2匹お願いできる？ 冷たい水に気をつけてね。', thanks: 'わあ、きれいなイワナ！ 今夜は塩焼きね。ありがとう！' },
+    { id: 'touma', name: '研究者のトウマ', area: 'biglake', type: 'size', fish: 'nijimasu', loc: 'biglake', minSize: 48, coins: 900, exp: 250, bait: ['ebi', 20],
+      ask: '湖のニジマスの成長を調べているんだ。48cm以上の個体を1匹、記録させてほしい。', thanks: '素晴らしい…！ 立派な個体だ。貴重なデータになるよ。' },
+  ];
+  const npcStatus = (s, id) => (s.npc && s.npc[id]) || null;
+  const npcAvailable = s => NPCS.filter(n => !npcStatus(s, n.id) && C.areaUnlocked(s, n.area));
+  const npcDescribe = n => n.type === 'count' ? `${byLoc(n.loc).name}で${D.FISH.find(f => f.id === n.fish).name}を${n.n}匹` : `${byLoc(n.loc).name}で${D.FISH.find(f => f.id === n.fish).name}を${n.minSize}cm以上で1匹`;
+  function acceptNpc(s, id) { const n = NPCS.find(x => x.id === id); if (!n || npcStatus(s, id) || !C.areaUnlocked(s, n.area)) return false; s.npc = s.npc || {}; s.npc[id] = { status: 'active', got: 0 }; return true; }
+  function npcCatch(s, fish, size, loc) {
+    const done = [];
+    NPCS.forEach(n => { const st = npcStatus(s, n.id); if (!st || st.status !== 'active' || fish.id !== n.fish || loc !== n.loc) return;
+      if (n.type === 'size' && size < n.minSize) return; st.got++;
+      if (st.got >= (n.n || 1)) { st.status = 'done'; s.coins += n.coins; s.bonusExp += n.exp; if (n.bait) { const b = n.bait; s.baitCount = s.baitCount || {}; s.baitCount[b[0]] = Math.min(C.BAIT_MAX, (s.baitCount[b[0]] || 0) + b[1]); if (!s.ownedBaits.includes(b[0])) s.ownedBaits.push(b[0]); } done.push(n); } });
+    return done;
+  }
+
   // 今日の依頼がなければ出す（古いセーブ・初回起動・朝）
   function ensure(s, rng = Math.random) {
     if (s.exam && s.exam.day !== s.day) { s.exam = null; s.examNote = '昇格試験は時間切れでした。経験値はそのままなので、もう一度受けられます'; }
@@ -118,12 +141,12 @@
 
   // 釣れたあとに呼ぶ。達成した依頼とランクアップを返す
   function onCatch(s, fish, size, loc) {
-    ensure(s); const done = []; let exam = null;
+    ensure(s); const done = []; let exam = null; const npcDone = npcCatch(s, fish, size, loc);
     if (s.exam && fish.id === s.exam.fish && size >= s.exam.minSize && loc === s.exam.loc) { exam = s.exam; s.exam = null; s.worldRank = (s.worldRank || 1) + 1; s.examNote = null; }   // 合格
     s.quests.forEach(q => { if (q.done || !matches(q, fish, size, loc)) return; q.got++; if (q.got >= q.n) { q.done = true; s.coins += q.coins; s.bonusExp += q.exp; done.push(q); } });
-    return { done, exam, rankUp: checkRank(s) };
+    return { done, exam, npcDone, rankUp: checkRank(s) };
   }
 
-  root.GameQuest = { rollQuests, rollExam, startExam, examWaiting, describeExam, shareOf, rarityShare, sizeShare, BUDGET, ensure, checkRank, describe, onCatch, rankReq, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, RANK_REQ, COUNT };
+  root.GameQuest = { NPCS, npcAvailable, npcStatus, npcDescribe, acceptNpc, rollQuests, rollExam, startExam, examWaiting, describeExam, shareOf, rarityShare, sizeShare, BUDGET, ensure, checkRank, describe, onCatch, rankReq, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, RANK_REQ, COUNT };
   if (typeof module !== 'undefined') module.exports = root.GameQuest;
 })(typeof window !== 'undefined' ? window : globalThis);

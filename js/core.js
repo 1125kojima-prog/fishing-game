@@ -23,6 +23,7 @@
       book: {}, // fishId -> { count, maxSize }
       worldRank: 1,   // 世界ランク。昇格試験に合格すると+1。釣り人ランクは 5×世界ランク までしか上がれない
       exam: null, examNote: null,   // 受けている昇格試験（js/quest.js）／前回の結果のひとこと
+      npc: {},   // 登場人物からの依頼 id -> { status: 'active'|'done', got }（js/quest.js）
       baitCount: {},   // 餌の残り（ミミズ・ルアー以外は有限。1種類 BAIT_MAX 個まで）
       quests: [], questDay: 0, bonusExp: 0, rankSeen: null,   // rankSeen: 最後に知らせたランク（null は未設定。js/quest.js の checkRank が今のランクを入れる）
    // 今日の依頼（js/quest.js）／依頼でもらった経験値
