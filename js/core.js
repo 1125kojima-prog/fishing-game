@@ -92,6 +92,7 @@
   const BIKE_PRICE = 500 * D.PRICE_SCALE;
   function buyBike(s) { if (s.ownedBike || s.coins < BIKE_PRICE) return false; s.coins -= BIKE_PRICE; s.ownedBike = true; return true; }
   const RANK_REQ = { epic: 10, legendary: 20 };
+  const rankReq = item => (item && RANK_REQ[item.rarity]) || 0;   // 道具を買えるようになる釣り人ランク
   // エリアは釣り人ランクが上がるごとに1つずつ解放（5ランクにつき1つ）。最初は砂浜（ホテルのあるエリア）
   const AREA_RANK = { sand: 1, harbor: 5, stream: 10, biglake: 15, rocks: 20, tropical: 25, amazon: 30 };
   const areaRank = id => AREA_RANK[id] || 1;
@@ -126,7 +127,7 @@
     const item = byId(kind === 'rod' ? D.RODS : kind === 'reel' ? D.REELS : D.BAITS, id);
     const owned = kind === 'rod' ? s.ownedRods : kind === 'reel' ? s.ownedReels : s.ownedBaits;
     if (!item || owned.includes(id) || finiteBait(item)) return false;   // 有限の餌は buyBait で買う
-    if (kind !== 'bait' && anglerRank(s).rank < (RANK_REQ[item.rarity] || 0)) return false;   // エピックはランク10、伝説はランク20から
+    if (kind !== 'bait' && anglerRank(s).rank < rankReq(item)) return false;   // エピックはランク10、伝説はランク20から
     if (s.coins < item.price) return false;
     s.coins -= item.price; owned.push(id);
     return true;
@@ -183,7 +184,7 @@
     return { rank, exp, cur: Math.min(exp - base, rankNeed(rank)), next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX, waiting, world: Math.max(1, state.worldRank || 1), cap };
   }
 
-  root.GameCore = { anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
+  root.GameCore = { rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
     BOAT_PRICE, buyBoat, BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);

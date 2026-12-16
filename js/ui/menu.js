@@ -108,7 +108,7 @@
         const stat = kind === 'rod' ? `パワー ${'▮'.repeat(it.power)}${it.rarity !== 'common' ? '・大物ファイト ' + '★'.repeat({ uncommon: 1, rare: 2, epic: 3, legendary: 4 }[it.rarity]) : ''}` : kind === 'reel' ? `巻き ${Math.round(it.gear * 100)}%${it.drag ? '・切れにくさ +' + Math.round(it.drag * 100) + '%' : ''}` : '対応サイズ ' + it.size;
         d.innerHTML = `<div class="si-icon">${icon}</div><div class="si-text"><div class="si-name">[${kind === 'rod' ? '竿' : kind === 'reel' ? 'リール' : '餌'}] ${it.name} ${it.rarity ? rarBadge(it.rarity) : ''}</div><div class="si-desc">${stat} — ${it.desc}</div></div>`;
         const b = document.createElement('button'); b.textContent = owned ? '所持済み' : it.price + 'コイン';
-        const need = kind === 'bait' ? 0 : Q.rankReq(it), lock = !owned && C.anglerRank(state).rank < need; if (lock) b.textContent = `ランク${need}から`;
+        const need = kind === 'bait' ? 0 : C.rankReq(it), lock = !owned && C.anglerRank(state).rank < need; if (lock) b.textContent = `ランク${need}から`;
         b.disabled = owned || lock || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { if (kind === 'reel') state.reel = it.id; if (kind === 'rod') state.rod = it.id; Sfx.coin(); bought(); } };
         d.appendChild(b); $('shop-list').appendChild(d);
       }));
