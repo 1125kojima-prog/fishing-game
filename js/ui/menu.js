@@ -35,7 +35,7 @@
       rows.forEach(([kind, icon, name, desc, tab]) => {
         const d = document.createElement('div'); d.className = 'eq-card';
         d.innerHTML = `<div class="eq-kind">${kind}</div><div class="eq-icon">${icon}</div><div class="eq-text"><b>${name}</b><small>${desc}</small></div>`;
-        const b = document.createElement('button'); b.textContent = 'かえる'; b.onclick = () => { $('menu').hidden = true; openBag(tab); }; d.appendChild(b); body.appendChild(d);
+        const b = document.createElement('button'); b.textContent = 'かえる'; b.onclick = () => { $('menu').hidden = true; openBag(tab, 'equip'); }; d.appendChild(b); body.appendChild(d);
       });
     }
 
@@ -129,7 +129,7 @@
       const item = (text, equipped, chip, onclick, icon, rar) => { const b = document.createElement('button'); b.className = 'bag-item' + (equipped ? ' equipped' : '') + (rar ? ' r-' + rar : '');
         if (icon) { const s = document.createElement('span'); s.className = 'si-icon'; s.innerHTML = icon; b.appendChild(s); }
         else if (chip) { const c = document.createElement('span'); c.className = 'bag-chip'; c.style.background = chip; b.appendChild(c); }
-        const t = document.createElement('span'); t.className = 'bi-text'; t.innerHTML = (rar ? text.replace(/(<br>|$)/, ' ' + rarBadge(rar) + '$1') : text) + (equipped ? '　<b class="eq">装備中</b>' : ''); b.appendChild(t); b.onclick = onclick; body.appendChild(b); };
+        const t = document.createElement('span'); t.className = 'bi-text'; t.innerHTML = (rar ? text.replace(/(<br>|$)/, ' ' + rarBadge(rar) + '$1') : text) + (equipped ? '　<b class="eq">装備中</b>' : ''); b.appendChild(t); b.onclick = () => { onclick(); picked(); }; body.appendChild(b); };
       if (bagTab === 'rod') D.RODS.filter(r => state.ownedRods.includes(r.id)).forEach(r => item(r.name + '<br><small>パワー ' + '▮'.repeat(r.power) + ' — ' + r.desc + '</small>', state.rod === r.id, null, () => { if (!free) return; state.rod = r.id; app.save(); renderBag(); }, Ic.rod(r), r.rarity));
       else if (bagTab === 'reel') D.REELS.filter(r => state.ownedReels.includes(r.id)).forEach(r => item(r.name + '<br><small>巻き ' + Math.round(r.gear * 100) + '%' + (r.drag ? '・切れにくさ +' + Math.round(r.drag * 100) + '%' : '') + ' — ' + r.desc + '</small>', state.reel === r.id, null, () => { if (!free) return; state.reel = r.id; app.save(); renderBag(); }, Ic.reel(r), r.rarity));
       else if (bagTab === 'bait') D.BAITS.filter(b => b.kind === 'bait' && C.baitUsable(state, b.id)).forEach(b => item(b.name + (C.finiteBait(b) ? '　<b>×' + C.baitLeft(state, b.id) + '</b>' : '') + '<br><small>対応サイズ ' + b.size + ' — ' + b.desc + '</small>', state.bait === b.id, null, () => { if (free) setBait(b.id); renderBag(); }, Ic.bait(b.id)));
@@ -147,9 +147,14 @@
       if (!free && bagTab !== 'fish') { const n = document.createElement('p'); n.textContent = '※ 釣り中は持ち替えられません'; body.prepend(n); }
     }
     // tab を指定するとそのタブで開く（クローゼット → 'wear'）
-    function openBag(tab) { if (tab) bagTab = tab; renderBag(); $('bag-overlay').hidden = false; }
+    // from: メニューから開いたとき、閉じたらメニューに戻る（'equip'＝そうび画面 / 'hub'＝メニューの最初）
+    let returnTo = null;
+    function openBag(tab, from) { if (tab) bagTab = tab; returnTo = from || null; renderBag(); $('bag-overlay').hidden = false; }
+    function backToMenu() { const to = returnTo; returnTo = null; $('bag-overlay').hidden = true; if (to) openMenu(to === 'equip' ? 'equip' : undefined); }
+    // そうび画面の「かえる」から開いて1つ選んだら、すぐそうび画面に戻る（服は何枚か選ぶので、閉じたときに戻る）
+    function picked() { if (returnTo === 'equip' && bagTab !== 'wear' && bagTab !== 'fish' && idle()) backToMenu(); }
     $('btn-bag').onclick = () => { if (!app.paused()) openBag(); };
-    $('btn-bag-close').onclick = () => { $('bag-overlay').hidden = true; };
+    $('btn-bag-close').onclick = () => backToMenu();
 
     // ---------- メニュー（プロフィール＋タイル）----------
     const MI = root.GameUI.menuIcons, panel = $('menu-panel');
@@ -175,8 +180,8 @@
     const close = () => { $('menu').hidden = true; };
     // タイル: view は同じ枠の中で開く、go は別の画面へ
     const TILES = [
-      ['equip', 'そうび', { view: 'equip' }], ['book', '魚図鑑', { view: 'book' }], ['bag', 'バッグ', { go: () => openBag() }], ['wear', '着がえ', { go: () => openBag('wear') }],
-      ['map', '地図', { go: () => app.openMap() }], ['cooler', 'クーラー', { go: () => openBag('fish') }], ['records', '釣り記録', { view: 'records' }], ['help', '遊び方', { view: 'help' }],
+      ['equip', 'そうび', { view: 'equip' }], ['book', '魚図鑑', { view: 'book' }], ['bag', 'バッグ', { go: () => openBag(null, 'hub') }], ['wear', '着がえ', { go: () => openBag('wear', 'hub') }],
+      ['map', '地図', { go: () => app.openMap() }], ['cooler', 'クーラー', { go: () => openBag('fish', 'hub') }], ['records', '釣り記録', { view: 'records' }], ['help', '遊び方', { view: 'help' }],
     ];
     TILES.forEach(([id, label, t]) => {
       const b = document.createElement('button'); b.className = 'tile'; b.id = 'tile-' + id; b.innerHTML = `${MI.ICON[id]}<span>${label}</span>`;
