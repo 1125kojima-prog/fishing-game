@@ -1,0 +1,7 @@
+// 画面テストをまとめて実行: node tests/e2e/run.js（または npm run e2e）。1つだけなら node tests/e2e/run.js ui
+const all = { 'fishing-night': require('./fishing-night'), 'night-save': require('./night-save'), ui: require('./ui'), 'menu-town': require('./menu-town') };
+(async () => {
+  const pick = process.argv.slice(2), names = pick.length ? pick : Object.keys(all);
+  for (const n of names) { if (!all[n]) { console.error('ない: ' + n); process.exitCode = 1; continue; } await all[n](); }
+  if (process.exitCode) console.error('画面テストに失敗あり'); else console.log('e2e ALL OK');
+})();
