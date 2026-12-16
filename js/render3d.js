@@ -15,26 +15,26 @@
   const hash = (x, y, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
   // ---- 配色（エリアの theme で上書き）----
-  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', f: '#4aa3e0', x: '#3d8fae', y: '#5fb0c8', a: '#f3e2b0', d: '#d9a86a', q: '#9a9da8', c: '#cfd2d6', tree: 'round' };
+  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', f: '#4aa3e0', x: '#3d8fae', y: '#5fb0c8', a: '#f3e2b0', d: '#d9a86a', q: '#9a9da8', c: '#cfd2d6' };
   // ===== エリアごとの雰囲気（空・霧・地面・水・木・小物・生きもの）=====
   // theme は world.js の配色より優先。sky は昼の空をその色へ k だけ寄せる。treeProp は木の一部を別の物（岩・コンテナなど）に置きかえる
   const ATMOS = {
     stream:   { theme: { grass: ['#86cf7a'], r: '#4fc0c8', p: '#3fb0c4', q: '#8a9a8c' }, sky: { top: 0x3f9ae6, hor: 0xd8f4ff, k: 0.3 }, fog: [26, 90],
-      tree: 'round', treeC: [0x4f9a58, 0x3f8a4c, 0x6aae5a], treeProp: { kind: 'boulder', rate: 0.18 }, reeds: true, flowers: [0xffffff, 0xffe066, 0xc9a7ff], fx: 'fireflies' },
+      treeProp: { kind: 'boulder', rate: 0.18 }, reeds: true, flowers: [0xffffff, 0xffe066, 0xc9a7ff], fx: 'fireflies' },
     biglake:  { theme: { grass: ['#a3b896'], a: '#d8d2c2', k: '#2a6a96', d: '#a8865a', q: '#8d96a0' }, sky: { top: 0x86a8c8, hor: 0xeaf0f4, k: 0.55 }, fog: [16, 62], sunTint: 0xdfe8ff,
-      tree: 'pine', treeC: [0x2c5e4a, 0x346b52, 0x2a5545], snow: true, treeProp: { kind: 'snowrock', rate: 0.08 }, reeds: true, flowers: [0xffffff, 0xcfe0ff], flowerRate: 0.015, tuftHue: 0.17, fx: 'snow' },
+      snow: true, treeProp: { kind: 'snowrock', rate: 0.08 }, reeds: true, flowers: [0xffffff, 0xcfe0ff], flowerRate: 0.015, tuftHue: 0.17, fx: 'snow' },
     amazon:   { theme: { grass: ['#5aa860'], r: '#8f7a46', a: '#b89a6a' }, sky: { top: 0x6fa888, hor: 0xeef2c8, k: 0.42 }, fog: [12, 52], murk: 0.85, sunTint: 0xfff2c0,
-      tree: 'jungle', treeC: [0x2a6e3c, 0x1f5c32, 0x3a8a40], treeProp: { kind: 'bigtree', rate: 0.05 }, ferns: true, flowers: [0xff4a3a, 0xff9a2a, 0xffd23a, 0xd84aff], flowerRate: 0.07, tuftHue: 0.3, fx: 'fireflies', fireflyDay: true },
+      ferns: true, flowers: [0xff4a3a, 0xff9a2a, 0xffd23a, 0xd84aff], flowerRate: 0.07, tuftHue: 0.3, fx: 'fireflies', fireflyDay: true },
     sand:     { theme: { grass: ['#a8d88a'], a: '#fbeccc', s: '#3cc8c8', f: '#2aa6d0', o: '#1f7fc4' }, sky: { top: 0x2f8ee8, hor: 0xd6f6ff, k: 0.35 }, fog: [30, 100],
-      tree: 'beachpine', treeC: [0x3f7f4a, 0x356f40], parasols: 0.0035, shells: true, fx: 'gulls' },
+      parasols: 0.0035, shells: true, fx: 'gulls' },
     tropical: { theme: { grass: ['#b9e6a1'], a: '#fff8e6', w: '#4ff0dc', m: '#16acd0' }, sky: { top: 0x1f86ec, hor: 0xc4f6ff, k: 0.45 }, fog: [32, 110], sunTint: 0xfff6dc,
-      tree: 'palm', treeC: [0x3fae5a, 0x57c46a, 0x2f9e4a], parasols: 0.006, shells: true, flowers: [0xff3a6a, 0xff7ab0, 0xffd23a], flowerRate: 0.08, fx: 'gulls' },
+      parasols: 0.006, shells: true, flowers: [0xff3a6a, 0xff7ab0, 0xffd23a], flowerRate: 0.08, fx: 'gulls' },
     rocks:    { theme: { grass: ['#8aa880'], q: '#5e6370', x: '#1f5a82', a: '#cfc6b0' }, sky: { top: 0x6a92bc, hor: 0xdce6ee, k: 0.45 }, fog: [18, 72],
-      tree: 'pine', treeC: [0x2f6a4c, 0x3a7a56], treeProp: { kind: 'crag', rate: 0.35 }, lighthouse: true, flowerRate: 0.02, fx: 'gulls' },
+      treeProp: { kind: 'crag', rate: 0.35 }, lighthouse: true, flowerRate: 0.02, fx: 'gulls' },
     harbor:   { theme: { grass: ['#a8c98a'], c: '#c4c7cc', y: '#3a8890', d: '#b0905e' }, sky: { top: 0x5a9ade, hor: 0xf6e8d8, k: 0.25 }, fog: [22, 85], murk: 0.45,
-      tree: 'round', treeC: [0x4f9a58, 0x5aa860], treeProp: { kind: 'containers', rate: 0.6 }, harborProps: true, flowerRate: 0.025, fx: 'gulls' },
+      treeProp: { kind: 'containers', rate: 0.6 }, harborProps: true, flowerRate: 0.025, fx: 'gulls' },
   };
-  const th = (area, k) => { const a = ATMOS[area.id]; return (a && (k === 'tree' ? a.tree : a.theme[k])) || (area.theme && area.theme[k]) || DEF[k]; };
+  const th = (area, k) => { const a = ATMOS[area.id]; return (a && a.theme[k]) || (area.theme && area.theme[k]) || DEF[k]; };
 
   // ---- トゥーン用マテリアル ----
   const toonGrad = (() => { const t = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
@@ -189,6 +189,19 @@
       modelCache[key] = g;
     }
     return modelCache[key].clone();
+  }
+  // 木は1本を1回の描画にまとめる（色は頂点に持たせる）。fade は近くの木だけに使う、見通し用の重いほう
+  const treeCache = {};
+  function treeModel(name) {
+    if (treeCache[name]) return treeCache[name];
+    const pos = [], nor = [], colors = [], index = [], col = new THREE.Color();
+    model(name).children.forEach(m => { const g = m.geometry, base = pos.length / 3, p = g.attributes.position, n = g.attributes.normal; col.copy(m.material.color);
+      for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); colors.push(col.r, col.g, col.b); }
+      for (let i = 0; i < g.index.count; i++) index.push(base + g.index.getX(i)); });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); geo.setIndex(index);
+    const mat = () => toon(0xffffff, { vertexColors: true, side: /tropical|amazon_b/.test(name) ? THREE.DoubleSide : THREE.FrontSide });   // ヤシの葉は裏からも見える
+    return (treeCache[name] = { geo, plain: mat(), fade: nearFade(mat(), -999, 2.4) });
   }
   // 建物（外観）。敷地 h の中央に置く（正面は +z）
   function placeBuilding(group, h, name) { const g = model(name); g.position.set(h.c + h.w / 2, 0, h.r + h.h / 2); group.add(g); }
@@ -428,11 +441,6 @@
         const cols = [0xd8503a, 0x2f7fd0, 0x3aa86a, 0xf2a83a, 0x8a5ad0], n = 1 + Math.floor(h * 2.5);
         for (let i = 0; i < n; i++) { const b = part(new THREE.BoxGeometry(0.95, 0.8, 1.9), cols[Math.floor(hash(c, r, 80 + i) * cols.length)], { ol: 1.03 }); b.position.set(0, 0.4 + i * 0.82, 0); g.add(b);
           const rib = part(new THREE.BoxGeometry(0.97, 0.06, 1.92), 0xffffff, { outline: false }); rib.position.set(0, 0.62 + i * 0.82, 0); rib.scale.set(1, 1, 1); rib.children[0].material.opacity = 0.3; rib.children[0].material.transparent = true; g.add(rib); }
-      } else if (k === 'bigtree') {   // 板根のある巨木
-        const trunk = part(new THREE.CylinderGeometry(0.35, 0.6, 3.6, 8), 0x7a5a3a); trunk.position.y = 1.8; g.add(trunk);
-        for (let i = 0; i < 4; i++) { const root = part(new THREE.BoxGeometry(0.12, 0.8, 0.9), 0x6a4a2e); root.rotation.y = i * Math.PI / 2 + 0.4; root.position.set(Math.sin(i * Math.PI / 2 + 0.4) * 0.45, 0.4, Math.cos(i * Math.PI / 2 + 0.4) * 0.45); g.add(root); }
-        [[0, 4.1, 0, 1.6], [0.9, 3.6, 0.4, 1.1], [-0.8, 3.7, -0.3, 1.2]].forEach(([x, y, z, s]) => { const cr = part(new THREE.IcosahedronGeometry(s, 1), 0x24663a); cr.position.set(x, y, z); cr.scale.y = 0.6; g.add(cr); });
-        const vine = part(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 4), 0x3a7a3a, { outline: false }); vine.position.set(0.9, 2.4, 0.4); g.add(vine);
       }
       put(g, c, r, h * 6.28);
     });
@@ -557,36 +565,16 @@
       if (tf.length) { const g2 = new THREE.ConeGeometry(0.045, 0.2, 4); g2.translate(0, 0.1, 0); const im = new THREE.InstancedMesh(g2, toon(0xffffff), tf.length * 3); let k = 0;
         tf.forEach(([x, z, h]) => { for (let j = 0; j < 3; j++) { dm.position.set(x + (j - 1) * 0.07, 0, z + (j === 1 ? 0.05 : -0.03)); dm.rotation.set((j - 1) * 0.25, j, (1 - j) * 0.2); dm.scale.setScalar(0.8 + h * 0.8); dm.updateMatrix(); im.setMatrixAt(k, dm.matrix); im.setColorAt(k, new THREE.Color().setHSL((atm.tuftHue || 0.27) + h * 0.06, atm.snow ? 0.3 : 0.55, 0.42 + h * 0.1)); k++; } }); dm.rotation.set(0, 0, 0); group.add(im); } }
 
-    // 木（インスタンス描画）
-    const style = th(area, 'tree'), n = trees.length;
-    if (n) {
-      if (style === 'pine') { /* 針葉樹は円錐 */ }
-      // 実物に近い高さ（丸い木 約6〜9m、針葉樹 約10〜15m、ヤシ 約6〜8m）。幹は太くしすぎない
-      const TREE_K = { pine: 5, palm: 4, jungle: 5, beachpine: 4 }[style] || 4.5;
-      const dm = new THREE.Object3D(), tr = style === 'palm' ? [0.07, 1.5] : style === 'jungle' ? [0.11, 1.1] : [0.09, 0.7];
-      const trunkG = new THREE.CylinderGeometry(tr[0] * 0.8, tr[0], tr[1], 6); trunkG.translate(0, tr[1] / 2, 0);
-      const crownG = style === 'beachpine' ? new THREE.SphereGeometry(0.6, 8, 5) : style === 'pine' ? new THREE.ConeGeometry(0.42, 1.3, 7) : style === 'palm' ? new THREE.SphereGeometry(0.62, 8, 5) : style === 'jungle' ? new THREE.IcosahedronGeometry(0.78, 1) : new THREE.SphereGeometry(0.5, 8, 6);
-      const trunk = new THREE.InstancedMesh(trunkG, nearFade(toon(0x8a5a2b)), n), crown = new THREE.InstancedMesh(crownG, nearFade(toon(0xffffff)), n);
-      const green = atm.treeC || (style === 'pine' ? [0x2f7a52, 0x3b8c5e] : style === 'palm' ? [0x3fae5a, 0x57c46a] : style === 'jungle' ? [0x2f7f45, 0x256a3a] : [0x4f9a58, 0x62b56a]);
-      const snowCap = atm.snow && style === 'pine' ? new THREE.InstancedMesh(new THREE.ConeGeometry(0.26, 0.5, 7), nearFade(toon(0xf4f8ff)), n) : null;
-      trees.forEach(([c, r], i) => {
-        const s = (0.85 + hash(c, r, 3) * 0.5) * TREE_K, ry = hash(c, r, 4) * 6.28;
-        dm.position.set(c + 0.5 + (hash(c, r, 6) - 0.5) * 0.3, 0, r + 0.5 + (hash(c, r, 7) - 0.5) * 0.3); dm.rotation.set(0, ry, 0); dm.scale.setScalar(s); dm.updateMatrix(); trunk.setMatrixAt(i, dm.matrix);
-        dm.position.y = tr[1] + (style === 'pine' ? 0.55 : style === 'palm' ? 0.05 : 0.2) * s; if (style === 'palm') dm.scale.set(s, s * 0.4, s); dm.updateMatrix(); crown.setMatrixAt(i, dm.matrix);
-        if (style === 'beachpine') { dm.scale.set(s * 1.3, s * 0.45, s * 1.3); dm.position.x += 0.25; dm.updateMatrix(); crown.setMatrixAt(i, dm.matrix); }
-        if (snowCap) { dm.position.y = tr[1] + 0.55 * s + 0.42 * s; dm.scale.setScalar(s); dm.updateMatrix(); snowCap.setMatrixAt(i, dm.matrix); }
-        crown.setColorAt(i, new THREE.Color(green[Math.floor(hash(c, r, 8) * green.length)]));
-      });
-      if (style === 'palm') {   // ヤシは放射状に垂れた葉
-        crown.visible = false; const leafG = new THREE.ConeGeometry(0.17, 1.35, 4); leafG.translate(0, 0.675, 0); leafG.rotateX(Math.PI / 2); leafG.scale(1, 0.22, 1);
-        const leaves = new THREE.InstancedMesh(leafG, nearFade(toon(0xffffff)), n * 7);
-        trees.forEach(([c, r], i) => { const s = (0.85 + hash(c, r, 3) * 0.5) * TREE_K, ry = hash(c, r, 4) * 6.28;
-          for (let j = 0; j < 7; j++) { dm.position.set(c + 0.5 + (hash(c, r, 6) - 0.5) * 0.3, tr[1] * s, r + 0.5 + (hash(c, r, 7) - 0.5) * 0.3); dm.rotation.set(0.35 + (j % 2) * 0.25, ry + j * 0.9, 0, 'YXZ'); dm.scale.setScalar(s); dm.updateMatrix(); leaves.setMatrixAt(i * 7 + j, dm.matrix);
-            leaves.setColorAt(i * 7 + j, new THREE.Color(green[(i + j) % green.length])); } });
-        dm.rotation.set(0, 0, 0); group.add(leaves);
-        trunk.geometry.rotateZ(0.08); }
-      group.add(trunk, crown); if (snowCap) group.add(snowCap);
-    }
+    // 木: エリアごとの2種類（tools/blender_trees.py）をインスタンス描画。画面の外は描かないように 32 タイル四方で分ける
+    const chunks = new Map(), dm = new THREE.Object3D();
+    trees.forEach(([c, r]) => { const key = (hash(c, r, 8) < 0.5 ? 'a' : 'b') + ',' + (c >> 5) + ',' + (r >> 5); if (!chunks.has(key)) chunks.set(key, []); chunks.get(key).push([c, r]); });
+    group.userData.trees = [];
+    chunks.forEach((list, key) => { const tree = treeModel('tree_' + area.id + '_' + key[0]), geo = tree.geo.clone(), im = new THREE.InstancedMesh(geo, tree.plain, list.length);
+      list.forEach(([c, r], i) => { dm.position.set(c + 0.5 + (hash(c, r, 6) - 0.5) * 0.3, 0, r + 0.5 + (hash(c, r, 7) - 0.5) * 0.3); dm.rotation.set(0, hash(c, r, 4) * 6.28, 0); dm.scale.setScalar(0.85 + hash(c, r, 3) * 0.3); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); });
+      // 画面外の判定に使う球を、並べた木ぜんぶを包む大きさにする
+      const center = new V3((list[0][0] >> 5) * 32 + 16, 11, (list[0][1] >> 5) * 32 + 16);
+      geo.boundingSphere = new THREE.Sphere(center, 34);
+      group.userData.trees.push({ im, center, tree }); group.add(im); });
 
     if (swaps.length || atm.lighthouse || atm.reeds || atm.ferns || atm.shells || atm.parasols || atm.harborProps) buildProps(group, area, atm, swaps);
     // ホテル・掲示板（町）
@@ -992,6 +980,11 @@
     { const lh = view.group && view.group.userData.lighthouse; if (lh) { lh.userData.beam.rotation.y = t * 0.8; lh.userData.beam.visible = night || state.clock >= 17.5 || state.weather !== 'sunny'; }
       const lamps = view.group && view.group.userData.lamps; if (lamps) lamps.forEach(m => m.color.set(night || state.clock >= 17.5 ? 0xfff0b0 : 0xd8d8d0));
       const bts = view.group && view.group.userData.boats; if (bts) bts.forEach(b => { b.position.y = Math.sin(t * 1.2 + b.userData.bob) * 0.05; b.rotation.z = Math.sin(t * 0.9 + b.userData.bob) * 0.04; }); }
+    // 木: 霧の向こうは描かない。プレイヤーに近いかたまりだけ、見通し用の材質にする
+    (view.group && view.group.userData.trees || []).forEach(({ im, center, tree }) => {
+      const flat = (a) => Math.hypot(a.x - center.x, a.z - center.z);
+      im.visible = flat(camera.position) - 26 < scene.fog.far;
+      im.material = flat({ x: game.x * U, z: game.y * U }) < 34 ? tree.fade : tree.plain; });
     if (!indoor) clouds.forEach(c => { const u = c.userData; u.a += 0.004 * dt; c.position.set(camera.position.x + Math.cos(u.a) * u.d, camera.position.y + u.y - 6, camera.position.z + Math.sin(u.a) * u.d); c.material.opacity = state.weather === 'sunny' ? 0.92 : 1; c.material.color.copy(night ? new THREE.Color(0x44507a) : state.weather === 'rainy' ? new THREE.Color(0x8a94a2) : new THREE.Color(0xffffff)); c.visible = true; });
 
     seeThru.uPlayer.value.set(game.x * U, (game.big ? 1.0 : 0) + 1.0, game.y * U);   // 木の見通し用
