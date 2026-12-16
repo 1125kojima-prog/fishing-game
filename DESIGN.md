@@ -57,7 +57,7 @@ Three.js（`js/vendor/three.min.js`）。座標: 1タイル(32px)=3Dの1ユニ�
 | `#menu` | そうび・魚図鑑・道具ショップ |
 | `#banner` / `#result` | 夜のホテル演出／釣れたときのポップアップ |
 - レア度クラス: `.rarity-common / -uncommon / -rare / -legendary`
-- 売却画面の魚の絵は今、レア度で色分けした仮のSVG（`main.js` の `fishSvg()`）。魚イラストが出来たら `assets/fish/<id>.png`（`id` は `js/data.js`）に差し替える。
+- 売却画面の魚の絵は今、レア度で色分けした仮のSVG（`js/ui/common.js` の `fishSvg()`）。魚イラストが出来たら `assets/fish/<id>.png`（`id` は `js/data.js`）に差し替える。
 
 ## デザインしてほしいもの
 1. 全体のテーマ・配色・フォント・ボタン・HUD（アニメ調）。`css/style.css` は仮のレイアウト

@@ -28,7 +28,7 @@ https://1125kojima-prog.github.io/fishing-game/
 - 魚図鑑（40種）をコンプリートするのが目標
 
 ## 開発
-- `js/data.js` データ / `js/core.js` ロジック / `js/world.js` マップ / `js/fishing.js` 釣り / `js/tournament.js` 大会 / `js/player.js` プレイヤーの状態（乗り物・行動・歩きモーション） / `js/flow.js` 1日の流れ（夜の予告・猶予・自動保存） / `js/render3d.js` 3D描画（Three.js, js/vendor/） / `js/render.js` 地図の描画と2Dフォールバック / `js/main.js` 画面・入力
+- `js/data.js` データ / `js/core.js` ロジック / `js/world.js` マップ / `js/fishing.js` 釣り / `js/tournament.js` 大会 / `js/player.js` プレイヤーの状態（乗り物・行動・歩きモーション） / `js/flow.js` 1日の流れ（夜の予告・猶予・自動保存） / `js/render3d.js` 3D描画（Three.js, js/vendor/） / `js/render.js` 地図の描画と2Dフォールバック / `js/main.js` ゲームの進行とループ / `js/ui/` 画面（`hud` 上部表示・ボタン・見せびらかし・結果、`input` 操作、`sale` 売却、`bulletin` 掲示板、`map` 地図・ミニマップ、`menu` 装備・図鑑・ショップ・バッグ。共通部品は `common`）
 - テスト: `node test.js`
 - ブランチ: `develop` = 仕組み、`design` = 見た目（`DESIGN.md` 参照）
 
