@@ -29,7 +29,7 @@
   { const mc = $('minimap'); mc.width *= DPR; mc.height *= DPR; }   // 表示サイズは CSS（スマホでは小さく）
   function switchArea(id, x, y) {
     const a = Wd.areas[id]; game.area = a; game.boats = boatsOf(a); game.boat = null; game.big = false; game.riding = false; game.x = x; game.y = y;
-    game.fs.phase = 'idle'; game.fs.result = null; mini.base = null;
+    game.fs.phase = 'idle'; game.fs.result = null; game.moving = false; mini.base = null;
     renderHud();
   }
   { const h = Wd.areas.sand.home; switchArea('sand', h.x, h.y); game.face = { x: 0, y: -1 }; } // 砂浜のホテル前から始まる
@@ -616,10 +616,11 @@
     if (game.fs.phase === 'idle') game.reelV = 0;
     const ev = C.tick(state, dt); if (ev.slotChanged) { save(); if (state.ad) say('ホテルの掲示板に新しい広告が出た！', 5); }
     if (state.event) { Tn.tickBots(state.event, state.clock); if (state.clock >= state.event.end) finishEvent(); }
-    if (C.isNight(state)) { goToHotel(); return; }
+    if (C.isNight(state)) { game.moving = false; goToHotel(); game.moving = false; return; }
     if (game.showoff) { game.showoff.t += dt; if (game.showoff.t > 4.5) endShowoff(); game.moving = false; }
     else if (game.fs.phase === 'idle') move(dt);
     else {
+      game.moving = false; // 釣り中は歩きモーションを止める
       const v = reelSpeed(dt); game.reelV = v; F.update(game.fs, state, v, dt);
       if (game.fs.phase === 'fight' && sfxPhase === 'retrieve') Sfx.hit();
       game.reelAcc = (game.reelAcc || 0) + v * dt * 6; if (game.reelAcc > 1) { game.reelAcc = 0; Sfx.reel(v); }
