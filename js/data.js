@@ -512,7 +512,13 @@ manbou|マンボウ|Mola mola|offshore|legendary|150-330|ikagire|5|3000|N|S
   // お金の桁（2026-12: 船の1000万コインに合わせて、船以外の値段・売値をまとめて20倍にした）。ここで一度だけ掛ける
   const PRICE_SCALE = 20;
   [RODS, REELS, BAITS, CLOTHES, FISH].forEach(list => list.forEach(x => { if (x.price) x.price *= PRICE_SCALE; }));
+  // 魚の売値は、きりのいい数字ばかりにならないよう、1の位までばらつかせる。魚の id から決まるので毎回同じ値（セーブと食い違わない）
+  const FISH_PRICE_JITTER = 0.08;   // 基準の値段から ±8% まで
+  const idHash = id => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };   // 0〜1
+  FISH.forEach(f => { const h = idHash(f.id); let p = Math.round(f.price * (1 + FISH_PRICE_JITTER * (2 * h - 1)));
+    if (p % 10 === 0) p += 1 + Math.floor(h * 1000) % 9;   // 1の位が0なら、1〜9をずらす
+    f.price = p; });
 
-  root.GameData = { PRICE_SCALE, REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
+  root.GameData = { PRICE_SCALE, FISH_PRICE_JITTER, REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
   if (typeof module !== 'undefined') module.exports = root.GameData;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -208,8 +208,12 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
 
 // お金の桁: 船以外は20倍（船は1000万のまま）
 { assert(D.RODS.find(r => r.id === 'ryujin').price === 9800 * 20 && D.REELS.find(r => r.id === 'ginrei').price === 9200 * 20 && C.BIKE_PRICE === 10000 && C.BIGBOAT_FEE === 6000, '道具・バイク・大型ボートは20倍');
-  assert(D.FISH.find(f => f.id === 'kurokajiki').price === 6000 * 20 && D.CLOTHES.find(c => c.id === 'waders').price === 1200 * 20 && C.BOAT_PRICE === 10000000, '魚の売値・服も20倍、船は1000万');
-  assert(C.newState().priceScale === 20, '新しいセーブは今の桁'); }
+  assert(Math.abs(D.FISH.find(f => f.id === 'kurokajiki').price / (6000 * 20) - 1) <= D.FISH_PRICE_JITTER + 0.001 && D.CLOTHES.find(c => c.id === 'waders').price === 1200 * 20 && C.BOAT_PRICE === 10000000, '魚の売値・服も20倍、船は1000万');
+  assert(C.newState().priceScale === 20, '新しいセーブは今の桁');
+  // 魚の売値は1の位までばらばら（きりのいい数字ばかりにしない）。魚ごとに毎回同じ
+  assert(D.FISH.every(f => f.price % 10 !== 0), '1の位が0の魚がいない');
+  assert(new Set(D.FISH.map(f => f.price % 10)).size >= 8, '1の位がいろいろ');
+  delete require.cache[require.resolve('./js/data.js')]; const D2 = require('./js/data.js'); assert(D.FISH.every((f, i) => D2.FISH[i].price === f.price), '読み込み直しても同じ値段'); }
 
 // 自家用の船（1000万コイン）。港の堤防の端に売主と船がいて、はじめからいる
 { const h = W.areas.harbor, T = W.T, s = C.newState();
