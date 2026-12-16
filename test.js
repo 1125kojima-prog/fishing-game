@@ -481,3 +481,24 @@ console.log('ALL OK');
   assert(avg(C.JIAI.up) > avg(0) && avg(C.JIAI.up) <= fi.size[1], '時合いは大きいのが出やすい');
   const t = C.newState(); C.startJiai(t, 'sand', 0, 0); C.sleep(t); assert(!t.jiai, '眠ると時合いは終わる');
   console.log('ok 時合い', b0, b1); }
+
+// #20: エリアの主
+{ const Q = require('./js/quest.js'), s = C.newState(); s.worldRank = 12; s.bonusExp = 40000;
+  let seed = 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const n = D.NUSHI.list.find(x => x.id === 'harbor'), bait = D.BAITS.find(b => b.family === n.bait).id;
+  const count = st => { let k = 0; for (let i = 0; i < 3000; i++) if (C.rollFish(st, rng).nushi) k++; return k; };
+  D.NUSHI.list.forEach(x => { const f = D.FISH.find(y => y.id === x.base); assert(f && f.locs.includes(x.loc) && x.time !== 'night' && D.BAITS.some(b => b.family === x.bait), '主のデータ ' + x.id); });
+  Object.assign(s, { location: n.loc, time: n.time, weather: n.weather, bait });
+  const hit = count(s); assert(hit > 3000 * D.NUSHI.chance * 0.7 && hit < 3000 * D.NUSHI.chance * 1.3, '条件がそろうと出ることがある ' + hit);
+  [['weather', 'sunny'], ['time', 'noon'], ['bait', 'mimizu'], ['location', 'sand']].forEach(([k, v]) => { const t = Object.assign({}, s, { [k]: v }); assert(count(t) === 0, '条件がそろわないと主は出ない: ' + k); });
+  const nf = C.nushiFish(n); assert(nf.id === n.base && nf.rarity === 'legendary' && nf.name === n.name && nf.price > D.FISH.find(f => f.id === n.base).price, '主はもとの魚として図鑑に入り、名前・値段は主のもの');
+  // ファイト: 最初の2回は いちばん強く・長く暴れる
+  const fs = { phase: 'fight', rod: D.RODS[0], reel: D.REELS[0], fish: nf, size: nf.size[0], fishDist: 50, maxDist: 99, tension: 0.5, danger: 0, mode: 'calm', modeT: 0.01 }; const runs = [];
+  for (let i = 0; i < 3000 && runs.length < 3; i++) { const was = fs.mode; F.update(fs, s, 0.3, 1 / 30, rng); fs.danger = 0; if (was === 'calm' && fs.mode === 'run') runs.push({ b: fs.burst, t: fs.modeT }); }
+  assert(runs.length === 3 && runs[0].b === 1 && runs[1].b === 1 && fs.bigRuns === F.TUNE.nushiRuns, '主は2回大きく暴れる ' + JSON.stringify(runs));
+  // うわさ: ランクが上がるごとにヒントが増える。釣ったら記録・称号・もう出ない
+  const r0 = C.newState(); r0.bonusExp = 0; const h = st => (Q.nushiRumors(st).find(r => r.nushi.id === 'sand') || { hints: [] }).hints.length;
+  const r1 = C.newState(); r1.worldRank = 12; r1.bonusExp = 2000; assert(h(r0) <= h(r1) && h(r1) <= 3, 'ランクでヒントが増える ' + h(r0) + ' ' + h(r1));
+  const o = Q.onCatch(s, nf, 100, n.loc); assert(o.nushi === n && s.nushi.harbor.size === 100 && Q.titles(s).includes(n.title), '釣ると記録と称号');
+  assert(count(s) === 0 && !Q.nushiRumors(s).some(r => r.nushi === n), '1回釣ったらもう出ない・うわさも消える');
+  console.log('ok 主', hit); }

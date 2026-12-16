@@ -25,6 +25,7 @@
           + act.map(n => { const st = state.npc[n.id]; return `<p><b>${n.name}</b>（受けている）<br>${Q.npcDescribe(n)}${n.n > 1 ? `（${st.got}/${n.n}）` : ''}</p>`; }).join('')
           + open.map(n => `<p><b>${n.name}</b>「${n.ask}」<br><small>${Q.npcDescribe(n)} ／ ごほうび ${n.coins}コイン・経験値+${n.exp}${n.bait ? '・' + C.byId(D.BAITS, n.bait[0]).name + n.bait[1] + '個' : ''}</small><br><button class="npc-accept" data-id="${n.id}">受ける</button></p>`).join('')
           + (fin.length ? `<p><small>✅ 解決ずみ: ${fin.map(n => n.name).join('・')}</small></p>` : '') + '</div>'; }
+      { const rs = Q.nushiRumors(state); if (rs.length) html += posterHtml('👑 主のうわさ', rs.map(r => `<b>${r.who}</b>「${r.text}」`)); }   // #20
       if (state.event) html += note('いま釣り大会の開催中です！');
       if (state.entry) html += posterHtml('🏆 参加登録ずみ', [`${Wd.areas[state.entry.area].name} ${Tn.KIND_NAME[state.entry.kind]}大会`, `開催: Day ${state.entry.day} の朝6:00〜18:00 に自動で会場へ向かいます（夜はホテルで眠ってね）`]);
       if (!ad) { body.innerHTML = html + '<p>いまは新しい広告がありません。時間がたつと貼られるかも？</p>'; body.querySelectorAll('.npc-accept').forEach(x => { x.onclick = () => { if (Q.acceptNpc(state, x.dataset.id)) { app.save(); renderBulletin(); } }; }); const eb = $('btn-exam'); if (eb) eb.onclick = () => { Q.startExam(state); app.save(); renderBulletin(); }; return; }

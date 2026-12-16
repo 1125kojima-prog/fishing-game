@@ -519,6 +519,17 @@ manbou|マンボウ|Mola mola|offshore|legendary|150-330|ikagire|5|3000|N|S
     if (p % 10 === 0) p += 1 + Math.floor(h * 1000) % 9;   // 1の位が0なら、1〜9をずらす
     f.price = p; });
 
-  root.GameData = { PRICE_SCALE, FISH_PRICE_JITTER, REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
+  // ---- エリアの主（ぬし）（#20）: 場所・時間帯・天気・餌（系統）がすべてそろったときだけ、アタリのうち NUSHI.chance の割合で出る。1回釣ったらもう出ない ----
+  // base: もとになる魚（絵・図鑑・クーラーはこの魚として扱う）/ size: 主の大きさ(cm) / time は陸で釣れる朝・昼・夕から
+  const NUSHI = { chance: 0.15, price: 5, list: [
+    { id: 'sand',     loc: 'sand',     name: '砂浜の主・大シマアジ',       title: '浜の主を釣った者',   base: 'shimaaji',    size: [95, 120],  time: 'morning', weather: 'cloudy', bait: 'sanma' },
+    { id: 'harbor',   loc: 'harbor',   name: '港の主・大スズキ',           title: '港の主を釣った者',   base: 'suzuki',      size: [95, 120],  time: 'evening', weather: 'rainy',  bait: 'minnow' },
+    { id: 'stream',   loc: 'stream',   name: '渓流の主・大イトウ',         title: '渓流の主を釣った者', base: 'ito',         size: [155, 180], time: 'evening', weather: 'rainy',  bait: 'minnow' },
+    { id: 'biglake',  loc: 'biglake',  name: '北の湖の主・大キングサーモン', title: '湖の主を釣った者',   base: 'kingsalmon',  size: [135, 160], time: 'morning', weather: 'rainy',  bait: 'spoon' },
+    { id: 'rocks',    loc: 'rocks',    name: '磯の主・大イシガキダイ',     title: '磯の主を釣った者',   base: 'ishigakidai', size: [95, 115],  time: 'morning', weather: 'sunny',  bait: 'ebi' },
+    { id: 'tropical', loc: 'tropical', name: 'ビーチの主・大ナポレオン',   title: '南の海の主を釣った者', base: 'napoleon',  size: [210, 250], time: 'noon',    weather: 'sunny',  bait: 'ebi' },
+    { id: 'amazon',   loc: 'amazon',   name: 'アマゾンの主・大ピラルク',   title: '大河の主を釣った者', base: 'arapaima',    size: [310, 360], time: 'morning', weather: 'cloudy', bait: 'jig' },
+  ] };
+  root.GameData = { PRICE_SCALE, NUSHI, FISH_PRICE_JITTER, REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
   if (typeof module !== 'undefined') module.exports = root.GameData;
 })(typeof window !== 'undefined' ? window : globalThis);

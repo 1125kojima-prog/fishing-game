@@ -9,7 +9,7 @@ module.exports = () => run('バッグ・図鑑・ショップ・地図・掲示�
   // 上の「図鑑」を押すと表紙。全国図鑑とエリアごとの図鑑に、埋めた割合
   await ev(() => { const s = window.__game.state(); GameData.FISH.filter(f => f.locs.includes('sand')).slice(0, 3).forEach(f => { s.book[f.id] = { count: 1, maxSize: f.size[0] }; }); });
   await click('progress'); assert(await vis('menu'), '図鑑ボタンで図鑑が開く');
-  const cover = await ev(() => [...document.querySelectorAll('.bc-book')].map(b => ({ loc: b.dataset.loc, pct: b.querySelector('.bc-pct').textContent })));
+  const cover = await ev(() => [...document.querySelectorAll('.bc-book:not(.bc-nushi)')].map(b => ({ loc: b.dataset.loc, pct: b.querySelector('.bc-pct').textContent })));
   const want = await ev(() => { const s = window.__game.state(), pct = id => { const fs = GameData.FISH.filter(f => id === 'all' || f.locs.includes(id)); return Math.floor(fs.filter(f => s.book[f.id]).length / fs.length * 100) + '%'; };
     return ['all', ...GameData.LOCATIONS.map(l => l.id)].map(id => ({ loc: id, pct: pct(id) })); });
   assert.deepStrictEqual(cover, want, '表紙に全国とエリアごとの割合');

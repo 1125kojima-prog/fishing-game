@@ -21,7 +21,7 @@
       entry: null, // 釣り大会の参加登録 { kind, area, day }（開催日の朝に始まる）
       event: null, // 開催中の釣り大会
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
-      today: newToday(), nextWeather: null, jiai: null,   // 今日のふり返り（眠ると0に戻る）・明日の朝の天気（予報。#21）
+      today: newToday(), nextWeather: null, jiai: null, nushi: {},   // 今日のふり返り（眠ると0に戻る）・明日の朝の天気（予報。#21）
       book: {}, // fishId -> { count, maxSize }
       priceScale: D.PRICE_SCALE,   // お金の桁（古いセーブの所持金を、いまの桁に合わせるため）
       ownedBoat: false,   // 自家用の船（港の堤防の端の売主から買う。乗れるようになるのは今後）
@@ -51,7 +51,13 @@
     }));
   }
 
+  // ---- 主（#20）: 条件がそろっているときだけ、先に主の抽選をする ----
+  const nushiHere = s => D.NUSHI.list.find(n => n.loc === s.location && n.time === s.time && n.weather === s.weather && n.bait === familyOf(s.bait) && !(s.nushi || {})[n.id]);
+  const nushiCache = {};
+  // 主の魚: もとの魚の id・絵のまま、名前・大きさ・値段・レア度だけ主のもの
+  const nushiFish = n => nushiCache[n.id] || (nushiCache[n.id] = Object.assign({}, byId(D.FISH, n.base), { name: n.name, size: n.size, rarity: 'legendary', price: byId(D.FISH, n.base).price * D.NUSHI.price, nushi: n.id }));
   function rollFish(s, rng = Math.random) {
+    const nu = nushiHere(s); if (nu && rng() < D.NUSHI.chance) return nushiFish(nu);
     const ws = fishWeights(s);
     let r = rng() * ws.reduce((a, x) => a + x.w, 0);
     for (const x of ws) { r -= x.w; if (r <= 0) return x.fish; }
@@ -200,7 +206,7 @@
     return { rank, exp, cur: Math.min(exp - base, rankNeed(rank)), next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX, waiting, world: Math.max(1, state.worldRank || 1), cap };
   }
 
-  root.GameCore = { JIAI, jiaiTick, startJiai, inJiai, forecast, rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
+  root.GameCore = { nushiHere, nushiFish, JIAI, jiaiTick, startJiai, inJiai, forecast, rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
     BOAT_PRICE, buyBoat, BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);

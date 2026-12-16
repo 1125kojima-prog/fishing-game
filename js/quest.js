@@ -142,7 +142,8 @@
   // エリアの図鑑を全部埋めた称号
   function titles(s) {
     return D.LOCATIONS.filter(l => ALL_LAND.includes(l.id))
-      .filter(l => { const fs = D.FISH.filter(f => f.locs.includes(l.id)); return fs.length && fs.every(f => s.book[f.id]); }).map(l => l.name + 'マスター');
+      .filter(l => { const fs = D.FISH.filter(f => f.locs.includes(l.id)); return fs.length && fs.every(f => s.book[f.id]); }).map(l => l.name + 'マスター')
+      .concat(D.NUSHI.list.filter(n => (s.nushi || {})[n.id]).map(n => n.title));
   }
 
   // 「前に知らせたランク」と今のランクを比べて、上がっていたらごほうびを渡して知らせの中身を返す（依頼と関係なく、図鑑の経験値で上がったときも）
@@ -159,9 +160,20 @@
     ensure(s); const done = []; let exam = null; const npcDone = npcCatch(s, fish, size, loc);
     if (s.exam && fish.id === s.exam.fish && size >= s.exam.minSize && loc === s.exam.loc) { exam = s.exam; s.exam = null; s.worldRank = (s.worldRank || 1) + 1; s.examNote = null; }   // 合格
     s.quests.forEach(q => { if (q.done || !matches(q, fish, size, loc)) return; q.got++; if (q.got >= q.n) { q.done = true; s.coins += q.coins; s.bonusExp += q.exp; done.push(q); } });
-    return { done, exam, npcDone, rankUp: checkRank(s) };
+    let nushi = null; if (fish.nushi) { nushi = D.NUSHI.list.find(n => n.id === fish.nushi); s.nushi = s.nushi || {}; s.nushi[nushi.id] = { size, day: s.day }; }   // 主（#20）
+    return { done, exam, npcDone, nushi, rankUp: checkRank(s) };
   }
 
-  root.GameQuest = { NPCS, npcAvailable, npcStatus, npcDescribe, acceptNpc, rollQuests, rollExam, startExam, examWaiting, describeExam, EXAM_DAYS, forecastFish, shareOf, rarityShare, sizeShare, BUDGET, ensure, checkRank, describe, onCatch, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, COUNT };
+  // ---- 主のうわさ（#20）: 行けるエリアの主について、掲示板の人たちが話す。そのエリアに行けるようになってからランクが1上がるごとに、ヒント（時間・天気・餌）が1つずつ増える ----
+  function nushiRumors(s) {
+    const rank = C.anglerRank(s).rank;
+    return D.NUSHI.list.filter(n => C.areaUnlocked(s, n.loc) && !(s.nushi || {})[n.id]).map(n => {
+      const k = Math.max(0, Math.min(3, rank - C.areaRank(n.loc) + 1));
+      const hints = [`${D.TIMES.find(t => t.id === n.time).name}に`, `${D.WEATHERS.find(w => w.id === n.weather).name}の日`, `${(D.BAITS.find(b => b.family === n.bait) || {}).name}で`].slice(0, k);
+      return { nushi: n, who: NPCS[D.NUSHI.list.indexOf(n) % NPCS.length].name, hints, text: `${byLoc(n.loc).name}には主がいるらしい。` + (hints.length ? hints.join('、') + 'ねらうと出るとか…' : 'くわしいことは、まだ誰も知らない') };
+    });
+  }
+
+  root.GameQuest = { NPCS, npcAvailable, npcStatus, npcDescribe, acceptNpc, rollQuests, rollExam, startExam, examWaiting, describeExam, EXAM_DAYS, forecastFish, shareOf, rarityShare, sizeShare, BUDGET, ensure, checkRank, describe, onCatch, grantRankRewards, nextUnlock, titles, nushiRumors, REWARD_CLOTHES, COUNT };
   if (typeof module !== 'undefined') module.exports = root.GameQuest;
 })(typeof window !== 'undefined' ? window : globalThis);

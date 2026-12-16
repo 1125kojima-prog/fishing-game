@@ -15,7 +15,7 @@
   // ---- 難しさ: 「魚のレア度 − 道具のレア度」の差で決める（issue #6）----
   // 魚が道具より上（差が大きい）ほど、暴れる引きが強く・長く、テンションが上がりやすく、切れやすい。道具が魚と同じか上なら、これまでどおり優しい。
   // 釣り上げるまでの時間は、魚のレア度が高いほど長くなる（道具がよいほど短くできる）。数字は simulator（tests / 作業メモ）で合わせた出発点
-  const TUNE = { runPull: 0.2, runTension: 0.8, runLen: 0.2, calmCut: 0.1, weight: 0.2, burst: 1, escape: 0.9, slip: 5, slipTh: 0.1, calmTension: 1.2 };   // burst: 暴れるたびの引きの強さのばらつき（手ごわい魚ほど大きい。これで「ときどき釣れる」になる）
+  const TUNE = { runPull: 0.2, runTension: 0.8, runLen: 0.2, calmCut: 0.1, weight: 0.2, burst: 1, escape: 0.9, slip: 5, slipTh: 0.1, calmTension: 1.2, nushiRuns: 2, nushiRunLen: 1.6 };   // 主は最初の nushiRuns 回、いちばん強く・nushiRunLen 倍長く暴れる（#20）   // burst: 暴れるたびの引きの強さのばらつき（手ごわい魚ほど大きい。これで「ときどき釣れる」になる）
   const fishLv = fs => RAR_LV[fs.fish && fs.fish.rarity] || 0;
   const gearLv = fs => ((RAR_LV[fs.rod && fs.rod.rarity] || 0) + (RAR_LV[fs.reel && fs.reel.rarity] || 0)) / 2;   // 0〜4
   const hardness = fs => Math.max(0, Math.min(1, (fishLv(fs) - gearLv(fs)) / 4));                                  // 0〜1
@@ -96,6 +96,7 @@
       if (fs.modeT <= 0) {
         fs.mode = fs.mode === 'calm' ? 'run' : 'calm'; fs.burst = fs.mode === 'run' ? rng() * 2 - 1 : 0;
         fs.modeT = fs.mode === 'run' ? (1 + rng()) * (1 + TUNE.runLen * hard) : (2.5 + rng() * 2) * (1 - TUNE.calmCut * hard);
+        if (fs.mode === 'run' && fish.nushi && (fs.bigRuns || 0) < TUNE.nushiRuns) { fs.bigRuns = (fs.bigRuns || 0) + 1; fs.burst = 1; fs.modeT *= TUNE.nushiRunLen; }
       }
       fs.msg = fs.mode === 'run' ? '暴れてる！ ゆっくり！' : '今だ！ 巻け！';
       // レアな道具ほど、切れるまでの猶予が長い

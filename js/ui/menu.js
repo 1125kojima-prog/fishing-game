@@ -49,15 +49,31 @@
       BOOKS().forEach(([id, nm]) => { const st = bookStat(id), b = document.createElement('button'); b.className = 'bc-book' + (id === 'all' ? ' bc-all' : ''); b.dataset.loc = id;
         b.innerHTML = `<span class="bc-name">${nm}</span><b class="bc-pct">${st.pct}%</b><small>${st.got} / ${st.all}</small><i class="bc-bar"><i style="width:${st.pct}%"></i></i>`;
         b.onclick = () => { Sfx.click(); bookLoc = id; renderBook(); $('menu-main').scrollTop = 0; }; cv.appendChild(b); });
+      { const got = D.NUSHI.list.filter(n => (app.state.nushi || {})[n.id]).length, b = document.createElement('button'); b.className = 'bc-book bc-nushi'; b.dataset.loc = 'nushi';
+        b.innerHTML = `<span class="bc-name">👑 主の図鑑</span><b class="bc-pct">${got} / ${D.NUSHI.list.length}</b><small>エリアの主（ぬし）</small>`;
+        b.onclick = () => { Sfx.click(); bookLoc = 'nushi'; renderBook(); $('menu-main').scrollTop = 0; }; cv.appendChild(b); }
       list.appendChild(cv);
+    }
+    // 主の図鑑（#20）: 釣った主は名前・大きさ・日。まだの主はシルエットと、うわさで分かったヒント
+    function renderNushi(list) {
+      const s = app.state, rum = Q.nushiRumors(s), grid = document.createElement('div'); grid.className = 'book-grid'; list.appendChild(grid);
+      D.NUSHI.list.forEach(n => {
+        const e = (s.nushi || {})[n.id], f = C.byId(D.FISH, n.base), r = rum.find(x => x.nushi === n), d = document.createElement('div');
+        d.className = 'book-card rarity-legendary' + (e ? '' : ' unknown');
+        d.innerHTML = `<div class="bk-no">${C.byId(D.LOCATIONS, n.loc).name}</div><div class="bk-art">${fishSvg(f, !e)}</div><div class="bk-name"></div><div class="bk-info"></div>`;
+        d.querySelector('.bk-name').textContent = e ? n.name : '？？？';
+        d.querySelector('.bk-info').textContent = e ? `${e.size}cm / Day ${e.day} に釣った / 称号「${n.title}」` : r && r.hints.length ? 'うわさ: ' + r.hints.join('、') : C.areaUnlocked(s, n.loc) ? 'うわさはまだない' : 'まだ行けないエリア';
+        grid.appendChild(d);
+      });
     }
     function renderBook() {
       const list = $('book-list'); list.innerHTML = '';
       if (!bookLoc) { renderCover(list); return; }
       const state = app.state, st = bookStat(bookLoc), bar = document.createElement('div'); bar.className = 'book-filter';
       const back = document.createElement('button'); back.className = 'chip'; back.id = 'btn-book-cover'; back.textContent = '‹ 表紙'; back.onclick = () => { bookLoc = null; renderBook(); };
-      const t = document.createElement('b'); t.textContent = `${BOOKS().find(x => x[0] === bookLoc)[1]}　${st.got} / ${st.all}（${st.pct}%）`;
+      const t = document.createElement('b'); t.textContent = bookLoc === 'nushi' ? '主の図鑑' : `${BOOKS().find(x => x[0] === bookLoc)[1]}　${st.got} / ${st.all}（${st.pct}%）`;
       bar.append(back, t); list.appendChild(bar);
+      if (bookLoc === 'nushi') { renderNushi(list); return; }
       const grid = document.createElement('div'); grid.className = 'book-grid'; list.appendChild(grid);
       D.FISH.filter(f => bookLoc === 'all' || f.locs.includes(bookLoc)).forEach(f => {
         const e = state.book[f.id], d = document.createElement('div'), no = D.FISH.indexOf(f) + 1;

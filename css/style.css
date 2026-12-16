@@ -268,6 +268,7 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .book-cover { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .bc-book { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 8px; padding: 10px 12px; text-align: left; color: var(--ink);
   background: var(--cream); border: 2px solid var(--gold); border-radius: 10px; }
+.bc-book.bc-nushi { grid-column: 1 / -1; background: linear-gradient(#efe4ff, #dccbff); border-color: var(--violet); }
 .bc-book.bc-all { grid-column: 1 / -1; background: linear-gradient(#fff3d6, #ffe2a6); padding: 14px 16px; }
 .bc-name { font-weight: bold; } .bc-all .bc-name { font-size: 20px; }
 .bc-pct { font-size: 20px; color: var(--gold-d); } .bc-all .bc-pct { font-size: 32px; }
