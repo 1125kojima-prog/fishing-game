@@ -39,6 +39,8 @@ GameFont.ready(function () {
   }
 
   // ---------- 行動 ----------
+  // あわせる（アタリの「食う」の間に押すと魚が掛かる）
+  const strike = () => { const r = F.strike(game.fs); if (r === 'hit') { Sfx.hit(); app.hitFeel(game.fs.fish, game.fs.size); } else if (r === 'early') Sfx.splash(false); return r; };
   const pressAction = () => { if (game.fs.phase === 'idle' && !$('btn-action').hidden) cast(); };
   // 狙う向き: 3Dではカメラの正面（キャラはキャスト時にそちらを向く）
   const aimDir = () => { if (!use3d) return game.face; const f = R3.camForward(); return { x: f.x, y: f.y }; };
@@ -172,7 +174,7 @@ GameFont.ready(function () {
   }
 
   // ---------- UI モジュールをつなぐ ----------
-  Object.assign(app, { switchArea, pressAction, aimDir, nearestBoat, nearBike, nearSpot, toggleBoat, baseAreaId });
+  Object.assign(app, { switchArea, pressAction, strike, aimDir, nearestBoat, nearBike, nearSpot, toggleBoat, baseAreaId });
   ['hud', 'input', 'sale', 'bulletin', 'map', 'menu', 'vending', 'feel'].forEach(k => Object.assign(app, GameUI[k](app)));
   { const r = Fl.resume(state, Wd.areas); switchArea(r.area, r.x, r.y); game.face = { x: 0, y: -1 }; } // 前にいた場所から（初めてなら砂浜のホテル前）。大会中は会場から
 
@@ -195,12 +197,12 @@ GameFont.ready(function () {
     app.drawMapIfOpen();
     requestAnimationFrame(frame);
   }
-  let sfxPhase = 'idle';
+  let sfxPhase = 'idle', peckSeq = 0;
   function update(dt) {
     app.tickMsg(dt);
     if (game.fs.phase === 'retrieve' && sfxPhase === 'idle') { Sfx.cast(); setTimeout(() => Sfx.splash(false), 650); }
     if (use3d) app.orbitKeys(dt);
-    if (game.fs.phase === 'idle') game.reelV = 0;
+    if (game.fs.phase === 'idle') { game.reelV = 0; peckSeq = 0; }
     const ev = C.tick(state, dt); if (ev.slotChanged) { save(); if (state.ad) app.say('ホテルの掲示板に新しい広告が出た！', 5); }
     if (state.event) { Tn.tickBots(state.event, state.clock); if (state.clock >= state.event.end) finishEvent(); }
     const nt = Fl.night(flow, state, game.showoff ? 'showoff' : game.fs.phase === 'idle' ? null : game.fs.phase, dt);
@@ -212,6 +214,7 @@ GameFont.ready(function () {
     if (game.showoff) { game.showoff.t += dt; if (game.showoff.t > 4.5) app.endShowoff(); }
     else if (game.fs.phase !== 'idle') {
       const v = app.reelSpeed(dt); game.reelV = v; F.update(game.fs, state, v, dt);
+      if (game.fs.phase === 'retrieve' && game.fs.peckSeq !== peckSeq) { peckSeq = game.fs.peckSeq; Sfx.peck(game.fs.peck === 'bite'); app.peckFeel(game.fs.peck === 'bite'); }   // つつき／食う
       if (game.fs.phase === 'fight' && sfxPhase === 'retrieve') { Sfx.hit(); app.hitFeel(game.fs.fish, game.fs.size); }   // ヒット: 音・振動・画面のゆれ
       game.reelAcc = (game.reelAcc || 0) + v * dt * 6; if (game.reelAcc > 1) { game.reelAcc = 0; Sfx.reel(v); }
       if (game.fs.phase === 'done') finishFishing();

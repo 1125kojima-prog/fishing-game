@@ -13,6 +13,8 @@
       if (!calm()) Fe.startShake(shake, k);
       return k;
     }
+    // アタリ: つつき（短く）／食う（長め）
+    function peckFeel(bite) { try { if (root.navigator && typeof navigator.vibrate === 'function') navigator.vibrate(bite ? [60, 30, 60] : [25]); } catch (e) { /* 振動なしでも遊べる */ } }
     // 毎フレーム（止めている間も）呼ぶ。ゆれが終わったら元に戻す
     function tickShake(dt) {
       const cv = $('world'); if (!cv) return;
@@ -22,6 +24,6 @@
       const k = Fe.coverScale(shake.amp, root.innerWidth || cv.clientWidth, root.innerHeight || cv.clientHeight);
       cv.style.transform = Fe.shaking(shake) ? `translate(${o.x.toFixed(1)}px, ${o.y.toFixed(1)}px) scale(${k.toFixed(4)})` : '';
     }
-    return { hitFeel, tickShake, shaking: () => Fe.shaking(shake) };
+    return { hitFeel, peckFeel, tickShake, shaking: () => Fe.shaking(shake) };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

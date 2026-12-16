@@ -10,7 +10,7 @@
     addEventListener('keydown', e => {
       const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
       if (e.repeat) return; keys.add(k);
-      if (k === ' ' || k === 'enter') { if (!app.paused()) app.pressAction(); }
+      if (k === ' ' || k === 'enter') { if (!app.paused()) { if (game.fs.phase === 'idle') app.pressAction(); else app.strike(); } }
       if (k === 'b') app.toggleBoat();
       if (k === 'm') app.toggleMap();
       if (k === 'escape') ['bag-overlay', 'menu', 'map-overlay', 'bulletin-overlay', 'vend-overlay'].forEach(id => { $(id).hidden = true; });
@@ -80,6 +80,7 @@
     // Q/E でカメラを回す（毎フレーム）
     function orbitKeys(dt) { if (keys.has('q') || keys.has('e')) R3.orbit(((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * 1.8 * dt, 0); }
 
+    $('btn-strike').addEventListener('pointerdown', e => { e.preventDefault(); if (!app.paused()) app.strike(); });
     document.addEventListener('pointerdown', () => Sfx.unlock(), true); document.addEventListener('keydown', () => Sfx.unlock(), true);
     bindStick(); bindPad();
     return { moveInput, reelSpeed, bindCamera, orbitKeys };

@@ -128,6 +128,24 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   assert(F.ease({ rod: D.RODS.find(r => r.id === 'ryujin'), reel: D.REELS.find(r => r.id === 'ginrei') }) === 1, 'ease max');
   console.log('rare gear catch', low, '->', high); assert(high > low, 'legendary gear lands big fish more often ' + low + ' -> ' + high); }
 
+// アタリの駆け引き（#7）: 寄る → つつく → 食う。食う間にあわせると掛かる。早い・遅いと逃げる
+{ const st = C.newState(), mkfs = () => { const fs = F.create(); F.begin(fs, st, 20); return fs; };
+  let seed = 3; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const toKind = (fs, kind) => { for (let i = 0; i < 4000 && fs.peck !== kind; i++) F.update(fs, st, 0.0, 0.02, rng); };
+  const nib = () => { const fs = mkfs(); for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, st, 0.6, 0.02, rng); return fs; };
+  let fs = nib(); assert(fs.phase === 'retrieve' && fs.nibble && fs.peck === 'near', 'アタリはまず魚影が寄るだけ（まだ掛からない）');
+  assert(F.strike(fs, rng) === 'early' && !fs.nibble && fs.phase === 'retrieve', '寄っている最中のあわせは早すぎ');
+  const cool = fs.coolT; assert(cool > 0, '逃げた直後はしばらくアタリが来ない');
+  fs = nib(); toKind(fs, 'tap'); assert(fs.peck === 'tap' && F.strike(fs, rng) === 'early', 'つつきの最中のあわせも早すぎ');
+  fs = nib(); toKind(fs, 'bite'); assert(fs.peck === 'bite', '最後に食う'); assert(F.strike(fs, rng) === 'hit' && fs.phase === 'fight' && fs.fish && fs.size, '食う間にあわせると掛かる');
+  fs = nib(); toKind(fs, 'bite'); for (let i = 0; i < 200 && fs.nibble; i++) F.update(fs, st, 0, 0.02, rng);
+  assert(!fs.nibble && fs.phase === 'retrieve' && F.strike(fs, rng) === 'none', 'あわせ遅れは逃げる（何もいない時のあわせは何も起きない）');
+  const lo = D.FISH.find(f => f.rarity === 'common'), hi = D.FISH.find(f => f.rarity === 'legendary'), r0 = D.RODS.find(r => r.id === 'keiryu'), l0 = D.REELS.find(r => r.id === 'basic'), r4 = D.RODS.find(r => r.id === 'ryujin'), l4 = D.REELS.find(r => r.id === 'exist');
+  const w = (f, r, l) => F.biteWindow(f, r, l);
+  assert(w(lo, r0, l0) > w(hi, r0, l0) && w(lo, r0, l0) / w(hi, r0, l0) < 1.6, 'あわせの時間は魚で少し違う程度（レアほど短い）');
+  assert(w(hi, r4, l4) > w(hi, r0, l0) && w(hi, r4, l4) / w(hi, r0, l0) <= 1.31, '道具のレア度が高いほど少し長い');
+  assert(w(hi, r0, l0) >= 0.4 && w(lo, r4, l4) <= 1.0, 'あわせの時間は0.4〜1秒くらい'); }
+
 // 難しさ = 魚のレア度 − 道具のレア度（#6）
 { const pickF = r => D.FISH.filter(f => f.rarity === r)[0];
   const run = (fish, rodId, reelId, speed, n) => { let won = 0, brk = 0;

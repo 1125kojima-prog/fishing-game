@@ -1,0 +1,27 @@
+// アタリの駆け引き: 魚影が寄る → つつく → 食う。「あわせる」ボタン／Space は食う間だけ掛かる
+const { run } = require('./lib');
+module.exports = () => run('アタリとあわせる', async (p, { ev, assert }) => {
+  await ev(() => { window.__vib = []; navigator.vibrate = a => { window.__vib.push(a); return true; }; Math.random = () => 1; });
+  const setup = () => ev(() => { const g = window.__game.game, s = window.__game.state(); Object.assign(g.fs, { phase: 'retrieve', dist: 99, rod: GameCore.rodOf(s), reel: GameCore.reelOf(s), bait: GameData.BAITS[0], msg: 'x', mode: 'calm', nibble: null, peck: null, peckSeq: 0, coolT: 0, result: null });
+    GameFishing.update(g.fs, s, 0.6, 0.001, () => 0); });   // 乱数0 → すぐアタリが始まる
+  const visible = () => ev(() => !document.getElementById('btn-strike').hidden);
+  // ゲーム内の時間を進めずに、フェーズだけ狙って進める（CI が遅くても揺れない）
+  const goto = kind => ev(kind => { const g = window.__game.game; for (let i = 0; i < 3000 && g.fs.peck !== kind; i++) { const n = g.fs.nibble; if (!n) break; n.t = Math.min(n.t, 0.001); GameFishing.update(g.fs, window.__game.state(), 0, 0.002, () => 0.5); } }, kind);
+
+  await setup(); await p.waitForFunction(() => !document.getElementById('btn-strike').hidden, null, { timeout: 5000 });
+  assert(await ev(() => window.__game.game.fs.peck === 'near'), '最初は魚影が寄るだけ');
+  await p.keyboard.press('Space');   // 早すぎ
+  await p.waitForFunction(() => window.__game.game.fs.phase === 'retrieve' && !window.__game.game.fs.nibble, null, { timeout: 5000 });
+  assert(await ev(() => window.__game.game.fs.msg.includes('早すぎ')), '早すぎると逃げる');
+  await p.waitForFunction(() => document.getElementById('btn-strike').hidden, null, { timeout: 5000 });
+
+  await setup(); await goto('bite');
+  assert(await ev(() => window.__game.game.fs.peck === 'bite'), '食う');
+  await ev(() => { window.__game.game.fs.nibble.t = 30; });   // 画面側の確認中に時間切れにならないよう延ばす
+  await p.waitForFunction(() => document.getElementById('btn-strike').classList.contains('bite'), null, { timeout: 5000 });
+  assert((await ev(() => window.__vib.length)) >= 1, 'アタリで振動');
+  await p.click('#btn-strike', { force: true });
+  await p.waitForFunction(() => window.__game.game.fs.phase === 'fight', null, { timeout: 5000 });
+  assert(await ev(() => window.__game.game.fs.fish && window.__game.game.fs.size > 0), '食う間にあわせると掛かる');
+  await p.waitForFunction(() => document.getElementById('btn-strike').hidden, null, { timeout: 5000 });
+}, { width: 1100, height: 700 });
