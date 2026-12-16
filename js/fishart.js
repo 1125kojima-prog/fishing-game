@@ -237,7 +237,7 @@
     } else {
       inner = `<defs>${grad}<clipPath id="${id}c"><ellipse cx="100" cy="56" rx="84" ry="44"/></clipPath></defs>` + special(sp, id, opts);
     }
-    if (sil) inner = `<g fill="#3a3a52" stroke="#3a3a52" style="filter:brightness(0)" opacity=".55">${inner.replace(/url\(#[a-z0-9]+b\)/g, '#3a3a52')}</g>`;
+    if (sil) inner = `<g fill="#3a3a52" stroke="#3a3a52" style="filter:brightness(0)" opacity="${opts.alpha || .55}">${inner.replace(/url\(#[a-z0-9]+b\)/g, '#3a3a52')}</g>`;
     return `<svg class="fish-svg" viewBox="0 -12 200 134" width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
   }
   // 3D用: イラストを画像にして、読み込めたら cb(canvas) を呼ぶ

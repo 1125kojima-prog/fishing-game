@@ -214,6 +214,10 @@
     { id: 'shorts',  slot: 'bottom', name: 'ハーフパンツ',    price: 300,  style: 'shorts', color: 0xc9b48a },
     { id: 'cargo',   slot: 'bottom', name: 'カーゴパンツ',    price: 450,  style: 'cargo', color: 0x6b7a4a, color2: 0x5a6a3a },
     { id: 'waders',  slot: 'bottom', name: 'ウェーダー',      price: 1200, style: 'waders', color: 0x4a5a3a },
+    // 釣り人ランクで手に入る限定の服（rank: 必要ランク。店には並ばず、ランクが上がるともらえる）
+    { id: 'cap_gold',      slot: 'hat',    name: 'ゴールドキャップ',   price: 0, rank: 5,  style: 'cap', color: 0xd9a21b, color2: 0xfff1b8 },
+    { id: 'jacket_master', slot: 'top',    name: 'マスターのジャケット', price: 0, rank: 15, style: 'jacket', color: 0x1f2a44, color2: 0xd9a21b, sleeve: 'long' },
+    { id: 'cargo_black',   slot: 'bottom', name: 'ブラックカーゴ',     price: 0, rank: 25, style: 'cargo', color: 0x2a2a30, color2: 0x1c1c22 },
     { id: 'boots',   slot: 'shoes', name: 'ブーツ',           price: 0,    style: 'boots', color: 0x5a3b22 },
     { id: 'sneaker', slot: 'shoes', name: 'スニーカー',       price: 300,  style: 'sneaker', color: 0xffffff, color2: 0xe8727a },
     { id: 'sandals', slot: 'shoes', name: 'ビーチサンダル',   price: 200,  style: 'sandals', color: 0x7a5a3a, color2: 0x2fa7a0 },
@@ -505,6 +509,27 @@ manbou|マンボウ|Mola mola|offshore|legendary|150-330|ikagire|5|3000|N|S
     add.forEach(x => { if (!fi.baits.includes(x)) fi.baits.push(x); }); });
   FISH.forEach(fi => { fi.times = HABITS[fi.id].times; fi.weather = HABITS[fi.id].weather; });
 
-  root.GameData = { REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
+  // お金の桁（2026-12: 船の1000万コインに合わせて、船以外の値段・売値をまとめて20倍にした）。ここで一度だけ掛ける
+  const PRICE_SCALE = 20;
+  [RODS, REELS, BAITS, CLOTHES, FISH].forEach(list => list.forEach(x => { if (x.price) x.price *= PRICE_SCALE; }));
+  // 魚の売値は、きりのいい数字ばかりにならないよう、1の位までばらつかせる。魚の id から決まるので毎回同じ値（セーブと食い違わない）
+  const FISH_PRICE_JITTER = 0.08;   // 基準の値段から ±8% まで
+  const idHash = id => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };   // 0〜1
+  FISH.forEach(f => { const h = idHash(f.id); let p = Math.round(f.price * (1 + FISH_PRICE_JITTER * (2 * h - 1)));
+    if (p % 10 === 0) p += 1 + Math.floor(h * 1000) % 9;   // 1の位が0なら、1〜9をずらす
+    f.price = p; });
+
+  // ---- エリアの主（ぬし）（#20）: 場所・時間帯・天気・餌（系統）がすべてそろったときだけ、アタリのうち NUSHI.chance の割合で出る。1回釣ったらもう出ない ----
+  // base: もとになる魚（絵・図鑑・クーラーはこの魚として扱う）/ size: 主の大きさ(cm) / time は陸で釣れる朝・昼・夕から
+  const NUSHI = { chance: 0.15, price: 5, list: [
+    { id: 'sand',     loc: 'sand',     name: '砂浜の主・大シマアジ',       title: '浜の主を釣った者',   base: 'shimaaji',    size: [95, 120],  time: 'morning', weather: 'cloudy', bait: 'sanma' },
+    { id: 'harbor',   loc: 'harbor',   name: '港の主・大スズキ',           title: '港の主を釣った者',   base: 'suzuki',      size: [95, 120],  time: 'evening', weather: 'rainy',  bait: 'minnow' },
+    { id: 'stream',   loc: 'stream',   name: '渓流の主・大イトウ',         title: '渓流の主を釣った者', base: 'ito',         size: [155, 180], time: 'evening', weather: 'rainy',  bait: 'minnow' },
+    { id: 'biglake',  loc: 'biglake',  name: '北の湖の主・大キングサーモン', title: '湖の主を釣った者',   base: 'kingsalmon',  size: [135, 160], time: 'morning', weather: 'rainy',  bait: 'spoon' },
+    { id: 'rocks',    loc: 'rocks',    name: '磯の主・大イシガキダイ',     title: '磯の主を釣った者',   base: 'ishigakidai', size: [95, 115],  time: 'morning', weather: 'sunny',  bait: 'ebi' },
+    { id: 'tropical', loc: 'tropical', name: 'ビーチの主・大ナポレオン',   title: '南の海の主を釣った者', base: 'napoleon',  size: [210, 250], time: 'noon',    weather: 'sunny',  bait: 'ebi' },
+    { id: 'amazon',   loc: 'amazon',   name: 'アマゾンの主・大ピラルク',   title: '大河の主を釣った者', base: 'arapaima',    size: [310, 360], time: 'morning', weather: 'cloudy', bait: 'jig' },
+  ] };
+  root.GameData = { PRICE_SCALE, NUSHI, FISH_PRICE_JITTER, REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
   if (typeof module !== 'undefined') module.exports = root.GameData;
 })(typeof window !== 'undefined' ? window : globalThis);

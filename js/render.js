@@ -45,7 +45,7 @@
     ctx.fillStyle = wall; ctx.fillRect(x, y + hh * .3, w, hh * .7);
     ctx.fillStyle = roof; ctx.beginPath(); ctx.moveTo(x - 4, y + hh * .35); ctx.lineTo(x + w / 2, y - hh * .1); ctx.lineTo(x + w + 4, y + hh * .35); ctx.fill();
     ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x + w / 2 - size * .3, y + hh - size * .8, size * .6, size * .8);
-    ctx.fillStyle = '#fff'; ctx.font = `bold ${size * .4}px sans-serif`; ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${size * .4}px ${GameFont.family}`; ctx.textAlign = 'center';
     ctx.fillText(label, x + w / 2, y + hh * .55); ctx.textAlign = 'start';
   }
 
@@ -56,7 +56,7 @@
     ctx.fillStyle = '#c98a4b'; ctx.fillRect(x + 1, y + 3, size - 2, 17);
     ctx.fillStyle = state.ad ? '#fff176' : '#f6efe0'; ctx.fillRect(x + 5, y + 6, 10, 10);
     ctx.fillStyle = '#fff'; ctx.fillRect(x + 18, y + 6, 9, 10);
-    if (state.ad) { ctx.fillStyle = '#ff3b3b'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', x + size / 2, y - 2 + Math.sin(t * 6) * 3); ctx.textAlign = 'start'; }
+    if (state.ad) { ctx.fillStyle = '#ff3b3b'; ctx.font = 'bold 20px ' + GameFont.family; ctx.textAlign = 'center'; ctx.fillText('!', x + size / 2, y - 2 + Math.sin(t * 6) * 3); ctx.textAlign = 'start'; }
   }
 
   // 地形だけを1枚の画像にする（ミニマップ・大きな地図用）。px = 1タイルの大きさ
@@ -90,10 +90,10 @@
       ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * .7, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * .7, y); ctx.closePath(); ctx.fill(); ctx.stroke();
     });
     if (state.event && state.event.area === area.id && area.spawn) { // 大会の会場マーク
-      ctx.fillStyle = '#ffb703'; ctx.font = `bold ${Math.max(12, px * 4)}px sans-serif`; ctx.fillText('🏆', area.spawn.x * k - 6, area.spawn.y * k - 10);
+      ctx.fillStyle = '#ffb703'; ctx.font = `bold ${Math.max(12, px * 4)}px ${GameFont.family}`; ctx.fillText('🏆', area.spawn.x * k - 6, area.spawn.y * k - 10);
     }
     // 建物名（原神のマップ風に、建物の上に文字）
-    const fsz = Math.max(13, ctx.canvas.width / 38); ctx.font = 'bold ' + fsz + 'px sans-serif'; ctx.textBaseline = 'bottom'; ctx.lineJoin = 'round'; ctx.lineWidth = fsz * 0.28;
+    const fsz = Math.max(13, ctx.canvas.width / 38); ctx.font = 'bold ' + fsz + 'px ' + GameFont.family; ctx.textBaseline = 'bottom'; ctx.lineJoin = 'round'; ctx.lineWidth = fsz * 0.28;
     [[area.hotel, 'ホテル', '#e8727a', 'right'], [area.shop, '釣具屋', '#4aa3df', 'left']].forEach(([bd, name, col, align]) => {   // 隣り合う2軒の文字が重ならないよう左右にずらす
       if (!bd) return; ctx.textAlign = align; const x = (bd.c + bd.w / 2) * px + (align === 'right' ? fsz * 0.2 : -fsz * 0.2), y = bd.r * px - fsz * 0.2;
       ctx.strokeStyle = '#fff'; ctx.strokeText(name, x, y); ctx.fillStyle = col; ctx.fillText(name, x, y);
@@ -161,7 +161,7 @@
     ctx.fillStyle = '#ffe6cf'; ctx.beginPath(); ctx.arc(px, py - 7, 8, 0, 7); ctx.fill();
     ctx.fillStyle = '#e8727a'; ctx.beginPath(); ctx.arc(px, py - 10, 8, Math.PI, 0); ctx.fill();
     ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(px + f.x * 3 - 2.5, py - 6 + f.y * 2, 1.4, 0, 7); ctx.arc(px + f.x * 3 + 2.5, py - 6 + f.y * 2, 1.4, 0, 7); ctx.fill();
-    if (fs.phase === 'fight' && Math.floor(t * 4) % 2 === 0) { ctx.fillStyle = '#ff3b3b'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', px, py - 24); ctx.textAlign = 'start'; }
+    if (fs.phase === 'fight' && Math.floor(t * 4) % 2 === 0) { ctx.fillStyle = '#ff3b3b'; ctx.font = 'bold 20px ' + GameFont.family; ctx.textAlign = 'center'; ctx.fillText('!', px, py - 24); ctx.textAlign = 'start'; }
     // 時刻・天気の色味
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const tn = tint(state.clock); if (tn) { ctx.fillStyle = tn; ctx.fillRect(0, 0, cw, ch); }
