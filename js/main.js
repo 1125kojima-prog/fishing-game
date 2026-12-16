@@ -18,7 +18,7 @@ GameFont.ready(function () {
       if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; return s; }
     catch (e) { return C.newState(); }
   }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境（プライベートモード等）でも遊べるように */ } };
+  const save = () => { try { state.pos = Fl.placeOf(game, Wd.areas); localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境（プライベートモード等）でも遊べるように */ } };
   // 閉じる・別アプリに切り替えるときにも保存（スマホはタブが突然終了することがある）
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
@@ -174,7 +174,7 @@ GameFont.ready(function () {
   // ---------- UI モジュールをつなぐ ----------
   Object.assign(app, { switchArea, pressAction, aimDir, nearestBoat, nearBike, nearSpot, toggleBoat, baseAreaId });
   ['hud', 'input', 'sale', 'bulletin', 'map', 'menu', 'vending', 'feel'].forEach(k => Object.assign(app, GameUI[k](app)));
-  { const h = Wd.areas.sand.home; switchArea('sand', h.x, h.y); game.face = { x: 0, y: -1 }; } // 砂浜のホテル前から始まる
+  { const r = Fl.resume(state, Wd.areas); switchArea(r.area, r.x, r.y); game.face = { x: 0, y: -1 }; } // 前にいた場所から（初めてなら砂浜のホテル前）。大会中は会場から
 
   // ---------- ループ ----------
   let cv = $('world'), ctx = null;

@@ -1,1 +1,3 @@
 tools/.fontcache/
+node_modules/
+test-results/

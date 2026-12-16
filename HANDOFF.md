@@ -29,6 +29,7 @@
 - 歩きモーションは `game.moving` だけを見る（`js/player.js` が毎フレーム決める）。釣り中・見せびらかし中は必ず false。
 - ヒットの手ごたえ（振動・画面のゆれ）は `js/feel.js`（強さとゆれの計算、DOMなし）と `js/ui/feel.js`（`navigator.vibrate` と `#world` の CSS transform）。3D描画のカメラは触っていない。
 - 1日の流れは `js/flow.js`: 18:15 に予告、19時に夜。ファイト中・見せびらかし中は待ち、巻き中は最大20秒待ってからホテルへ。15秒ごとに自動保存。
+- いた場所（`state.pos`）も保存され、再読み込みで続きから始まる（建物の中ならドアの前、大型ボートならホテル前、大会中は会場の入口）。`GameFlow.placeOf` / `resume`。
 - 保存は localStorage の `fishing-collection-v3`（`state` を丸ごと）。**`state` に項目を足すときは `C.newState()` に初期値を書く**（`load()` が `Object.assign(newState(), 保存データ)` するので、古いセーブにも入る）。入れ子の中身（配列・オブジェクトの中）は自動で補われないので `load()` で補う。
 - メニュー（`#menu-panel`）は3つのモード: `mode-hub`（プロフィール＋タイル）/ `mode-view`（タイルから開いた画面）/ `mode-shop`（釣具屋）。
 - 町の配置は `world.js` の町づくり（ホテルの位置 `c, r` からの相対）。ホテル前に駐輪場 `area.parking`、その左に自販機 `area.vending`（タイル `'v'`）。
@@ -38,7 +39,7 @@
 - 降りた場所のバイク（`game.bikePark`）は保存されない。読み込むと駐輪場に戻る（今はそれで困っていない）。
 - 釣り人ランク（`C.anglerRank`）は表示だけで、上がっても何も起きない。上がり方の数字は仮。
 - 画面テストは headless だとタイマーが遅い。固定の待ち時間ではなく `waitForFunction` で「そうなるまで待つ」。
-- GitHub Actions はまだ無い（push のたびに `npm test` を回すと安心）。
+- GitHub Actions（`.github/workflows/test.yml`）が push のたびに `npm test` を回す。失敗したときの画面は Actions の「test-results」に残る。ローカルでも `npm ci` で playwright（1.63.0 固定）が入る（ブラウザは `npx playwright install chromium`）。Actions で WebGL（swiftshader）が動くかは、最初の実行結果で確かめる。
 
 ## これからやるとよいこと（効果が大きい順）
 1. **ランクに意味を持たせる**: ランクでエリア・竿・服を解放、エリアの図鑑を埋めると称号や限定の服。
@@ -50,9 +51,10 @@
 7. **PWA**: manifest と service worker でホーム画面に置けて、オフラインでも動くように（meta はもうある）。
 8. **設定画面**: 音量の段階・カメラの速さ・左利き用の配置・文字の大きさ。メニュー左の帯に置ける。
 9. **お金のバランスを確かめる**: node で数日分を自動で遊ばせ、何日で何が買えるかを出す（ロジックが DOM なしなので作りやすい）。
-10. GitHub Actions で `npm test`。
 
 ## 最近の変更（新しい順）
+- 再読み込みで、いた場所から続く（Duet の issue #4）。大会中は会場から。`tests/e2e/resume.js`
+- GitHub Actions で `npm test`（issue #3）。画面テストが失敗したときは画面を保存
 - 画面のゆれで、横向きのスマホ（大物）の上下に一瞬すき間が出ていたのを修正（ゆれ幅に合わせて広げる `GameFeel.coverScale`）。画面テスト `tests/e2e/feel.js` を追加
 - ヒットでスマホを振動（`navigator.vibrate`、iPhone の Safari は非対応）＋画面（`#world`）のゆれ。強さは魚の手ごわさと大きさで決まる（`GameFeel.hitStrength`）。「視差効果を減らす」の端末ではゆらさない
 - バイクは駐輪場の自販機で買う（釣具屋では売らない）

@@ -227,6 +227,28 @@ assert(!W.areas.shop_in.props.some(p => p.type === 'bikestand'), '釣具屋に�
   st.book[D.FISH[0].id] = { count: 5, maxSize: 20 }; const r1 = C.anglerRank(st); assert(r1.exp > 0 && r1.caught === 5 && r1.kinds === 1 && r1.cur < r1.next, 'ランクの経験値');
   D.FISH.forEach(f => st.book[f.id] = { count: 999, maxSize: 1 }); const rm = C.anglerRank(st); assert(rm.rank === 60 && rm.next === 0, 'ランク上限60'); }
 
+// ---- 再読み込みで続きから: いた場所を保存し、大会中は会場から。立てない場所なら岸かホテル前（Duet の issue #4）----
+{ const Fl = require('./js/flow.js'), A = W.areas;
+  const stand = id => { const a = A[id]; return { x: a.home.x + 32, y: a.home.y + 64 }; };   // ホテルのドアの前の広場
+  const game = (area, x, y, o = {}) => Object.assign({ area: A[area], x, y, big: false, outside: null }, o);
+  // 場所の取り方: 外ではそのまま、建物の中ならドアの前、大型ボートならホテル前
+  const amz = stand('amazon'); assert.deepStrictEqual(Fl.placeOf(game('amazon', amz.x, amz.y), A), { area: 'amazon', x: amz.x, y: amz.y }, '外ではそのまま');
+  assert.deepStrictEqual(Fl.placeOf(game('hotel_in', 1, 1, { outside: { area: 'rocks', x: 5, y: 6 } }), A), { area: 'rocks', x: 5, y: 6 }, '建物の中ではドアの前');
+  assert.deepStrictEqual(Fl.placeOf(game('hotel_in', 1, 1), A), { area: 'sand', x: A.sand.home.x, y: A.sand.home.y }, '外の記録がなければ砂浜');
+  assert.deepStrictEqual(Fl.placeOf(game('harbor', 9, 9, { big: true }), A), { area: 'harbor', x: A.harbor.home.x, y: A.harbor.home.y }, '大型ボートならホテル前');
+  // 再開: 保存した場所から
+  const st = C.newState(); assert.deepStrictEqual(Fl.resume(st, A), { area: 'sand', x: A.sand.home.x, y: A.sand.home.y }, '初めては砂浜のホテル前');
+  st.pos = { area: 'amazon', x: amz.x, y: amz.y }; assert(A.amazon.canStand(amz.x, amz.y, 'foot'), '前提: 立てる場所'); assert.deepStrictEqual(Fl.resume(st, A), st.pos, '保存した場所から');
+  // 壊れた・古い保存は砂浜へ
+  for (const bad of [{ area: 'nowhere', x: 1, y: 1 }, { area: 'room', x: 1, y: 1 }, { area: 'amazon', x: NaN, y: 1 }, 'x']) { st.pos = bad; assert.deepStrictEqual(Fl.resume(st, A), { area: 'sand', x: A.sand.home.x, y: A.sand.home.y }, '壊れた保存は砂浜'); }
+  // 水の上（小型ボート）に保存されていたら、岸かホテル前に立つ
+  st.pos = { area: 'amazon', x: 20 * 32, y: 60 * 32 }; { let w = null; for (let y = 3; y < 160 && !w; y++) for (let x = 3; x < 230; x++) if (A.amazon.canStand(x * 32, y * 32, 'boat') && !A.amazon.canStand(x * 32, y * 32, 'foot')) { w = { x: x * 32, y: y * 32 }; break; }
+    st.pos = { area: 'amazon', x: w.x, y: w.y }; const r = Fl.resume(st, A); assert(r.area === 'amazon' && A.amazon.canStand(r.x, r.y, 'foot'), '水の上は岸かホテル前に'); }
+  // 大会中: 会場から（会場にいたなら、いた所）
+  st.event = { area: 'amazon' }; st.pos = { area: 'sand', x: A.sand.home.x, y: A.sand.home.y }; assert.deepStrictEqual(Fl.resume(st, A), { area: 'amazon', x: A.amazon.spawn.x, y: A.amazon.spawn.y }, '大会中は会場の入口から');
+  st.pos = { area: 'amazon', x: amz.x, y: amz.y }; assert.deepStrictEqual(Fl.resume(st, A), st.pos, '会場にいたならそこから');
+  assert(C.newState().pos === null, 'newState に pos'); }
+
 // ---- 手ごたえの演出: ヒットの振動と画面のゆれ。大物・手ごわい魚ほど強く、ゆれはだんだん小さくなって止まる ----
 { const Fe = require('./js/feel.js');
   const small = D.FISH.find(f => f.difficulty === 1), hard = D.FISH.find(f => f.difficulty === 5);
