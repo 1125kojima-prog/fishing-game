@@ -40,6 +40,28 @@
   const toonGrad = (() => { const t = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
   const toon = (color, o = {}) => new THREE.MeshToonMaterial(Object.assign({ color, gradientMap: toonGrad }, o));
   const outlineMat = new THREE.MeshBasicMaterial({ color: 0x1b1b2b, side: THREE.BackSide });
+  // 木の「見通し」: カメラのすぐ近くと、カメラ→キャラの線の周りにある部分を網点で消す。
+  // 実物大の木の葉や幹が画面をふさいだり、キャラを隠したりしないように（uPlayer は毎フレーム更新）
+  const seeThru = { uPlayer: { value: new THREE.Vector3(0, -999, 0) } };
+  function nearFade(mat) {
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uPlayer = seeThru.uPlayer;
+      sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 wpF = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wpF = instanceMatrix * wpF;
+        #endif
+        vWPos = (modelMatrix * wpF).xyz;`);
+      sh.fragmentShader = 'varying vec3 vWPos;\nuniform vec3 uPlayer;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+        vec3 abF = uPlayer - cameraPosition; float tF = clamp(dot(vWPos - cameraPosition, abF) / max(dot(abF, abF), 0.001), 0.0, 1.0);
+        float segF = distance(vWPos, cameraPosition + abF * tF);
+        float keepF = min(smoothstep(1.2, 2.6, segF) + step(0.98, tF), 1.0);            // キャラとの間は消す
+        keepF = min(keepF, smoothstep(2.0, 4.0, distance(vWPos, cameraPosition)));       // カメラのすぐ近くも消す
+        vec2 qF = mod(floor(gl_FragCoord.xy), 4.0); float thF = (mod(qF.x + qF.y * 2.0, 4.0) * 4.0 + qF.y) / 16.0 + 0.03;
+        if (keepF < thF) discard;`);
+    };
+    return mat;
+  }
   // 輪郭線つきの部品（アニメ風）
   function part(geo, color, o = {}) {
     const g = new THREE.Group(), m = new THREE.Mesh(geo, toon(color, o.mat));
@@ -131,38 +153,52 @@
   }
   // ===== 建物（外観）: 大きめで、窓・ドア・ひさし・看板つき =====
   function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+  // 建物（外観）。1タイル=1m、キャラの身長は約1.7m なので、実物に近い大きさで作る
+  // o.floors 階建て（1階の高さ FLOOR_H）。窓は約2mおき、ドアは高さ2.4mの両開き
+  const FLOOR_H = 3.2;
   function buildHouse(group, h, o) {
-    const g = new THREE.Group(), cx = h.c + h.w / 2, front = h.r + h.h, hgt = o.height;
+    const g = new THREE.Group(), cx = h.c + h.w / 2, cz = h.r + h.h / 2, front = h.r + h.h, floors = o.floors || 1, hgt = floors * FLOOR_H + 0.5;
     const wallTex = canvasTex(128, 128, (x, w, hh) => { x.fillStyle = o.wall; x.fillRect(0, 0, w, hh); x.strokeStyle = 'rgba(0,0,0,0.06)'; x.lineWidth = 2; for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(0, i * 16 + 0.5); x.lineTo(w, i * 16 + 0.5); x.stroke(); } });
-    wallTex.repeat.set(h.w / 2, hgt / 2);
-    const body = part(new THREE.BoxGeometry(h.w, hgt, h.h), 0xffffff, { mat: { map: wallTex } }); body.position.set(cx, hgt / 2, h.r + h.h / 2); g.add(body);
-    const base = part(new THREE.BoxGeometry(h.w + 0.1, 0.3, h.h + 0.1), o.baseC, { outline: false }); base.position.set(cx, 0.15, h.r + h.h / 2); g.add(base);
+    wallTex.repeat.set(h.w / 3, hgt / 3);
+    const body = part(new THREE.BoxGeometry(h.w, hgt, h.h), 0xffffff, { mat: { map: wallTex }, ol: 1.02 }); body.position.set(cx, hgt / 2, cz); g.add(body);
+    const base = part(new THREE.BoxGeometry(h.w + 0.2, 0.5, h.h + 0.2), o.baseC, { outline: false }); base.position.set(cx, 0.25, cz); g.add(base);
+    // 階の境目の帯
+    for (let f = 1; f < floors; f++) { const band = part(new THREE.BoxGeometry(h.w + 0.12, 0.22, h.h + 0.12), 0xffffff, { outline: false, mat: { color: new THREE.Color(o.awning) } }); band.position.set(cx, f * FLOOR_H, cz); g.add(band); }
     // 屋根（切妻）
-    const rr = (h.h / 2 + 0.35) * 1.16, roofG = new THREE.CylinderGeometry(rr, rr, h.w + 0.5, 3, 1); roofG.rotateZ(Math.PI / 2); roofG.rotateX(-Math.PI / 2);   // 三角柱の切妻屋根（頂点が上）
-    const roof = part(roofG, o.roof); roof.scale.set(1, 0.62, 1); roof.position.set(cx, hgt + rr * 0.5 * 0.62, h.r + h.h / 2); g.add(roof);
-    const chim = part(new THREE.BoxGeometry(0.35, 0.7, 0.35), 0xc98a4b); chim.position.set(h.c + h.w - 0.8, hgt + 0.55, h.r + 0.7); if (o.height > 2.5) g.add(chim);
-    // 窓（1階・2階）
+    const rr = (h.h / 2 + 0.6) * 1.16, roofG = new THREE.CylinderGeometry(rr, rr, h.w + 0.8, 3, 1); roofG.rotateZ(Math.PI / 2); roofG.rotateX(-Math.PI / 2);   // 三角柱の切妻屋根（頂点が上）
+    const roof = part(roofG, o.roof, { ol: 1.02 }); roof.scale.set(1, 0.5, 1); roof.position.set(cx, hgt + rr * 0.5 * 0.5, cz); g.add(roof);
+    if (floors > 1) { const chim = part(new THREE.BoxGeometry(0.9, 2.2, 0.9), 0xc98a4b); chim.position.set(h.c + h.w - 2, hgt + 1.4, h.r + 2); g.add(chim); }
+    // 窓（正面と左右の壁。各階に約2mおき）
     const winM = new THREE.MeshBasicMaterial({ color: 0xbfe6ff }), frameM = toon(0xffffff);
-    const floors = Math.max(1, Math.round(hgt / 1.4));
-    for (let f = 0; f < floors; f++) for (let i = 0; i < h.w; i++) {
-      const x = h.c + 0.5 + i; if (f === 0 && Math.abs(x - cx) < 0.9) continue;   // ドアの場所は空ける
-      const wy = 0.95 + f * 1.3, fr = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.06), frameM); fr.position.set(x, wy, front + 0.02); g.add(fr);
-      const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), winM); gl.position.set(x, wy, front + 0.06); g.add(gl);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.02), frameM); bar.position.set(x, wy, front + 0.07); g.add(bar);
-      if (f === 0 && o.planter) { const pl = part(new THREE.BoxGeometry(0.6, 0.15, 0.2), 0x8a5a2b, { outline: false }); pl.position.set(x, wy - 0.38, front + 0.12); g.add(pl);
-        [[-0.18, 0xff9ac0], [0, 0xffe066], [0.18, 0xff8a65]].forEach(([dx, c]) => { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), toon(c)); fl.position.set(x + dx, wy - 0.26, front + 0.12); g.add(fl); }); }
+    const win = (x, y, z, ry) => { const w = new THREE.Group(); w.position.set(x, y, z); w.rotation.y = ry; g.add(w);
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.5, 0.08), frameM); w.add(fr);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.3), winM); gl.position.z = 0.05; w.add(gl);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 0.03), frameM); bar.position.z = 0.07; w.add(bar);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.1, 0.25), frameM); sill.position.set(0, -0.8, 0.1); w.add(sill); return w; };
+    const nW = Math.max(1, Math.floor(h.w / 2)), nD = Math.max(1, Math.floor(h.h / 2.5));
+    for (let f = 0; f < floors; f++) {
+      const wy = f * FLOOR_H + 1.7;
+      for (let i = 0; i < nW; i++) {
+        const x = h.c + (i + 0.5) * h.w / nW; if (f === 0 && Math.abs(x - cx) < 2.2) continue;   // ドアの場所は空ける
+        win(x, wy, front + 0.02, 0);
+        if (f === 0 && o.planter) { const pl = part(new THREE.BoxGeometry(1.3, 0.3, 0.4), 0x8a5a2b, { outline: false }); pl.position.set(x, wy - 0.95, front + 0.25); g.add(pl);
+          [[-0.4, 0xff9ac0], [0, 0xffe066], [0.4, 0xff8a65]].forEach(([dx, c]) => { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), toon(c)); fl.position.set(x + dx, wy - 0.72, front + 0.25); g.add(fl); }); }
+      }
+      for (let i = 0; i < nD; i++) { const z = h.r + (i + 0.5) * h.h / nD; win(h.c - 0.02, wy, z, -Math.PI / 2); win(h.c + h.w + 0.02, wy, z, Math.PI / 2); }
     }
-    // ドア（両開き）とひさし
-    const door = part(new THREE.BoxGeometry(1.1, 1.35, 0.08), 0x8a5a2b); door.position.set(cx, 0.68, front + 0.03); g.add(door);
-    const dl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.3, 0.02), toon(0x5a3b1b)); dl.position.set(cx, 0.68, front + 0.08); g.add(dl);
-    [-0.12, 0.12].forEach(dx => { const k = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), toon(0xf2c94c)); k.position.set(cx + dx, 0.7, front + 0.1); g.add(k); });
+    // ドア（両開き・高さ2.4m）とひさし
+    const door = part(new THREE.BoxGeometry(2.0, 2.4, 0.12), 0x8a5a2b); door.position.set(cx, 1.2 + 0.5, front + 0.04); g.add(door);
+    const dgl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.1), winM); dgl.position.set(cx, 2.3, front + 0.11); g.add(dgl);
+    const dl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.3, 0.03), toon(0x5a3b1b)); dl.position.set(cx, 1.7, front + 0.12); g.add(dl);
+    [-0.22, 0.22].forEach(dx => { const k = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), toon(0xf2c94c)); k.position.set(cx + dx, 1.6, front + 0.14); g.add(k); });
+    const step = part(new THREE.BoxGeometry(3.0, 0.25, 0.8), 0xd8d2c4, { outline: false }); step.position.set(cx, 0.12, front + 0.4); g.add(step);
     const awn = canvasTex(64, 16, (x, w, hh) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#ffffff' : o.awning; x.fillRect(i * 8, 0, 8, hh); } });
-    const aw = part(new THREE.BoxGeometry(o.awningW || 1.8, 0.06, 0.7), 0xffffff, { mat: { map: awn } }); aw.position.set(cx, 1.55, front + 0.35); aw.rotation.x = 0.3; g.add(aw);
-    // 看板
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(h.w - 0.4, 2.6), 0.6), new THREE.MeshBasicMaterial({ map: canvasTex(320, 80, (x, w, hh) => {
+    const aw = part(new THREE.BoxGeometry(o.awningW || 3.6, 0.1, 1.5), 0xffffff, { mat: { map: awn } }); aw.position.set(cx, 3.15, front + 0.7); aw.rotation.x = 0.3; g.add(aw);
+    // 看板（屋根の手前、遠くからでも読める大きさ）
+    const sw = Math.min(h.w - 1, o.signW || 7), sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, sw / 4), new THREE.MeshBasicMaterial({ map: canvasTex(320, 80, (x, w, hh) => {
       x.fillStyle = o.signC; x.beginPath(); x.roundRect ? x.roundRect(0, 0, w, hh, 20) : x.rect(0, 0, w, hh); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 6; x.stroke();
       x.fillStyle = '#fff'; x.font = 'bold 50px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.label, w / 2, hh / 2 + 2); }) }));
-    sign.position.set(cx, hgt + 0.32, front + 0.32); g.add(sign);
+    sign.position.set(cx, hgt + sw / 8 + 0.2, front + 0.6); g.add(sign);
     group.add(g);
   }
 
@@ -491,14 +527,16 @@
     const style = th(area, 'tree'), n = trees.length;
     if (n) {
       if (style === 'pine') { /* 針葉樹は円錐 */ }
+      // 実物に近い高さ（丸い木 約6〜9m、針葉樹 約10〜15m、ヤシ 約6〜8m）。幹は太くしすぎない
+      const TREE_K = { pine: 5, palm: 4, jungle: 5, beachpine: 4 }[style] || 4.5;
       const dm = new THREE.Object3D(), tr = style === 'palm' ? [0.07, 1.5] : style === 'jungle' ? [0.11, 1.1] : [0.09, 0.7];
       const trunkG = new THREE.CylinderGeometry(tr[0] * 0.8, tr[0], tr[1], 6); trunkG.translate(0, tr[1] / 2, 0);
       const crownG = style === 'beachpine' ? new THREE.SphereGeometry(0.6, 8, 5) : style === 'pine' ? new THREE.ConeGeometry(0.42, 1.3, 7) : style === 'palm' ? new THREE.SphereGeometry(0.62, 8, 5) : style === 'jungle' ? new THREE.IcosahedronGeometry(0.78, 1) : new THREE.SphereGeometry(0.5, 8, 6);
-      const trunk = new THREE.InstancedMesh(trunkG, toon(0x8a5a2b), n), crown = new THREE.InstancedMesh(crownG, toon(0xffffff), n);
+      const trunk = new THREE.InstancedMesh(trunkG, nearFade(toon(0x8a5a2b)), n), crown = new THREE.InstancedMesh(crownG, nearFade(toon(0xffffff)), n);
       const green = atm.treeC || (style === 'pine' ? [0x2f7a52, 0x3b8c5e] : style === 'palm' ? [0x3fae5a, 0x57c46a] : style === 'jungle' ? [0x2f7f45, 0x256a3a] : [0x4f9a58, 0x62b56a]);
-      const snowCap = atm.snow && style === 'pine' ? new THREE.InstancedMesh(new THREE.ConeGeometry(0.26, 0.5, 7), toon(0xf4f8ff), n) : null;
+      const snowCap = atm.snow && style === 'pine' ? new THREE.InstancedMesh(new THREE.ConeGeometry(0.26, 0.5, 7), nearFade(toon(0xf4f8ff)), n) : null;
       trees.forEach(([c, r], i) => {
-        const s = 0.85 + hash(c, r, 3) * 0.5, ry = hash(c, r, 4) * 6.28;
+        const s = (0.85 + hash(c, r, 3) * 0.5) * TREE_K, ry = hash(c, r, 4) * 6.28;
         dm.position.set(c + 0.5 + (hash(c, r, 6) - 0.5) * 0.3, 0, r + 0.5 + (hash(c, r, 7) - 0.5) * 0.3); dm.rotation.set(0, ry, 0); dm.scale.setScalar(s); dm.updateMatrix(); trunk.setMatrixAt(i, dm.matrix);
         dm.position.y = tr[1] + (style === 'pine' ? 0.55 : style === 'palm' ? 0.05 : 0.2) * s; if (style === 'palm') dm.scale.set(s, s * 0.4, s); dm.updateMatrix(); crown.setMatrixAt(i, dm.matrix);
         if (style === 'beachpine') { dm.scale.set(s * 1.3, s * 0.45, s * 1.3); dm.position.x += 0.25; dm.updateMatrix(); crown.setMatrixAt(i, dm.matrix); }
@@ -507,8 +545,8 @@
       });
       if (style === 'palm') {   // ヤシは放射状に垂れた葉
         crown.visible = false; const leafG = new THREE.ConeGeometry(0.17, 1.35, 4); leafG.translate(0, 0.675, 0); leafG.rotateX(Math.PI / 2); leafG.scale(1, 0.22, 1);
-        const leaves = new THREE.InstancedMesh(leafG, toon(0xffffff), n * 7);
-        trees.forEach(([c, r], i) => { const s = 0.85 + hash(c, r, 3) * 0.5, ry = hash(c, r, 4) * 6.28;
+        const leaves = new THREE.InstancedMesh(leafG, nearFade(toon(0xffffff)), n * 7);
+        trees.forEach(([c, r], i) => { const s = (0.85 + hash(c, r, 3) * 0.5) * TREE_K, ry = hash(c, r, 4) * 6.28;
           for (let j = 0; j < 7; j++) { dm.position.set(c + 0.5 + (hash(c, r, 6) - 0.5) * 0.3, tr[1] * s, r + 0.5 + (hash(c, r, 7) - 0.5) * 0.3); dm.rotation.set(0.35 + (j % 2) * 0.25, ry + j * 0.9, 0, 'YXZ'); dm.scale.setScalar(s); dm.updateMatrix(); leaves.setMatrixAt(i * 7 + j, dm.matrix);
             leaves.setColorAt(i * 7 + j, new THREE.Color(green[(i + j) % green.length])); } });
         dm.rotation.set(0, 0, 0); group.add(leaves);
@@ -519,10 +557,10 @@
     if (swaps.length || atm.lighthouse || atm.reeds || atm.ferns || atm.shells || atm.parasols || atm.harborProps) buildProps(group, area, atm, swaps);
     // ホテル・掲示板（町）
     let board = null;
-    if (area.hotel) buildHouse(group, area.hotel, { height: 2.8, wall: '#fff3d6', baseC: 0xc98a4b, roof: 0xe8727a, awning: '#e8727a', signC: '#e8727a', label: 'HOTEL', planter: true, awningW: 2.0 });
-    if (area.shop) buildHouse(group, area.shop, { height: 2.0, wall: '#e6f4ff', baseC: 0x5a6a7a, roof: 0x4aa3df, awning: '#4aa3df', signC: '#2f7fd0', label: '釣具', awningW: 1.8 });
+    if (area.hotel) buildHouse(group, area.hotel, { floors: 3, wall: '#fff3d6', baseC: 0xc98a4b, roof: 0xe8727a, awning: '#e8727a', signC: '#e8727a', label: 'HOTEL', planter: true, awningW: 4.2, signW: 8 });
+    if (area.shop) buildHouse(group, area.shop, { floors: 1, wall: '#e6f4ff', baseC: 0x5a6a7a, roof: 0x4aa3df, awning: '#4aa3df', signC: '#2f7fd0', label: '釣具', awningW: 3.6, signW: 6 });
     if (area.bulletin) {
-      const b = area.bulletin, g = new THREE.Group(); g.position.set(b.c + 0.5, 0, b.r + 0.5);
+      const b = area.bulletin, g = new THREE.Group(); g.position.set(b.c + 0.5, 0, b.r + 0.5); g.scale.setScalar(1.5);
       [-0.38, 0.38].forEach(x => { const p = part(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), 0x8a5a2b); p.position.set(x, 0.65, 0); g.add(p); });
       const mkTex = ad => { const c = document.createElement('canvas'); c.width = 256; c.height = 160; const x = c.getContext('2d');
         x.fillStyle = '#c98a4b'; x.fillRect(0, 0, 256, 160); x.fillStyle = ad ? '#fff176' : '#f6efe0'; x.fillRect(14, 16, 100, 128); x.fillStyle = '#fff'; x.fillRect(132, 16, 110, 128);
@@ -859,6 +897,7 @@
     // 縦長の画面では横の見える範囲が狭くなりすぎないよう、縦の視野角を広げる
     camera.fov = w / h >= 0.9 ? 58 : Math.min(76, 2 * Math.atan(Math.tan(29 * Math.PI / 180) * 0.9 / (w / h)) * 180 / Math.PI); camera.updateProjectionMatrix(); };
   R3.camForward = () => ({ x: Math.sin(cam.yaw), y: Math.cos(cam.yaw) });
+  R3.cameraPos = () => camera && { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: cam.yaw };   // テスト・デバッグ用
   R3.zoom = k => { cam.dist = Math.min(10, Math.max(2.2, cam.dist * k)); };   // ホイール／ピンチでズーム
   R3.snap = () => { cam.init = false; };
   // 確認用: 魚の3Dモデルをカメラの前に並べる（R3.previewFish(['madai', ...], 列数)）
@@ -916,6 +955,7 @@
       const bts = view.group && view.group.userData.boats; if (bts) bts.forEach(b => { b.position.y = Math.sin(t * 1.2 + b.userData.bob) * 0.05; b.rotation.z = Math.sin(t * 0.9 + b.userData.bob) * 0.04; }); }
     if (!indoor) clouds.forEach(c => { const u = c.userData; u.a += 0.004 * dt; c.position.set(camera.position.x + Math.cos(u.a) * u.d, camera.position.y + u.y - 6, camera.position.z + Math.sin(u.a) * u.d); c.material.opacity = state.weather === 'sunny' ? 0.92 : 1; c.material.color.copy(night ? new THREE.Color(0x44507a) : state.weather === 'rainy' ? new THREE.Color(0x8a94a2) : new THREE.Color(0xffffff)); c.visible = true; });
 
+    seeThru.uPlayer.value.set(game.x * U, (game.big ? 0.3 : 0) + 1.0, game.y * U);   // 木の見通し用
     // --- ドアのフェード: カメラとキャラの間にドアがあるときは半透明にして、キャラを隠さない ---
     { const doors = view.group && view.group.userData.doors; if (doors) doors.forEach(dg => { const d = dg.userData.door, pz = game.y * U, px = game.x * U;
       const between = pz < d.z && camera.position.z > d.z - 0.5 && Math.abs(px - d.x) < 3.2 && d.z - pz < 5;
@@ -1023,9 +1063,10 @@
     if (!cam.init) { cam.pivot.copy(camTarget); cam.init = true; } else cam.pivot.lerp(camTarget, 1 - Math.exp(-14 * dt));
     const pitch = so ? lerp(cam.pitch, 0.06, Math.min(1, so.t * 2.5)) : cam.pitch, cp = Math.cos(pitch), sp2 = Math.sin(pitch), fx0 = Math.sin(cam.yaw), fz0 = Math.cos(cam.yaw);
     let dist = indoor ? 8.4 * (camera.aspect < 0.9 ? 1.25 : 1) : camera.aspect < 0.9 && !so ? cam.dist * 0.78 * (phase === 'fight' ? 0.92 : 1) : so ? lerp(cam.dist, 5, Math.min(1, so.t * 2.5)) : cam.dist * (phase === 'fight' ? 0.92 : 1);
-    for (let k = 0; k < 10 && !indoor; k++) { // 建物・木・地面に埋まるときは手前に寄る
+    for (let k = 0; k < 10 && !indoor; k++) { // 建物・地面に埋まるときは手前に寄る
       const cx = cam.pivot.x - fx0 * cp * dist, cz = cam.pivot.z - fz0 * cp * dist, cy = cam.pivot.y + sp2 * dist, ch = area.tileAt(Math.floor(cx), Math.floor(cz));
-      if (cy > groundY + 0.35 && ch !== '#' && ch !== 'h' && ch !== 'b' && ch !== 'g') break; dist = Math.max(1.3, dist - 0.5);
+      if (cy > groundY + 0.35 && ch !== 'h' && ch !== 'b' && ch !== 'g') break;   // 木は透けるので寄らない
+      dist = Math.max(1.3, dist - 0.5);
     }
     camera.position.set(cam.pivot.x - fx0 * cp * dist, Math.max(groundY + 0.35, cam.pivot.y + sp2 * dist), cam.pivot.z - fz0 * cp * dist);
     if (indoor) camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1, cam.pivot.z - 1.6); else camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1 - (so ? Math.min(1, so.t * 2.5) * 1.1 : 0), cam.pivot.z);

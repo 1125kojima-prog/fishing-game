@@ -203,6 +203,12 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   }
   assert(W.interiors.room.props.some(p => p.type === 'closet') && W.interiors.room.spots.some(s => s.act === 'closet'), '部屋にクローゼット');
 }
+
+// ---- 実物大の建物（1タイル=1m、キャラ約1.7m）: ホテル 14×9m・釣具屋 9×7m、正面に広場 ----
+for (const id of W.order) { const A = W.areas[id];
+  assert(A.hotel.w >= 12 && A.hotel.h >= 8 && A.shop.w >= 8 && A.shop.h >= 6, id + ' 建物が実物大');
+  for (let dx = -2; dx <= 2; dx++) for (let dy = 0; dy <= 2; dy++) assert(A.canStand(A.hotelDoor.x + dx * 32, A.hotelDoor.y + dy * 32, 'foot') && A.canStand(A.shopDoor.x + dx * 32, A.shopDoor.y + dy * 32, 'foot'), id + ' 入口前の広場');
+  assert(A.canStand(A.bike.x, A.bike.y, 'foot'), id + ' 駐輪場所'); }
 console.log('ALL OK');
 
 // 魚のイラスト: 全種類が壊れずに描け、個別指定の名前（id）がすべて実在する

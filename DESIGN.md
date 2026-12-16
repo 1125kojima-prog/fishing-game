@@ -24,7 +24,7 @@
 - 時間帯（朝昼夕夜）と天気（晴れ・曇り・雨）、魚図鑑、ショップ（竿・餌・ルアー）
 
 ## 3D描画（`js/render3d.js`）
-Three.js（`js/vendor/three.min.js`）。座標: 1タイル(32px)=3Dの1ユニット。ゲームの x→3D x、ゲームの y→3D z。
+Three.js（`js/vendor/three.min.js`）。座標: 1タイル(32px)=3Dの1ユニット。**1ユニット=1m の実物大**（キャラ約1.7m、ホテル 14×9m・3階建て、釣具屋 9×7m、木 約6〜15m）。木はカメラの近くとカメラ→キャラの線の周りが網点で透ける（`nearFade()`）。ゲームの x→3D x、ゲームの y→3D z。
 | 部品 | 場所 |
 |---|---|
 | 地形（タイル→メッシュ。岸に段差）・水 | `buildTerrain()`。色はエリアの `theme`（`js/world.js`）で指定: `grass`/`r`/`p`/`s`/`o`/`w`/`m`/`a`/`d`/`tree`（`round`/`palm`/`jungle`） |

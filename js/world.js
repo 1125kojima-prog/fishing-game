@@ -169,23 +169,25 @@
   // ---- 各エリアにホテル（カウンター・掲示板つき）。入口のワープポイントの近くの空き地に建てる ----
   [stream, biglake, amazon, sand, rocks, harbor, tropical].forEach(A => {
     const g = A.spawn, gc = Math.floor(g.x / T), gr = Math.floor(g.y / T), landOk = ch => '.aqc#'.includes(ch);
+    // 実物大: ホテル 14×9m（3階建て）、その右に釣具屋 9×7m。正面（南）に広場、ホテルの左に駐輪場と掲示板
+    const X0 = -4, X1 = 29, Y0 = -2, Y1 = 13;   // 建物と広場で使う範囲（c, r からの相対）
     let best = null, bd = 1e9;
-    for (let r = gr - 12; r <= gr + 12; r++) for (let c = gc - 12; c <= gc + 12; c++) {
+    for (let r = gr - 30; r <= gr + 30; r++) for (let c = gc - 30; c <= gc + 30; c++) {
       let ok = true;
-      for (let dy = -1; dy <= 7 && ok; dy++) for (let dx = -3; dx <= 14 && ok; dx++) if (!landOk(A.tileAt(c + dx, r + dy))) ok = false;
-      if (ok && A.waypoints.some(w => w.c >= c - 3 && w.c <= c + 12 && w.r >= r - 1 && w.r <= r + 4)) ok = false;   // ワープポイントの上には建てない
-      const d = Math.hypot(c + 1 - gc, r + 2 - gr); if (ok && d >= 4 && d < bd) { bd = d; best = [c, r]; }
+      for (let dy = Y0; dy <= Y1 && ok; dy++) for (let dx = X0; dx <= X1 && ok; dx++) if (!landOk(A.tileAt(c + dx, r + dy))) ok = false;
+      if (ok && A.waypoints.some(w => w.c >= c + X0 && w.c <= c + X1 && w.r >= r + Y0 && w.r <= r + 10)) ok = false;   // ワープポイントの上には建てない
+      const d = Math.hypot(c + 7 - gc, r + 11 - gr); if (ok && d >= 4 && d < bd) { bd = d; best = [c, r]; }
     }
     if (!best) throw new Error('no hotel spot ' + A.id);
     const [c, r] = best;
-    for (let dy = -1; dy <= 7; dy++) for (let dx = -3; dx <= 14; dx++) { const ch = A.tileAt(c + dx, r + dy); if (ch === '#') A.grid[r + dy][c + dx] = '.'; }
-    // ホテル 5×3（2階建て）・釣具屋 4×3。どちらも正面のドアから中に入れる
-    A.rect(c, r, c + 4, r + 2, 'h'); A.set(c - 2, r + 3, 'b'); A.rect(c + 8, r, c + 11, r + 2, 'g');   // g=釣具屋
-    A.hotel = { c, r, w: 5, h: 3 }; A.bulletin = { c: c - 2, r: r + 3 };
-    A.shop = { c: c + 8, r, w: 4, h: 3 };
-    A.hotelDoor = { x: (c + 2.5) * T, y: (r + 3.7) * T }; A.shopDoor = { x: (c + 10) * T, y: (r + 3.7) * T };
+    for (let dy = Y0; dy <= Y1; dy++) for (let dx = X0; dx <= X1; dx++) { const ch = A.tileAt(c + dx, r + dy); if (ch === '#') A.grid[r + dy][c + dx] = '.'; }
+    // どちらも正面のドアから中に入れる
+    A.rect(c, r, c + 13, r + 8, 'h'); A.set(c - 2, r + 10, 'b'); A.rect(c + 17, r + 2, c + 25, r + 8, 'g');   // g=釣具屋
+    A.hotel = { c, r, w: 14, h: 9 }; A.bulletin = { c: c - 2, r: r + 10 };
+    A.shop = { c: c + 17, r: r + 2, w: 9, h: 7 };
+    A.hotelDoor = { x: (c + 7) * T, y: (r + 9.8) * T }; A.shopDoor = { x: (c + 21.5) * T, y: (r + 9.8) * T };
     A.home = A.hotelDoor;   // 外に出たとき・大型ボートから戻ったときの場所
-    A.bike = { x: (c - 0.7) * T, y: (r + 1.5) * T };   // バイクの駐輪場所（ホテルの横）
+    A.bike = { x: (c - 1.6) * T, y: (r + 6) * T };   // バイクの駐輪場所（ホテルの横）
     A.spots = [{ act: 'door', to: 'hotel_in', label: 'ホテルに入る', x: A.hotelDoor.x, y: A.hotelDoor.y }, { act: 'door', to: 'shop_in', label: '釣具屋に入る', x: A.shopDoor.x, y: A.shopDoor.y }];
   });
   // ---- 建物の中（どのエリアのホテル・釣具屋も同じ間取り。出口から元のエリアへ戻る）----
