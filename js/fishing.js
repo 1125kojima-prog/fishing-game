@@ -46,7 +46,7 @@
     const taps = 1 + Math.floor(rng() * 2), seq = [{ k: 'near', t: 1.0 + rng() }];
     for (let i = 0; i < taps; i++) { seq.push({ k: 'tap', t: 0.25 }); seq.push({ k: 'gap', t: 0.5 + rng() * 0.7 }); }
     seq.push({ k: 'bite', t: biteWindow(fish, fs.rod, fs.reel) });
-    fs.nibble = { fish, size: C.rollSize(fish, rng), seq, i: 0, t: seq[0].t };
+    fs.nibble = { fish, size: C.rollSize(fish, rng, fs.jiai ? C.JIAI.up : 0), seq, i: 0, t: seq[0].t };
     fs.peck = 'near'; fs.msg = nearMsg(fs);
   }
   const nearMsg = fs => `魚影が${fs.bait && fs.bait.kind === 'lure' ? 'ルアー' : '餌'}に寄ってきた…`;
@@ -77,7 +77,7 @@
       if (fs.coolT > 0) fs.coolT -= dt;
       if (fs.dist <= 0.5) { fs.nibble = null; fs.peck = null; fs.phase = 'done'; fs.result = { type: 'none' }; }
       else if (fs.nibble) nibbleStep(fs, dt);
-      else if (fs.dist > 1.5 && fs.coolT <= 0 && rng() < BITE_RATE * biteFactor(fs.bait, v) * dt) startNibble(fs, C.rollFish(state, rng), rng);
+      else if (fs.dist > 1.5 && fs.coolT <= 0 && rng() < BITE_RATE * biteFactor(fs.bait, v) * (fs.jiai ? C.JIAI.bite : 1) * dt) startNibble(fs, C.rollFish(state, rng), rng);
     } else if (fs.phase === 'fight') {
       const { fish, rod } = fs, reel = fs.reel || { gear: 1, drag: 0 }, ratio = v / (vmax(rod) * (1 + reel.drag));
       const sizeK = 0.8 + 0.4 * (fs.size - fish.size[0]) / (fish.size[1] - fish.size[0]);

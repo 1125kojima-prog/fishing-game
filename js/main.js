@@ -212,6 +212,12 @@ GameFont.ready(function () {
     app.drawMapIfOpen();
     requestAnimationFrame(frame);
   }
+  // 時合いの場所: プレイヤーから少し離れた水の上をさがす
+  function jiaiSpot(rng = Math.random) {
+    const [lo, hi] = C.JIAI.near;
+    for (let i = 0; i < 40; i++) { const a = rng() * Math.PI * 2, r = (lo + rng() * (hi - lo)) * T, x = game.x + Math.cos(a) * r, y = game.y + Math.sin(a) * r; if (game.area.isWaterPx(x, y)) return { x, y }; }
+    return null;
+  }
   let sfxPhase = 'idle', peckSeq = 0;
   function update(dt) {
     app.tickMsg(dt);
@@ -219,6 +225,11 @@ GameFont.ready(function () {
     if (use3d) app.orbitKeys(dt);
     if (game.fs.phase === 'idle') { game.reelV = 0; peckSeq = 0; }
     const ev = C.tick(state, dt); if (ev.slotChanged) { save(); if (state.ad) app.say('ホテルの掲示板に新しい広告が出た！', 5); }
+    // 時合い（#19）: 近くの水辺に鳥が集まる。仕掛けがその近くにあるあいだはアタリが早く、大きいのが出やすい
+    const jWas = state.jiai, jt = C.jiaiTick(state, dt);
+    if (jt === 'start' && !game.area.interior && !game.big) { const p = jiaiSpot(); if (p) { C.startJiai(state, game.area.id, p.x, p.y); app.say('🐦 鳥が集まって魚がはねている！ 急いで投げよう（地図に印）', 6); } }
+    else if (jt === 'end' && jWas.area === game.area.id) app.say('鳥がちっていった…', 3);
+    { const d = F.lureDist(game.fs); game.fs.jiai = game.fs.phase === 'retrieve' && C.inJiai(state, game.area.id, game.x + game.castDir.x * d * T, game.y + game.castDir.y * d * T, T); }
     if (state.event) { Tn.tickBots(state.event, state.clock); if (state.clock >= state.event.end) finishEvent(); }
     const nt = Fl.night(flow, state, game.showoff ? 'showoff' : game.fs.phase === 'idle' ? null : game.fs.phase, dt);
     if (nt === 'warn' && !game.area.interior) app.say('もうすぐ夜（19:00）。夜になるとホテルに戻るよ', 5);

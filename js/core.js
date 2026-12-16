@@ -21,7 +21,7 @@
       entry: null, // 釣り大会の参加登録 { kind, area, day }（開催日の朝に始まる）
       event: null, // 開催中の釣り大会
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
-      today: newToday(), nextWeather: null,   // 今日のふり返り（眠ると0に戻る）・明日の朝の天気（予報。#21）
+      today: newToday(), nextWeather: null, jiai: null,   // 今日のふり返り（眠ると0に戻る）・明日の朝の天気（予報。#21）
       book: {}, // fishId -> { count, maxSize }
       priceScale: D.PRICE_SCALE,   // お金の桁（古いセーブの所持金を、いまの桁に合わせるため）
       ownedBoat: false,   // 自家用の船（港の堤防の端の売主から買う。乗れるようになるのは今後）
@@ -59,9 +59,9 @@
   }
 
   // 大型ほど出にくい（二乗で小さい側に寄せる）
-  function rollSize(fi, rng = Math.random) {
-    const [min, max] = fi.size;
-    return Math.round((min + (max - min) * rng() * rng()) * 10) / 10;
+  function rollSize(fi, rng = Math.random, up = 0) {   // up: 0〜1。大きい側へ寄せる（時合い）
+    const [min, max] = fi.size, r = rng() * rng();
+    return Math.round((min + (max - min) * (r + (1 - r) * up)) * 10) / 10;
   }
 
   // タイミング判定の幅（0〜1）。難しい魚ほど狭く、強い竿ほど広い。
@@ -171,7 +171,18 @@
     return { slotChanged };
   }
   const isNight = s => s.time === 'night';
-  function sleep(s, rng = Math.random) { s.day += 1; s.clock = 6; s.time = 'morning'; s.weather = forecast(s, rng); s.nextWeather = null; forecast(s, rng); s.today = newToday(); rollAd(s, rng); }
+  // ---- 時合い（#19）: ときどき、いまいるエリアの水辺の1か所に、少しのあいだ鳥が集まる。そこではアタリが早く、大きいのが出やすい ----
+  // perHour: ゲーム内1時間に起きる確率 / hours: 続く長さ（ゲーム内。1時間=現実の約25秒）/ bite: アタリの確率の倍率 / up: 大きさを大きい側へ寄せる割合 / radius: 効く範囲（タイル）
+  const JIAI = { perHour: 0.2, hours: 1, bite: 4, up: 0.35, radius: 4, near: [5, 14] };   // near: 起きる場所の、プレイヤーからの距離（タイル）
+  // 毎フレーム呼ぶ。'end' = 時間切れで消えた / 'start' = 起こしてよい（場所は呼ぶ側が水辺から選んで startJiai）。夜と大会中は起こさない
+  function jiaiTick(s, dt, rng = Math.random) {
+    if (s.jiai && s.clock >= s.jiai.until) { s.jiai = null; return 'end'; }
+    if (!s.jiai && s.time !== 'night' && !s.event && rng() < JIAI.perHour * dt * 24 / DAY_SECONDS) return 'start';
+    return null;
+  }
+  const startJiai = (s, area, x, y) => { s.jiai = { area, x, y, until: s.clock + JIAI.hours }; return s.jiai; };
+  const inJiai = (s, area, x, y, tile) => !!s.jiai && s.jiai.area === area && Math.hypot(x - s.jiai.x, y - s.jiai.y) <= JIAI.radius * tile;   // tile: 1タイルの長さ（world.js の T）
+  function sleep(s, rng = Math.random) { s.jiai = null; s.day += 1; s.clock = 6; s.time = 'morning'; s.weather = forecast(s, rng); s.nextWeather = null; forecast(s, rng); s.today = newToday(); rollAd(s, rng); }
   const clockText = s => { const h = Math.floor(s.clock) % 24, m = Math.floor((s.clock % 1) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
 
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
@@ -189,7 +200,7 @@
     return { rank, exp, cur: Math.min(exp - base, rankNeed(rank)), next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX, waiting, world: Math.max(1, state.worldRank || 1), cap };
   }
 
-  root.GameCore = { forecast, rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
+  root.GameCore = { JIAI, jiaiTick, startJiai, inJiai, forecast, rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
     BOAT_PRICE, buyBoat, BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);

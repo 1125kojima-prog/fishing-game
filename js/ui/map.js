@@ -24,7 +24,7 @@
     }
     function drawMap() {
       const a = Wd.areas[mapArea], cv = $('map-canvas'), ctx = cv.getContext('2d'); ctx.drawImage(mapBase, 0, 0);
-      R.drawMarkers(ctx, a, mapPx, game, app.state, game.area.id === mapArea);
+      R.drawMarkers(ctx, a, mapPx, game, app.state, game.area.id === mapArea); drawJiai(ctx, mapArea, mapPx / T);
       if (selectedWp) { const w = a.waypoints.find(x => x.id === selectedWp); if (w) { const k = mapPx / T; ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(w.x * k, w.y * k, Math.max(10, mapPx * 2.5), 0, 7); ctx.stroke(); } }
     }
     const drawMapIfOpen = () => { if (!$('map-overlay').hidden) drawMap(); };
@@ -59,7 +59,13 @@
       if (!mini.base || mini.areaId !== game.area.id) { mini.base = R.buildBase(game.area, px); mini.areaId = game.area.id; }
       const cw = cv.width, chh = cv.height, k = px / T, a = game.area;
       const sx = Math.min(Math.max(0, game.x * k - cw / 2), Math.max(0, a.W * px - cw)), sy = Math.min(Math.max(0, game.y * k - chh / 2), Math.max(0, a.H * px - chh));
-      ctx.clearRect(0, 0, cw, chh); ctx.save(); ctx.translate(-sx, -sy); ctx.drawImage(mini.base, 0, 0); R.drawMarkers(ctx, a, px, game, app.state, true); ctx.restore();
+      ctx.clearRect(0, 0, cw, chh); ctx.save(); ctx.translate(-sx, -sy); ctx.drawImage(mini.base, 0, 0); R.drawMarkers(ctx, a, px, game, app.state, true); drawJiai(ctx, a.id, k); ctx.restore();
+    }
+    // 時合い（#19）の印: 効く範囲の白い輪と鳥
+    function drawJiai(ctx, areaId, k) {
+      const j = app.state.jiai; if (!j || j.area !== areaId) return;
+      ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * DPR; ctx.setLineDash([4 * DPR, 3 * DPR]); ctx.beginPath(); ctx.arc(j.x * k, j.y * k, C.JIAI.radius * T * k, 0, 7); ctx.stroke();
+      ctx.font = `${Math.round(14 * DPR)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🐦', j.x * k, j.y * k); ctx.restore();
     }
     const resetMinimap = () => { mini.base = null; };
     return { toggleMap, openMap, drawMapIfOpen, drawMinimap, resetMinimap };

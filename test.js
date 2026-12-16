@@ -462,3 +462,22 @@ console.log('ALL OK');
   assert(s.today.count === 0 && s.today.coins === 0 && !s.today.newFish.length, '今日の数は sleep で0に戻る');
   ['sunny', 'cloudy', 'rainy'].forEach(w => Q.forecastFish(s, w).forEach(x => assert(x.fish.weather.includes(w) && x.fish.locs.includes(x.loc) && C.areaUnlocked(s, x.loc), '予報の魚はその天気で行ける場所に ' + x.fish.id)));
   console.log('ok 一日のふり返りと天気予報'); }
+
+// #19: 時合い
+{ const s = C.newState(); s.clock = 10; s.time = 'morning';
+  assert(C.jiaiTick(s, 0.1, () => 0) === 'start' && !s.jiai, '昼は起きることがある（場所は呼ぶ側が決める）');
+  assert(C.jiaiTick(s, 0.1, () => 0.999) === null, 'めったには起きない');
+  s.time = 'night'; assert(C.jiaiTick(s, 0.1, () => 0) === null, '夜は起きない'); s.time = 'noon';
+  s.event = { area: 'sand' }; assert(C.jiaiTick(s, 0.1, () => 0) === null, '大会中は起きない'); s.event = null;
+  C.startJiai(s, 'sand', 320, 320); const T = W.T;
+  assert(C.inJiai(s, 'sand', 320 + (C.JIAI.radius - 0.5) * T, 320, T) && !C.inJiai(s, 'sand', 320 + (C.JIAI.radius + 0.5) * T, 320, T) && !C.inJiai(s, 'harbor', 320, 320, T), '効くのは近くだけ');
+  assert(C.jiaiTick(s, 0.1, () => 0) === null && s.jiai, '続いている間は新しく起きない');
+  s.clock = s.jiai.until; assert(C.jiaiTick(s, 0.1) === 'end' && !s.jiai, '時間が来たら消える');
+  // 仕掛けが時合いの近くにあると、アタリが早い
+  const bites = jiai => { let n = 0; for (let k = 0; k < 400; k++) { const fs = F.create(); F.begin(fs, s, 20); fs.jiai = jiai; let seed = k * 7919 + 123457; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 3 && !fs.nibble; i++) F.update(fs, s, 0, 1 / 30, rng); if (fs.nibble) n++; } return n; };
+  const b0 = bites(false), b1 = bites(true); assert(b1 > b0 * 2.5, '時合いではアタリが早い ' + b0 + ' → ' + b1);
+  const fi = D.FISH.find(f => f.id === 'aji'), avg = up => { let seed = 7, a = 0; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 2000; i++) a += C.rollSize(fi, rng, up); return a / 2000; };
+  assert(avg(C.JIAI.up) > avg(0) && avg(C.JIAI.up) <= fi.size[1], '時合いは大きいのが出やすい');
+  const t = C.newState(); C.startJiai(t, 'sand', 0, 0); C.sleep(t); assert(!t.jiai, '眠ると時合いは終わる');
+  console.log('ok 時合い', b0, b1); }
