@@ -206,6 +206,15 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   assert(Q.onCatch(s, aji, 20, 'sand').npcDone.length === 0 && s.coins === 200, '二度はもらえない');
   const big = C.newState(); big.worldRank = 12; big.bonusExp = 2400; assert(['miyo', 'gen', 'yuki'].every((id, i) => i < 2 ? Q.npcAvailable(big).some(n => n.id === id) : true) && !Q.npcAvailable(big).some(n => n.id === 'touma'), 'ランクでエリアが開くと依頼人も増える'); }
 
+// 自家用の船（1000万コイン）。港の堤防の端に売主と船がいて、はじめからいる
+{ const h = W.areas.harbor, T = W.T, s = C.newState();
+  assert(C.BOAT_PRICE === 10000000 && s.ownedBoat === false, '1000万コイン');
+  assert(h.boatSale && h.boatSale.seller && h.boatSale.boat && h.spots.some(p => p.act === 'boatseller'), '売主と船がいる');
+  const sp = h.spots.find(p => p.act === 'boatseller'); assert(h.canStand(sp.x, sp.y), '話しかける場所に立てる');
+  assert([h.boatSale.seller, h.boatSale.boat].every(o => Math.hypot(o.x - sp.x, o.y - sp.y) < T * 4), '売主と船が近くにある');
+  assert(h.tileAt(Math.floor(sp.x / T), Math.floor(sp.y / T)) === 'c' && Math.floor(sp.y / T) >= 128, '堤防（防波堤）の端にある');
+  s.coins = C.BOAT_PRICE - 1; assert(!C.buyBoat(s) && !s.ownedBoat, '足りないと買えない'); s.coins = C.BOAT_PRICE + 5; assert(C.buyBoat(s) && s.ownedBoat && s.coins === 5, '買える'); assert(!C.buyBoat(s) && s.coins === 5, '二度は買えない'); }
+
 // 餌は有限（ミミズ・ルアー以外）。1種類999個まで、釣れるたびに1個減る
 { const s = C.newState(); s.coins = 100000;
   assert(C.baitLeft(s, 'mimizu') === Infinity && C.baitLeft(s, 'spoon') === Infinity && !C.finiteBait(D.BAITS.find(b => b.id === 'spoon')), 'ミミズとルアーは無限');

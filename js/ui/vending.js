@@ -20,7 +20,7 @@
       btn.onclick = () => { if (!C.buyBike(s)) return; Sfx.coin(); app.save(); app.renderHud(); $('vend-overlay').hidden = true; app.say('ガコン！ バイクを買った。駐輪場に止まっている（近づいて「バイクにのる」）', 6); };
       b.appendChild(btn);
     }
-    function openVending() { render(); $('vend-overlay').hidden = false; }
+    function openVending() { $('vend-title').textContent = 'バイクの自販機'; render(); $('vend-overlay').hidden = false; }
     $('btn-vend-close').onclick = () => { $('vend-overlay').hidden = true; };
     return { openVending };
   };

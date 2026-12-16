@@ -93,6 +93,7 @@ GameFont.ready(function () {
       if (state.cooler.length) app.openSale(() => sleepAndBanner(true)); else sleepAndBanner(true);
     } else if (s.act === 'closet') app.openBag('wear');
     else if (s.act === 'vending') app.openVending();
+    else if (s.act === 'boatseller') app.openBoatShop();
   }
   $('btn-interact').onclick = interact;
   function toggleBoat() {
@@ -184,7 +185,7 @@ GameFont.ready(function () {
 
   // ---------- UI モジュールをつなぐ ----------
   Object.assign(app, { switchArea, pressAction, strike, aimDir, nearestBoat, nearBike, nearSpot, toggleBoat, baseAreaId });
-  ['hud', 'input', 'sale', 'bulletin', 'map', 'menu', 'vending', 'feel'].forEach(k => Object.assign(app, GameUI[k](app)));
+  ['hud', 'input', 'sale', 'bulletin', 'map', 'menu', 'vending', 'boatshop', 'feel'].forEach(k => Object.assign(app, GameUI[k](app)));
   { const r = Fl.resume(state, Wd.areas); switchArea(r.area, r.x, r.y); game.face = { x: 0, y: -1 }; } // 前にいた場所から（初めてなら砂浜のホテル前）。大会中は会場から
 
   // ---------- ループ ----------

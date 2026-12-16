@@ -166,6 +166,10 @@
   harbor.placeWaypoints('harbor', ['港の入口', '第一埠頭', '岸壁の南', '防波堤の根元', '漁協のそば', '灯台の見える岸'], [86, 60]);
   [20, 45, 70, 95, 120].forEach((r, i) => harbor.addWaypoint('harbor_pier' + (i + 1), '第' + (i + 1) + '埠頭の先', 130, r + 1));
 
+  // 防波堤（堤防）の南の端: 自家用の船と、売主が1人。話しかけると買える（はじめからいる。3Dのモデルは見た目担当）
+  harbor.boatSale = { seller: { x: 150.6 * T, y: 131.6 * T, yaw: Math.PI / 2 }, boat: { x: 154.2 * T, y: 131.2 * T, yaw: Math.PI / 2 } };
+  harbor.extraSpots = [{ act: 'boatseller', label: '船の売主に話しかける', x: 151.6 * T, y: 130.6 * T }];
+
   // ---- 各エリアにホテル（カウンター・掲示板つき）。入口のワープポイントの近くの空き地に建てる ----
   [stream, biglake, amazon, sand, rocks, harbor, tropical].forEach(A => {
     const g = A.spawn, gc = Math.floor(g.x / T), gr = Math.floor(g.y / T), landOk = ch => '.aqc#'.includes(ch);
@@ -194,7 +198,7 @@
     // 駐輪場の左にバイクの自販機（ここでバイクを買う）。正面（南）に立つと「じはんき」ボタン
     A.set(c, r + 10, 'v'); A.vending = { c, r: r + 10 };
     A.spots = [{ act: 'door', to: 'hotel_in', label: 'ホテルに入る', x: A.hotelDoor.x, y: A.hotelDoor.y }, { act: 'door', to: 'shop_in', label: '釣具屋に入る', x: A.shopDoor.x, y: A.shopDoor.y },
-      { act: 'vending', label: 'じはんき（バイク）', x: (c + 0.5) * T, y: (r + 11.3) * T }];
+      { act: 'vending', label: 'じはんき（バイク）', x: (c + 0.5) * T, y: (r + 11.3) * T }].concat(A.extraSpots || []);
   });
   // ---- 建物の中（どのエリアのホテル・釣具屋も同じ間取り。出口から元のエリアへ戻る）----
   // F=床 W=壁 X=家具など（通れない）。props は3D描画用の家具、spots は話しかけ・出入りできる場所

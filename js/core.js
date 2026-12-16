@@ -21,6 +21,7 @@
       event: null, // 開催中の釣り大会
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
       book: {}, // fishId -> { count, maxSize }
+      ownedBoat: false,   // 自家用の船（港の堤防の端の売主から買う。乗れるようになるのは今後）
       worldRank: 1,   // 世界ランク。昇格試験に合格すると+1。釣り人ランクは 5×世界ランク までしか上がれない
       exam: null, examNote: null,   // 受けている昇格試験（js/quest.js）／前回の結果のひとこと
       npc: {},   // 登場人物からの依頼 id -> { status: 'active'|'done', got }（js/quest.js）
@@ -118,6 +119,8 @@
     const last = (s.lastBait || {}).bait, alt = D.BAITS.find(b => b.kind === 'bait' && b.id === last && baitUsable(s, b.id)) || D.BAITS.find(b => b.id === 'mimizu');
     s.bait = alt.id; (s.lastBait = s.lastBait || {}).bait = alt.id; return alt.name;
   }
+  const BOAT_PRICE = 10000000;
+  function buyBoat(s) { if (s.ownedBoat || s.coins < BOAT_PRICE) return false; s.coins -= BOAT_PRICE; s.ownedBoat = true; return true; }
   function buy(s, kind, id) {
     const item = byId(kind === 'rod' ? D.RODS : kind === 'reel' ? D.REELS : D.BAITS, id);
     const owned = kind === 'rod' ? s.ownedRods : kind === 'reel' ? s.ownedReels : s.ownedBaits;
@@ -180,6 +183,6 @@
   }
 
   root.GameCore = { anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
-    BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
+    BOAT_PRICE, buyBoat, BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);
