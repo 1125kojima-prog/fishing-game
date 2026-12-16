@@ -71,14 +71,22 @@
       .filter(l => { const fs = D.FISH.filter(f => f.locs.includes(l.id)); return fs.length && fs.every(f => s.book[f.id]); }).map(l => l.name + 'マスター');
   }
 
-  // 釣れたあとに呼ぶ。達成した依頼とランクアップを返す
-  function onCatch(s, fish, size, loc) {
-    ensure(s); const before = C.anglerRank(s).rank, done = [];
-    s.quests.forEach(q => { if (q.done || !matches(q, fish, size, loc)) return; q.got++; if (q.got >= q.n) { q.done = true; s.coins += q.coins; s.bonusExp += q.exp; done.push(q); } });
-    const after = C.anglerRank(s).rank;
-    return { done, rankUp: after > before ? { from: before, to: after, clothes: grantRankRewards(s), areas: ALL_LAND.filter(id => C.areaRank(id) > before && C.areaRank(id) <= after) } : null };
+  // 「前に知らせたランク」と今のランクを比べて、上がっていたらごほうびを渡して知らせの中身を返す（依頼と関係なく、図鑑の経験値で上がったときも）
+  function checkRank(s) {
+    const now = C.anglerRank(s).rank;
+    if (typeof s.rankSeen !== 'number') { s.rankSeen = now; grantRankRewards(s); return null; }   // 古いセーブ・初回: いきなり知らせない
+    if (now <= s.rankSeen) return null;
+    const from = s.rankSeen; s.rankSeen = now;
+    return { from, to: now, clothes: grantRankRewards(s), areas: ALL_LAND.filter(id => C.areaRank(id) > from && C.areaRank(id) <= now) };
   }
 
-  root.GameQuest = { rollQuests, ensure, describe, onCatch, rankReq, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, RANK_REQ, COUNT };
+  // 釣れたあとに呼ぶ。達成した依頼とランクアップを返す
+  function onCatch(s, fish, size, loc) {
+    ensure(s); const done = [];
+    s.quests.forEach(q => { if (q.done || !matches(q, fish, size, loc)) return; q.got++; if (q.got >= q.n) { q.done = true; s.coins += q.coins; s.bonusExp += q.exp; done.push(q); } });
+    return { done, rankUp: checkRank(s) };
+  }
+
+  root.GameQuest = { rollQuests, ensure, checkRank, describe, onCatch, rankReq, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, RANK_REQ, COUNT };
   if (typeof module !== 'undefined') module.exports = root.GameQuest;
 })(typeof window !== 'undefined' ? window : globalThis);

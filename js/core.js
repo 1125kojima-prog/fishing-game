@@ -21,7 +21,8 @@
       event: null, // 開催中の釣り大会
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
       book: {}, // fishId -> { count, maxSize }
-      quests: [], questDay: 0, bonusExp: 0,   // 今日の依頼（js/quest.js）／依頼でもらった経験値
+      quests: [], questDay: 0, bonusExp: 0, rankSeen: null,   // rankSeen: 最後に知らせたランク（null は未設定。js/quest.js の checkRank が今のランクを入れる）
+   // 今日の依頼（js/quest.js）／依頼でもらった経験値
     };
   }
 

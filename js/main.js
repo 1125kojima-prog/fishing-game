@@ -15,7 +15,7 @@ GameFont.ready(function () {
   function load() {
     try { const s = Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
       ['nohat', 'cap', 'vest', 'jeans', 'boots'].forEach(id => { if (!s.ownedClothes.includes(id)) s.ownedClothes.push(id); });
-      if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; Q.ensure(s); Q.grantRankRewards(s); return s; }
+      if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; Q.ensure(s); Q.checkRank(s); return s; }
     catch (e) { return C.newState(); }
   }
   const save = () => { try { state.pos = Fl.placeOf(game, Wd.areas); localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境（プライベートモード等）でも遊べるように */ } };

@@ -150,6 +150,14 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   w.bonusExp = 700; assert(C.anglerRank(w).rank >= 5 && Q.grantRankRewards(w).join() === 'cap_gold' && w.ownedClothes.includes('cap_gold') && Q.grantRankRewards(w).length === 0, 'ランク5でゴールドキャップ（一度だけ）');
   assert(Q.nextUnlock(C.newState()).rank === 5 && Q.titles(C.newState()).length === 0, '次のごほうび・称号');
   const full = C.newState(); D.FISH.filter(f => f.locs.includes('stream')).forEach(f => { full.book[f.id] = { count: 1, maxSize: 1 }; }); assert(Q.titles(full).includes('渓流マスター'), 'エリアの図鑑を埋めると称号');
+  // 依頼と関係なく、釣った魚の経験値だけでランクが上がっても知らせとごほうびが出る（#8）
+  { const z = C.newState(); Q.ensure(z, rng); z.quests = []; z.questDay = z.day; assert(Q.checkRank(z) === null && z.rankSeen === 1, '最初は知らせない');
+    const lg = D.FISH.find(f => f.rarity === 'legendary' && f.locs.includes('sand')) || D.FISH.find(f => f.rarity === 'legendary'); const ups = [];
+    for (let k = 0; k < 5; k++) { C.recordCatch(z, lg, lg.size[1]); const o = Q.onCatch(z, lg, lg.size[1], 'sand'); if (o.rankUp) ups.push(o.rankUp); }
+    assert(C.anglerRank(z).rank >= 6 && ups.length >= 1 && ups[0].from === 1, 'ランク1→6に上がったら知らせが出る ' + JSON.stringify(ups.map(u => [u.from, u.to])));
+    assert(z.ownedClothes.includes('cap_gold') && ups.some(u => u.clothes.includes('cap_gold')) && ups.some(u => u.areas.includes('harbor')), 'ゴールドキャップと港が知らせに入る');
+    assert(Q.checkRank(z) === null, '同じランクの知らせは二度出ない');
+    const old = C.newState(); old.book.aji = { count: 400, maxSize: 20 }; assert(C.anglerRank(old).rank > 5 && Q.checkRank(old) === null && old.rankSeen === C.anglerRank(old).rank && old.ownedClothes.includes('cap_gold'), '古いセーブはいきなり知らせず、ごほうびは静かに入る'); }
   // エリアはランク5ごとに1つ解放
   const ar = C.newState(); assert(C.areaUnlocked(ar, 'sand') && !C.areaUnlocked(ar, 'harbor') && !C.areaUnlocked(ar, 'amazon'), '最初は砂浜だけ');
   assert(new Set(Object.values(C.AREA_RANK)).size === 7 && Object.keys(C.AREA_RANK).length === 7 && Math.max(...Object.values(C.AREA_RANK)) === 30, '7エリアが別々のランクで解放');
