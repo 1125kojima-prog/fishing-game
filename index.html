@@ -46,7 +46,7 @@
       <div id="sell-stage"></div>
       <div id="sell-info"><div id="sell-size"></div><div id="sell-price"></div></div>
       <div id="sell-count"></div>
-      <button id="btn-sell-next">次へ</button>
+      <div id="sell-btns"><button id="btn-sell-next">次へ</button><button id="btn-sell-ff" class="sell-sub" title="自動でどんどん進める">⏩ 早送り</button><button id="btn-sell-all" class="sell-sub" title="最後の合計までとばす">⏭ 一気に売る</button></div>
     </div>
   </div>
 
@@ -65,6 +65,15 @@
       <h2 id="results-title">結果発表</h2>
       <div id="results-body"></div>
       <p id="results-prize"></p>
+    </div>
+  </div>
+
+  <!-- 駐輪場の自販機（バイクを買う） -->
+  <div id="vend-overlay" class="overlay" hidden>
+    <div class="panel" id="vend-panel">
+      <button id="btn-vend-close" class="x-close" aria-label="とじる">×</button>
+      <h2>バイクの自販機</h2>
+      <div id="vend-body"></div>
     </div>
   </div>
 
@@ -87,35 +96,60 @@
     </div>
   </div>
 
+  <!-- メニュー: 左の帯（サウンド・セーブ・とじる）＋ 上にプロフィール ＋ 機能のタイル。タイルを押すと同じ枠の中で開く（‹ もどる）
+       釣具屋では mode-shop（上のタブで そうび／魚図鑑／道具） -->
   <div id="menu" class="overlay" hidden>
-    <div class="panel">
-      <button id="btn-menu-close" class="x-close" aria-label="とじる">×</button>
-      <nav id="tabs">
-        <button data-tab="equip" class="active">そうび</button>
-        <button data-tab="book">魚図鑑</button>
-        <button data-tab="shop" id="tab-btn-shop" hidden>道具</button>
-      </nav>
-      <section id="tab-equip">
-        <div class="row"><label>竿 <select id="sel-rod"></select></label></div>
-        <div class="row"><label>餌・ルアー <select id="sel-bait"></select></label></div>
-        <p id="equip-help">ルアーは一定の速さで巻く／餌は止めて待つのが効く。</p>
-      </section>
-      <section id="tab-book" hidden><div id="book-list"></div></section>
-      <section id="tab-shop" hidden><div id="shop-list"></div></section>
+    <div class="panel mode-hub" id="menu-panel">
+      <aside id="menu-rail">
+        <button id="rail-sound" class="rail-btn" aria-label="サウンド"></button>
+        <button id="rail-save" class="rail-btn" aria-label="セーブ"></button>
+        <span class="rail-gap"></span>
+        <button id="rail-exit" class="rail-btn" aria-label="とじる"></button>
+      </aside>
+      <div id="menu-main">
+        <button id="btn-menu-close" class="x-close" aria-label="とじる">×</button>
+        <header id="menu-profile"></header>
+        <div id="menu-grid"></div>
+        <div id="menu-view-head"><button id="btn-menu-back">‹ もどる</button><h2 id="menu-view-title"></h2></div>
+        <nav id="tabs">
+          <button data-tab="equip" class="active">そうび</button>
+          <button data-tab="book">魚図鑑</button>
+          <button data-tab="shop" id="tab-btn-shop" hidden>道具</button>
+        </nav>
+        <section id="tab-equip"><div id="equip-body"></div></section>
+        <section id="tab-book" hidden><div id="book-list"></div></section>
+        <section id="tab-shop" hidden><div id="shop-list"></div></section>
+        <section id="tab-records" hidden><div id="records-body"></div></section>
+        <section id="tab-help" hidden><div id="help-body"></div></section>
+      </div>
     </div>
   </div>
 
+  <script src="js/font.js"></script>
   <script src="js/data.js"></script>
   <script src="js/core.js"></script>
   <script src="js/world.js"></script>
   <script src="js/fishing.js"></script>
   <script src="js/tournament.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/flow.js"></script>
+  <script src="js/feel.js"></script>
   <script src="js/vendor/three.min.js"></script>
   <script src="js/render.js"></script>
   <script src="js/fishart.js"></script>
   <script src="js/render3d.js"></script>
   <script src="js/sfx.js"></script>
   <script src="js/icons.js"></script>
+  <script src="js/ui/common.js"></script>
+  <script src="js/ui/hud.js"></script>
+  <script src="js/ui/input.js"></script>
+  <script src="js/ui/sale.js"></script>
+  <script src="js/ui/bulletin.js"></script>
+  <script src="js/ui/map.js"></script>
+  <script src="js/ui/menuicons.js"></script>
+  <script src="js/ui/menu.js"></script>
+  <script src="js/ui/vending.js"></script>
+  <script src="js/ui/feel.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

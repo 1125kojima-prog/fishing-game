@@ -2,10 +2,12 @@
 // 機械的な「ピコッ」ではなく、ノイズや倍音・ゆらぎを混ぜて、手触りのある音にする
 (function (root) {
   let ctx = null, master = null, noiseBuf = null;
+  let muted = false; try { muted = root.localStorage && localStorage.getItem('fishing-sound') === 'off'; } catch (e) {}
+  const VOL = 0.5;
   function ac() {
     if (ctx) return ctx;
     const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return null;
-    ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+    ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : VOL; master.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     return ctx;
   }
@@ -78,5 +80,8 @@
     step(sand) { if (!ac()) return; noise(ctx.currentTime, 0.06, sand ? 'highpass' : 'lowpass', sand ? 2500 : 900, sand ? 4000 : 500, 0.05, 0.8); },
     door() { if (!ac()) return; const t = ctx.currentTime; bell(t, 1318.5, 0.09); bell(t + 0.12, 1046.5, 0.09); },
   };
+  // サウンドのオン・オフ（メニュー）。端末に覚えておく
+  S.muted = () => muted;
+  S.setMuted = m => { muted = !!m; try { localStorage.setItem('fishing-sound', muted ? 'off' : 'on'); } catch (e) {} if (master) master.gain.setTargetAtTime(muted ? 0 : VOL, ctx.currentTime, 0.05); };
   root.GameSfx = S;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -127,6 +127,156 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   const low = run('fune', 'basic'), high = run('ryujin', 'ginrei');
   assert(F.ease({ rod: D.RODS.find(r => r.id === 'ryujin'), reel: D.REELS.find(r => r.id === 'ginrei') }) === 1, 'ease max');
   console.log('rare gear catch', low, '->', high); assert(high > low, 'legendary gear lands big fish more often ' + low + ' -> ' + high); }
+
+// ---- プレイヤーの状態（歩きモーションが釣り中に残らない）----
+{
+  const Pl = require('./js/player.js'), a = W.areas.sand;
+  const g = { area: a, x: a.spawn.x, y: a.spawn.y, face: { x: 0, y: 1 }, boat: null, big: false, riding: false, fs: F.create() };
+  const right = { x: 1, y: 0 };
+  assert(Pl.mount(g) === 'foot' && Pl.activity(g) === 'free' && Pl.canMove(g));
+  Pl.step(g, right, 1, 0.1); assert(g.moving === true, '歩くと moving');
+  Pl.step(g, null, 0, 0.1); assert(g.moving === false, '止まると moving=false');
+  Pl.step(g, right, 1, 0.1); assert(g.moving);
+  g.fs.phase = 'retrieve'; const x0 = g.x;                       // 歩きながらキャスト
+  Pl.step(g, right, 1, 0.1); assert(g.moving === false && g.x === x0 && Pl.activity(g) === 'fishing', '釣り中は動かず moving=false');
+  g.fs.phase = 'fight'; Pl.step(g, right, 1, 0.1); assert(!g.moving, 'ファイト中も moving=false');
+  g.fs.phase = 'idle'; g.showoff = { t: 0 }; Pl.step(g, right, 1, 0.1); assert(!g.moving && Pl.activity(g) === 'showoff');
+  g.showoff = null; g.big = true; Pl.step(g, { x: 0, y: -1 }, 1, 0.1); assert(!g.moving && g.face.y === -1, '大型ボートは向きだけ');
+  g.big = false; g.riding = true; const xb = g.x; Pl.step(g, right, 1, 0.1); const bikeD = g.x - xb;
+  g.riding = false; const xf = g.x; Pl.step(g, right, 1, 0.1); const footD = g.x - xf;
+  assert(Math.abs(bikeD / footD - Pl.BIKE_SPEED) < 0.01, 'バイクは速い');
+  Pl.step(g, right, 1, 0.1); Pl.halt(g); assert(!g.moving, 'halt');
+}
+
+// ---- 1日の流れ: 夜の予告・猶予・自動保存 ----
+{
+  const Fl = require('./js/flow.js'), s = C.newState(), fl = Fl.create();
+  const at = (h) => { s.clock = h; s.time = C.slotOf(h); };
+  at(17); assert(Fl.night(fl, s, null, 0.1) === null);
+  at(18.3); assert(Fl.night(fl, s, null, 0.1) === 'warn' && Fl.night(fl, s, null, 0.1) === null, '予告は1回');
+  at(19.1); assert(Fl.night(fl, s, 'fight', 0.1) === 'grace' && Fl.night(fl, s, 'fight', 0.1) === 'wait', 'ファイト中は待つ');
+  for (let i = 0; i < 2000; i++) assert(Fl.night(fl, s, 'fight', 0.1) === 'wait', 'ファイトは終わるまで待つ');
+  assert(Fl.night(fl, s, 'showoff', 0.1) === 'wait', '見せびらかし中も待つ');
+  assert(Fl.night(fl, s, null, 0.1) === 'home', '終わったら帰る');
+  // 巻いている途中は RETRIEVE_GRACE 秒まで
+  const f2 = Fl.create(); let t = 0, r;
+  while ((r = Fl.night(f2, s, 'retrieve', 0.1)) !== 'home') { t += 0.1; assert(t < 60); }
+  assert(Math.abs(t - Fl.RETRIEVE_GRACE) < 0.25, '巻き中の猶予 ' + t);
+  // 眠ったら翌日にまた予告される
+  Fl.reset(f2); C.sleep(s); assert(Fl.night(f2, s, null, 0.1) === null); at(18.4); assert(Fl.night(f2, s, null, 0.1) === 'warn');
+  // 自動保存
+  const f3 = Fl.create(); let saves = 0; for (let i = 0; i < 605; i++) if (Fl.autosave(f3, 0.1)) saves++;
+  assert(saves === Math.floor(60 / Fl.AUTOSAVE_SEC), '自動保存 ' + saves);
+}
+
+// ---- 大会と夜・睡眠の組み合わせ ----
+{
+  // 大会は 18:00 に終わり、夜（19:00）より前。予告(18:15)よりも前
+  const Fl = require('./js/flow.js');
+  assert(Tn.END < Fl.WARN_CLOCK && Fl.WARN_CLOCK < 19 && C.slotOf(Tn.END) !== 'night');
+  // 1日を通して時計を進めると、大会終了 → 予告 → 夜 の順に来る
+  const s = C.newState(), ev = Tn.create({ kind: 'count', area: 'sand', zones: ['sand'], weather: 'sunny' }), fl = Fl.create();
+  const order = []; let ended = false;
+  for (let i = 0; i < 6000 && order.length < 3; i++) {
+    C.tick(s, 0.1, () => 0.99); Tn.tickBots(ev, s.clock);
+    if (!ended && s.clock >= ev.end) { ended = true; order.push('end'); }
+    const n = Fl.night(fl, s, null, 0.1); if (n === 'warn' || n === 'home') order.push(n);
+  }
+  assert.deepStrictEqual(order, ['end', 'warn', 'home']);
+  // 途中で眠った場合: 終了時刻まで進めて締める（main.js の sleepAndBanner と同じ手順）。翌朝に持ち越さない
+  const ev2 = Tn.create({ kind: 'size', area: 'sand', zones: ['sand'], weather: 'sunny' }); Tn.tickBots(ev2, 10);
+  Tn.tickBots(ev2, ev2.end); const fin = JSON.stringify(Tn.ranking(ev2)); Tn.tickBots(ev2, 30); assert(JSON.stringify(Tn.ranking(ev2)) === fin);
+}
+
+// ---- 建物の中: 出口にドア、ドアからフロント/レジ/階段/ベッド/クローゼットへカーペット ----
+{
+  const onCarpet = (A, x, y) => A.props.some(p => p.type === 'carpet' && x >= p.c * 32 - 20 && x <= (p.c + p.w) * 32 + 20 && y >= p.r * 32 - 20 && y <= (p.r + p.h) * 32 + 20);
+  for (const A of Object.values(W.interiors)) {
+    const doors = A.props.filter(p => p.type === 'door');
+    const exit = A.spots.find(s => s.act === 'exit' || (A.id === 'room' && s.act === 'door'));
+    assert(doors.length === 1 && exit, A.id + ' door');
+    const d = doors[0]; assert(exit.x >= d.c * 32 && exit.x <= (d.c + d.w) * 32 && d.r === A.H - 1, A.id + ' 出口の前にドア');
+    A.props.filter(p => p.type === 'carpet').forEach(p => { for (let r = p.r; r < p.r + p.h; r++) for (let c = p.c; c < p.c + p.w; c++) assert(A.canStand((c + 0.5) * 32, (r + 0.5) * 32, 'foot'), A.id + ' carpet walkable ' + c + ',' + r); });
+    assert(onCarpet(A, exit.x, exit.y - 32), A.id + ' ドアの前にカーペット');
+    const goals = [A.counter, A.shopCounter, ...A.spots.filter(s => s.act !== 'exit' && !(A.id === 'room' && s.act === 'door'))].filter(Boolean);
+    goals.forEach(g => assert(onCarpet(A, g.x, g.y), A.id + ' カーペットが ' + (g.label || 'カウンター') + ' まで'));
+  }
+  assert(W.interiors.room.props.some(p => p.type === 'closet') && W.interiors.room.spots.some(s => s.act === 'closet'), '部屋にクローゼット');
+}
+
+// ---- 実物大の建物（1タイル=1m、キャラ約1.7m）: ホテル 14×9m・釣具屋 9×7m、正面に広場 ----
+for (const id of W.order) { const A = W.areas[id];
+  assert(A.hotel.w >= 12 && A.hotel.h >= 8 && A.shop.w >= 8 && A.shop.h >= 6, id + ' 建物が実物大');
+  for (let dx = -2; dx <= 2; dx++) for (let dy = 0; dy <= 2; dy++) assert(A.canStand(A.hotelDoor.x + dx * 32, A.hotelDoor.y + dy * 32, 'foot') && A.canStand(A.shopDoor.x + dx * 32, A.shopDoor.y + dy * 32, 'foot'), id + ' 入口前の広場');
+  assert(A.canStand(A.bike.x, A.bike.y, 'foot'), id + ' 駐輪場所');
+  // 駐輪場: はじめからホテル前にあり、全体が歩ける。バイクはその区画に止まっていて、入口前の広場とは重ならない
+  const P = A.parking, H = A.hotel; assert(P && P.slots.length === 3 && P.r >= H.r + H.h && P.r <= H.r + H.h + 2, id + ' 駐輪場はホテル前');
+  for (let y = P.r; y < P.r + P.h; y++) for (let x = P.c; x < P.c + P.w; x++) assert(A.canStand(x * 32 + 16, y * 32 + 16, 'foot'), id + ' 駐輪場は歩ける');
+  assert(P.slots.includes(A.bike) && A.bike.x > P.c * 32 && A.bike.x < (P.c + P.w) * 32, id + ' バイクは駐輪場');
+  assert(A.hotelDoor.x / 32 > P.c + P.w + 1, id + ' ドアの前はふさがない');
+  // バイクの自販機: 駐輪場の横にあり（通れない）、その前に立てて「じはんき」ボタンが出る
+  const V = A.vending, vs = A.spots.find(s => s.act === 'vending');
+  assert(V && A.tileAt(V.c, V.r) === 'v' && !A.canStand((V.c + 0.5) * 32, (V.r + 0.5) * 32, 'foot') && Math.abs(V.c - P.c) <= 1, id + ' 自販機は駐輪場の横');
+  assert(vs && A.canStand(vs.x, vs.y, 'foot'), id + ' 自販機の前に立てる'); }
+
+// 釣具屋の中にはもうバイクを置かない（自販機で買う）
+assert(!W.areas.shop_in.props.some(p => p.type === 'bikestand'), '釣具屋にバイクなし');
+
+// ---- 釣り人ランク: 最初は1、釣るほど上がり、60で止まる ----
+{ const st = C.newState(), r0 = C.anglerRank(st); assert(r0.rank === 1 && r0.cur === 0 && r0.next > 0, 'ランク1から');
+  st.book[D.FISH[0].id] = { count: 5, maxSize: 20 }; const r1 = C.anglerRank(st); assert(r1.exp > 0 && r1.caught === 5 && r1.kinds === 1 && r1.cur < r1.next, 'ランクの経験値');
+  D.FISH.forEach(f => st.book[f.id] = { count: 999, maxSize: 1 }); const rm = C.anglerRank(st); assert(rm.rank === 60 && rm.next === 0, 'ランク上限60'); }
+
+// ---- 再読み込みで続きから: いた場所を保存し、大会中は会場から。立てない場所なら岸かホテル前（Duet の issue #4）----
+{ const Fl = require('./js/flow.js'), A = W.areas;
+  const stand = id => { const a = A[id]; return { x: a.home.x + 32, y: a.home.y + 64 }; };   // ホテルのドアの前の広場
+  const game = (area, x, y, o = {}) => Object.assign({ area: A[area], x, y, big: false, outside: null }, o);
+  // 場所の取り方: 外ではそのまま、建物の中ならドアの前、大型ボートならホテル前
+  const amz = stand('amazon'); assert.deepStrictEqual(Fl.placeOf(game('amazon', amz.x, amz.y), A), { area: 'amazon', x: amz.x, y: amz.y }, '外ではそのまま');
+  assert.deepStrictEqual(Fl.placeOf(game('hotel_in', 1, 1, { outside: { area: 'rocks', x: 5, y: 6 } }), A), { area: 'rocks', x: 5, y: 6 }, '建物の中ではドアの前');
+  assert.deepStrictEqual(Fl.placeOf(game('hotel_in', 1, 1), A), { area: 'sand', x: A.sand.home.x, y: A.sand.home.y }, '外の記録がなければ砂浜');
+  assert.deepStrictEqual(Fl.placeOf(game('harbor', 9, 9, { big: true }), A), { area: 'harbor', x: A.harbor.home.x, y: A.harbor.home.y }, '大型ボートならホテル前');
+  // 再開: 保存した場所から
+  const st = C.newState(); assert.deepStrictEqual(Fl.resume(st, A), { area: 'sand', x: A.sand.home.x, y: A.sand.home.y }, '初めては砂浜のホテル前');
+  st.pos = { area: 'amazon', x: amz.x, y: amz.y }; assert(A.amazon.canStand(amz.x, amz.y, 'foot'), '前提: 立てる場所'); assert.deepStrictEqual(Fl.resume(st, A), st.pos, '保存した場所から');
+  // 壊れた・古い保存は砂浜へ
+  for (const bad of [{ area: 'nowhere', x: 1, y: 1 }, { area: 'room', x: 1, y: 1 }, { area: 'amazon', x: NaN, y: 1 }, 'x']) { st.pos = bad; assert.deepStrictEqual(Fl.resume(st, A), { area: 'sand', x: A.sand.home.x, y: A.sand.home.y }, '壊れた保存は砂浜'); }
+  // 水の上（小型ボート）に保存されていたら、岸かホテル前に立つ
+  st.pos = { area: 'amazon', x: 20 * 32, y: 60 * 32 }; { let w = null; for (let y = 3; y < 160 && !w; y++) for (let x = 3; x < 230; x++) if (A.amazon.canStand(x * 32, y * 32, 'boat') && !A.amazon.canStand(x * 32, y * 32, 'foot')) { w = { x: x * 32, y: y * 32 }; break; }
+    st.pos = { area: 'amazon', x: w.x, y: w.y }; const r = Fl.resume(st, A); assert(r.area === 'amazon' && A.amazon.canStand(r.x, r.y, 'foot'), '水の上は岸かホテル前に'); }
+  // 大会中: 会場から（会場にいたなら、いた所）
+  st.event = { area: 'amazon' }; st.pos = { area: 'sand', x: A.sand.home.x, y: A.sand.home.y }; assert.deepStrictEqual(Fl.resume(st, A), { area: 'amazon', x: A.amazon.spawn.x, y: A.amazon.spawn.y }, '大会中は会場の入口から');
+  st.pos = { area: 'amazon', x: amz.x, y: amz.y }; assert.deepStrictEqual(Fl.resume(st, A), st.pos, '会場にいたならそこから');
+  assert(C.newState().pos === null, 'newState に pos'); }
+
+// ---- 手ごたえの演出: ヒットの振動と画面のゆれ。大物・手ごわい魚ほど強く、ゆれはだんだん小さくなって止まる ----
+{ const Fe = require('./js/feel.js');
+  const small = D.FISH.find(f => f.difficulty === 1), hard = D.FISH.find(f => f.difficulty === 5);
+  const kS = Fe.hitStrength(small, small.size[0]), kB = Fe.hitStrength(hard, hard.size[1]);
+  assert(kS > 0 && kS < kB && kB <= 1, '強さ 0〜1、大物ほど強い');
+  assert(Fe.hitStrength(small, small.size[1]) > kS, '同じ魚でも大きいほど強い');
+  const pS = Fe.vibePattern(kS), pB = Fe.vibePattern(kB);
+  assert(pS.length === 3 && pS.every(n => Number.isInteger(n) && n > 0), '振動の配列');
+  assert(pB[0] + pB[2] > pS[0] + pS[2], '大物ほど長く振動');
+  const sh = Fe.createShake(); assert(!Fe.shaking(sh)); assert.deepStrictEqual(Fe.stepShake(sh, 1 / 60), { x: 0, y: 0 }, 'ゆれていないときはずれなし');
+  Fe.startShake(sh, kB); assert(Fe.shaking(sh));
+  let maxA = 0, firstA = 0, lastA = 0, n = 0;
+  while (Fe.shaking(sh) && n < 600) { const o = Fe.stepShake(sh, 1 / 60, () => 1); const a = Math.hypot(o.x, o.y); if (!n) firstA = a; lastA = a; maxA = Math.max(maxA, a); n++; }
+  assert(!Fe.shaking(sh) && n > 10 && n < 60, 'ゆれは1秒以内に止まる');
+  assert(maxA <= Fe.SHAKE_PX_BIG * Math.SQRT2 + 1e-9 && lastA < firstA, 'ゆれは大きすぎず、だんだん小さくなる');
+  // 広げた分の余白（片側）がゆれの幅より大きい: 横向きスマホ・縦向きスマホ・PC
+  for (const [w, h] of [[844, 390], [390, 844], [1920, 1080]]) { const k = Fe.coverScale(Fe.SHAKE_PX_BIG, w, h); assert((k - 1) * Math.min(w, h) / 2 > Fe.SHAKE_PX_BIG && k >= 1.03, 'ゆれてもすき間が出ない ' + w + 'x' + h); } }
+
+// ---- 明朝体フォント: ソースの文字がすべて同梱フォント（必要な文字だけに絞ったもの）に入っている ----
+// 落ちたら文字を足したということ → python3 tools/subset-font.py を実行し直す
+{ const fs = require('fs'), path = require('path');
+  const have = new Set(fs.readFileSync(__dirname + '/assets/fonts/chars.txt', 'utf8'));
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.name === 'vendor' ? [] : e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  const files = [__dirname + '/index.html', ...walk(__dirname + '/css'), ...walk(__dirname + '/js')].filter(f => /\.(html|css|js)$/.test(f));
+  const missing = new Set();
+  for (const f of files) for (const c of fs.readFileSync(f, 'utf8')) if (c >= ' ' && !have.has(c)) missing.add(c);
+  assert.deepStrictEqual([...missing].join(''), '', 'フォントに無い文字（tools/subset-font.py を実行し直す）');
+  for (const w of [400, 700]) assert(fs.statSync(__dirname + `/assets/fonts/mincho-${w}.woff2`).size > 50000, 'フォント ' + w); }
 console.log('ALL OK');
 
 // 魚のイラスト: 全種類が壊れずに描け、個別指定の名前（id）がすべて実在する

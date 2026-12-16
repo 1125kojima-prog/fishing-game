@@ -15,6 +15,7 @@
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
       clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
+      pos: null,   // 最後にいた場所 { area, x, y }（再読み込みで続きから。main.js の save() が入れる）
       ad: null,    // ホテルの掲示板の広告 { type:'bigboat' } / { type:'tourney', kind:'size'|'count', area }
       entry: null, // 釣り大会の参加登録 { kind, area, day }（開催日の朝に始まる）
       event: null, // 開催中の釣り大会
@@ -128,7 +129,17 @@
 
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
 
-  root.GameCore = { buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
+  // 釣り人ランク（メニューに出す）: 新しい種類 +30、1匹ごとにレア度に応じた経験値。最大60
+  const RANK_EXP = { common: 10, uncommon: 25, rare: 60, epic: 120, legendary: 250 }, RANK_MAX = 60;
+  const rankNeed = r => 100 + (r - 1) * 40;   // ランク r → r+1 に必要な経験値
+  function anglerRank(state) {
+    let exp = 0, caught = 0, kinds = 0;
+    for (const id in state.book) { const f = byId(D.FISH, id); if (!f) continue; const n = state.book[id].count || 0; caught += n; kinds++; exp += 30 + n * (RANK_EXP[f.rarity] || 10); }
+    let rank = 1, base = 0; while (rank < RANK_MAX && exp >= base + rankNeed(rank)) { base += rankNeed(rank); rank++; }
+    return { rank, exp, cur: exp - base, next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX };
+  }
+
+  root.GameCore = { anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
     hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);
