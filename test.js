@@ -128,6 +128,22 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   assert(F.ease({ rod: D.RODS.find(r => r.id === 'ryujin'), reel: D.REELS.find(r => r.id === 'ginrei') }) === 1, 'ease max');
   console.log('rare gear catch', low, '->', high); assert(high > low, 'legendary gear lands big fish more often ' + low + ' -> ' + high); }
 
+// 難しさ = 魚のレア度 − 道具のレア度（#6）
+{ const pickF = r => D.FISH.filter(f => f.rarity === r)[0];
+  const run = (fish, rodId, reelId, speed, n) => { let won = 0, brk = 0;
+    for (let k = 0; k < n; k++) { const fs = { phase: 'fight', rod: D.RODS.find(r => r.id === rodId), reel: D.REELS.find(r => r.id === reelId), fish, size: fish.size[1], fishDist: 6, maxDist: 9, tension: 0.5, danger: 0, mode: 'calm', modeT: 2 };
+      let seed = k + 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 6000 && fs.phase === 'fight'; i++) F.update(fs, {}, speed * F.vmax(fs.rod) * (1 + fs.reel.drag), 0.05, rng);
+      if (fs.result && fs.result.type === 'caught') won++; else brk++; } return won / n; };
+  const mk = (rodId, reelId, rar) => ({ rod: D.RODS.find(r => r.id === rodId), reel: D.REELS.find(r => r.id === reelId), fish: { rarity: rar } });
+  assert(F.hardness(mk('keiryu', 'basic', 'legendary')) > F.hardness(mk('ryujin', 'exist', 'legendary')), 'hardness falls with gear');
+  assert(F.hardness(mk('keiryu', 'basic', 'common')) === 0, 'common fish with starter gear is not hard');
+  const easy = run(pickF('common'), 'keiryu', 'basic', 0.9, 40), hard = run(pickF('legendary'), 'keiryu', 'basic', 0.9, 40), hardTop = run(pickF('legendary'), 'ryujin', 'exist', 0.9, 40);
+  console.log('difficulty steady', easy, hard, hardTop);
+  assert(easy >= 0.95, 'common fish stay easy: ' + easy);
+  assert(hard <= 0.1, 'legendary with starter gear needs more than steady reeling: ' + hard);
+  assert(hardTop > hard, 'top gear helps vs legendary: ' + hard + ' -> ' + hardTop); }
+
 // ---- プレイヤーの状態（歩きモーションが釣り中に残らない）----
 {
   const Pl = require('./js/player.js'), a = W.areas.sand;
