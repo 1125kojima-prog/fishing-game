@@ -22,20 +22,22 @@
       setBait(list[(list.findIndex(b => b.id === app.state.bait) + 1) % list.length].id); app.say(C.byId(D.BAITS, app.state.bait).name + ' に切り替えた');
     };
 
-    // ---------- 装備 ----------
-    function fillSelect(id, items, value) {
-      const sel = $(id); sel.innerHTML = '';
-      items.forEach(it => { const o = document.createElement('option'); o.value = it.id; o.textContent = it.name + (it.kind ? (it.kind === 'lure' ? '（ルアー）' : '（餌）') : ''); sel.appendChild(o); });
-      sel.value = value;
-    }
+    // ---------- 装備: 今の竿・リール・餌（ルアー）・服をカードで見せ、「かえる」でバッグのそのタブを開く ----------
     function renderEquip() {
-      const state = app.state;
-      fillSelect('sel-rod', D.RODS.filter(r => state.ownedRods.includes(r.id)), state.rod);
-      fillSelect('sel-bait', D.BAITS.filter(b => state.ownedBaits.includes(b.id)), state.bait);
+      const s = app.state, rod = C.byId(D.RODS, s.rod), reel = C.byId(D.REELS, s.reel), bait = C.byId(D.BAITS, s.bait), lure = bait.kind === 'lure';
+      const wear = ['hat', 'top', 'bottom', 'shoes'].map(k => C.byId(D.CLOTHES, s.outfit[k])).filter(c => c && c.style !== 'none').map(c => c.name).join('・');
+      const rows = [
+        ['竿', Ic.rod(rod), rod.name + (rod.rarity ? ' ' + rarBadge(rod.rarity) : ''), 'パワー ' + '▮'.repeat(rod.power) + ' — ' + rod.desc, 'rod'],
+        ['リール', Ic.reel(reel), reel.name, '巻き ' + Math.round(reel.gear * 100) + '%' + (reel.drag ? '・切れにくさ +' + Math.round(reel.drag * 100) + '%' : '') + ' — ' + reel.desc, 'reel'],
+        [lure ? 'ルアー' : '餌', lure ? Ic.lure(bait.family, bait.hex) : Ic.bait(bait.id), bait.name, '対応サイズ ' + bait.size + (lure ? ' — 一定の速さで巻く' : ' — 止めて待つと食いつきやすい'), lure ? 'lure' : 'bait'],
+        ['服', '', wear || 'なし', '着がえはバッグの「服」かホテルの部屋のクローゼットで', 'wear']];
+      const body = $('equip-body'); body.innerHTML = '';
+      rows.forEach(([kind, icon, name, desc, tab]) => {
+        const d = document.createElement('div'); d.className = 'eq-card';
+        d.innerHTML = `<div class="eq-kind">${kind}</div><div class="eq-icon">${icon}</div><div class="eq-text"><b>${name}</b><small>${desc}</small></div>`;
+        const b = document.createElement('button'); b.textContent = 'かえる'; b.onclick = () => { $('menu').hidden = true; openBag(tab); }; d.appendChild(b); body.appendChild(d);
+      });
     }
-    [['sel-rod', 'rod'], ['sel-bait', 'bait']].forEach(([id, k]) => $(id).onchange = e => {
-      if (!idle()) { renderEquip(); return; } app.state[k] = e.target.value; app.save();
-    });
 
     // ---------- 図鑑: 場所で絞り込み、魚のイラストのカードを並べる。カードを押すとくわしい情報 ----------
     let bookLoc = 'all';
@@ -106,9 +108,10 @@
         d.appendChild(b); $('shop-list').appendChild(d);
       }));
     }
+    const VIEWS = ['equip', 'book', 'shop', 'records', 'help'];
+    const showView = t => VIEWS.forEach(k => $('tab-' + k).hidden = k !== t);
     document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
-      document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
-      ['equip', 'book', 'shop'].forEach(t => $('tab-' + t).hidden = t !== b.dataset.tab);
+      document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b)); showView(b.dataset.tab);
     });
 
     // ---------- バッグ（所持品をカテゴリーごとに見る・装備する）----------
@@ -143,15 +146,85 @@
     $('btn-bag').onclick = () => { if (!app.paused()) openBag(); };
     $('btn-bag-close').onclick = () => { $('bag-overlay').hidden = true; };
 
+    // ---------- メニュー（プロフィール＋タイル）----------
+    const MI = root.GameUI.menuIcons, panel = $('menu-panel');
+    const hex = n => '#' + n.toString(16).padStart(6, '0');
+    function renderProfile() {
+      const s = app.state, r = C.anglerRank(s), p = C.progress(s), hat = C.byId(D.CLOTHES, s.outfit.hat);
+      const where = app.game.area ? app.game.area.name : '';
+      $('menu-profile').innerHTML = `
+        <div class="mp-left"><div class="mp-avatar">${MI.avatar(hat && hat.color != null ? hex(hat.color) : null)}</div><div class="mp-day">Day ${s.day}</div></div>
+        <div class="mp-right">
+          <div class="mp-name"><b></b><button id="btn-rename" aria-label="名前を変える">✎</button></div>
+          <div class="mp-status">${where}にいる・${C.clockText(s)}</div>
+          <div class="mp-row"><span>釣り人ランク</span><b class="mp-big">${r.rank}</b></div>
+          <div class="mp-exp"><span>経験</span><div class="mp-bar"><i style="width:${r.next ? Math.round(r.cur / r.next * 100) : 100}%"></i></div><small>${r.next ? r.cur + ' / ' + r.next : 'MAX'}</small></div>
+          <div class="mp-row"><span>魚図鑑</span><b>${p.caught} / ${p.total}</b></div>
+          <div class="mp-row"><span>所持コイン</span><b>${s.coins.toLocaleString()}</b></div>
+        </div>`;
+      $('menu-profile').querySelector('.mp-name b').textContent = s.name || '釣り人';
+      $('btn-rename').onclick = () => { const n = root.prompt('名前（12文字まで）', s.name || '釣り人'); if (n && n.trim()) { s.name = n.trim().slice(0, 12); app.save(); renderProfile(); } };
+    }
+    const close = () => { $('menu').hidden = true; };
+    // タイル: view は同じ枠の中で開く、go は別の画面へ
+    const TILES = [
+      ['equip', 'そうび', { view: 'equip' }], ['book', '魚図鑑', { view: 'book' }], ['bag', 'バッグ', { go: () => openBag() }], ['wear', '着がえ', { go: () => openBag('wear') }],
+      ['map', '地図', { go: () => app.openMap() }], ['cooler', 'クーラー', { go: () => openBag('fish') }], ['records', '釣り記録', { view: 'records' }], ['help', '遊び方', { view: 'help' }],
+    ];
+    TILES.forEach(([id, label, t]) => {
+      const b = document.createElement('button'); b.className = 'tile'; b.id = 'tile-' + id; b.innerHTML = `${MI.ICON[id]}<span>${label}</span>`;
+      b.onclick = () => { Sfx.click(); if (t.go) { close(); t.go(); } else openView(t.view, label); };
+      $('menu-grid').appendChild(b);
+    });
+    function setMode(m) { panel.classList.remove('mode-hub', 'mode-view', 'mode-shop'); panel.classList.add('mode-' + m); $('menu-main').scrollTop = 0; }
+    function openView(v, title) {
+      if (v === 'records') renderRecords(); if (v === 'help') renderHelp();
+      $('menu-view-title').textContent = title; showView(v); setMode('view');
+    }
+    $('btn-menu-back').onclick = () => { renderProfile(); setMode('hub'); };
+
+    function renderRecords() {
+      const s = app.state, r = C.anglerRank(s), body = $('records-body');
+      const RAR = ['common', 'uncommon', 'rare', 'epic', 'legendary'], byR = {}; RAR.forEach(k => byR[k] = { got: 0, all: 0 });
+      D.FISH.forEach(f => { if (!byR[f.rarity]) return; byR[f.rarity].all++; if (s.book[f.id]) byR[f.rarity].got++; });
+      const big = Object.keys(s.book).map(id => ({ f: C.byId(D.FISH, id), e: s.book[id] })).filter(x => x.f).sort((a, b) => b.e.maxSize - a.e.maxSize).slice(0, 5);
+      body.innerHTML = `<div class="rec-stats">
+          <div><span>釣った数</span><b>${r.caught}匹</b></div><div><span>釣った種類</span><b>${r.kinds}種</b></div>
+          <div><span>釣り人ランク</span><b>${r.rank}</b></div><div><span>旅の日数</span><b>${s.day}日目</b></div></div>
+        <h3>レア度ごとの図鑑</h3><div class="rec-rar">${RAR.filter(k => byR[k].all).map(k => `<div>${rarBadge(k)}<b>${byR[k].got} / ${byR[k].all}</b></div>`).join('')}</div>
+        <h3>大物ランキング</h3>` + (big.length ? `<ol class="rec-big">${big.map(x => `<li><span class="rb-art">${fishSvg(x.f)}</span><span class="rb-name">${x.f.name} ${rarBadge(x.f.rarity)}</span><b>${x.e.maxSize}cm</b></li>`).join('')}</ol>` : '<p>まだ魚を釣っていない。</p>');
+    }
+    function renderHelp() {
+      const H = [['移動', '左のスティック（キーボードは WASD・矢印キー）。画面をドラッグするとカメラが回る（Q / E）'],
+        ['なげる', '水の方を向いて右の丸ボタン（Space）。キャストはカメラの正面へ飛ぶ'],
+        ['巻く', '釣り中は丸ボタンを指で時計回りにぐるぐる（R、Shift+R で速く）。逆U字ゲージの端まで行くとラインが切れる'],
+        ['餌とルアー', 'ルアーは一定の速さで巻く。餌は止めて待つと食いつきやすい。右下のボタンで持ち替え'],
+        ['売る', 'ホテル前のカウンターで売ってコインに。夜（19時）になるとホテルに戻って売り、朝まで休む'],
+        ['ボート・バイク', '川のボートに近づいて「のる」（B）。バイクは釣具屋で買うとホテルの横に止まっている'],
+        ['掲示板', 'ホテル横の掲示板に、大型ボート釣りや釣り大会の募集がときどき貼られる'],
+        ['地図', '左上のミニマップをタップ（M）。解放したワープポイントへ移動できる']];
+      $('help-body').innerHTML = H.map(([h, t]) => `<div class="help-item"><b>${h}</b><p>${t}</p></div>`).join('');
+    }
+    function renderRail() {
+      const m = Sfx.muted && Sfx.muted(); $('rail-sound').innerHTML = MI.ICON[m ? 'soundOff' : 'soundOn'] + `<span>${m ? 'オフ' : 'サウンド'}</span>`;
+      $('rail-save').innerHTML = MI.ICON.save + '<span>セーブ</span>'; $('rail-exit').innerHTML = MI.ICON.exit + '<span>とじる</span>';
+    }
+    $('rail-sound').onclick = () => { if (Sfx.setMuted) Sfx.setMuted(!Sfx.muted()); renderRail(); Sfx.click(); };
+    $('rail-save').onclick = () => { app.save(); app.say('セーブした'); Sfx.coin(); };
+    $('rail-exit').onclick = close;
+
     function renderAll() { app.renderHud(); renderEquip(); renderBook(); renderShop(); }
+    // tab なし → メニュー（プロフィール＋タイル）。tab あり → その画面。shopMode → 釣具屋（上のタブで切り替え）
     function openMenu(tab, shopMode) {
       if (!$('banner').hidden) return; renderAll(); $('tab-btn-shop').hidden = !shopMode;
-      const t = tab || 'equip'; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x.dataset.tab === t));
-      ['equip', 'book', 'shop'].forEach(k => $('tab-' + k).hidden = k !== t); $('menu').hidden = false;
+      if (shopMode) { const t = tab || 'shop'; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x.dataset.tab === t)); showView(t); setMode('shop'); }
+      else if (tab) { const tl = TILES.find(x => x[2].view === tab); openView(tab, tl ? tl[1] : ''); }
+      else { renderProfile(); renderRail(); showView(null); setMode('hub'); }
+      $('menu').hidden = false;
     }
-    $('btn-menu').onclick = () => openMenu('equip', false);
+    $('btn-menu').onclick = () => openMenu();
     $('btn-shop').onclick = () => { if (!app.paused() && idle()) openMenu('shop', true); };
-    $('btn-menu-close').onclick = () => { $('menu').hidden = true; };
+    $('btn-menu-close').onclick = close;
 
     return { setBait, renderAll, openMenu, openBag };
   };

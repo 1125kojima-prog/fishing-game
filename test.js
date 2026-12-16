@@ -210,6 +210,11 @@ for (const id of W.order) { const A = W.areas[id];
   for (let dx = -2; dx <= 2; dx++) for (let dy = 0; dy <= 2; dy++) assert(A.canStand(A.hotelDoor.x + dx * 32, A.hotelDoor.y + dy * 32, 'foot') && A.canStand(A.shopDoor.x + dx * 32, A.shopDoor.y + dy * 32, 'foot'), id + ' 入口前の広場');
   assert(A.canStand(A.bike.x, A.bike.y, 'foot'), id + ' 駐輪場所'); }
 
+// ---- 釣り人ランク: 最初は1、釣るほど上がり、60で止まる ----
+{ const st = C.newState(), r0 = C.anglerRank(st); assert(r0.rank === 1 && r0.cur === 0 && r0.next > 0, 'ランク1から');
+  st.book[D.FISH[0].id] = { count: 5, maxSize: 20 }; const r1 = C.anglerRank(st); assert(r1.exp > 0 && r1.caught === 5 && r1.kinds === 1 && r1.cur < r1.next, 'ランクの経験値');
+  D.FISH.forEach(f => st.book[f.id] = { count: 999, maxSize: 1 }); const rm = C.anglerRank(st); assert(rm.rank === 60 && rm.next === 0, 'ランク上限60'); }
+
 // ---- 明朝体フォント: ソースの文字がすべて同梱フォント（必要な文字だけに絞ったもの）に入っている ----
 // 落ちたら文字を足したということ → python3 tools/subset-font.py を実行し直す
 { const fs = require('fs'), path = require('path');

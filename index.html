@@ -87,21 +87,32 @@
     </div>
   </div>
 
+  <!-- メニュー: 左の帯（サウンド・セーブ・とじる）＋ 上にプロフィール ＋ 機能のタイル。タイルを押すと同じ枠の中で開く（‹ もどる）
+       釣具屋では mode-shop（上のタブで そうび／魚図鑑／道具） -->
   <div id="menu" class="overlay" hidden>
-    <div class="panel">
-      <button id="btn-menu-close" class="x-close" aria-label="とじる">×</button>
-      <nav id="tabs">
-        <button data-tab="equip" class="active">そうび</button>
-        <button data-tab="book">魚図鑑</button>
-        <button data-tab="shop" id="tab-btn-shop" hidden>道具</button>
-      </nav>
-      <section id="tab-equip">
-        <div class="row"><label>竿 <select id="sel-rod"></select></label></div>
-        <div class="row"><label>餌・ルアー <select id="sel-bait"></select></label></div>
-        <p id="equip-help">ルアーは一定の速さで巻く／餌は止めて待つのが効く。</p>
-      </section>
-      <section id="tab-book" hidden><div id="book-list"></div></section>
-      <section id="tab-shop" hidden><div id="shop-list"></div></section>
+    <div class="panel mode-hub" id="menu-panel">
+      <aside id="menu-rail">
+        <button id="rail-sound" class="rail-btn" aria-label="サウンド"></button>
+        <button id="rail-save" class="rail-btn" aria-label="セーブ"></button>
+        <span class="rail-gap"></span>
+        <button id="rail-exit" class="rail-btn" aria-label="とじる"></button>
+      </aside>
+      <div id="menu-main">
+        <button id="btn-menu-close" class="x-close" aria-label="とじる">×</button>
+        <header id="menu-profile"></header>
+        <div id="menu-grid"></div>
+        <div id="menu-view-head"><button id="btn-menu-back">‹ もどる</button><h2 id="menu-view-title"></h2></div>
+        <nav id="tabs">
+          <button data-tab="equip" class="active">そうび</button>
+          <button data-tab="book">魚図鑑</button>
+          <button data-tab="shop" id="tab-btn-shop" hidden>道具</button>
+        </nav>
+        <section id="tab-equip"><div id="equip-body"></div></section>
+        <section id="tab-book" hidden><div id="book-list"></div></section>
+        <section id="tab-shop" hidden><div id="shop-list"></div></section>
+        <section id="tab-records" hidden><div id="records-body"></div></section>
+        <section id="tab-help" hidden><div id="help-body"></div></section>
+      </div>
     </div>
   </div>
 
@@ -125,6 +136,7 @@
   <script src="js/ui/sale.js"></script>
   <script src="js/ui/bulletin.js"></script>
   <script src="js/ui/map.js"></script>
+  <script src="js/ui/menuicons.js"></script>
   <script src="js/ui/menu.js"></script>
   <script src="js/main.js"></script>
 </body>

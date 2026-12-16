@@ -55,7 +55,7 @@ Three.js（`js/vendor/three.min.js`）。座標: 1タイル(32px)=3Dの1ユニ�
 | `#btn-shop` / `#btn-bike` | 釣具屋の前で出る購入ボタン／バイクに近づくと出る乗り降りボタン |
 | `#bulletin-overlay`（`.poster`） | 掲示板の広告ポスター（大型ボート／釣り大会） |
 | `#results-overlay` | 釣り大会の結果発表（順位表・賞金） |
-| `#menu` | そうび・魚図鑑・道具ショップ |
+| `#menu`（`#menu-panel`） | メニュー。左の帯 `#menu-rail`（サウンド・セーブ・とじる）、プロフィール `#menu-profile`（顔・名前・釣り人ランク・図鑑・コイン、地紋は青海波）、タイル `#menu-grid .tile`（そうび・魚図鑑・バッグ・着がえ・地図・クーラー・釣り記録・遊び方）。タイルの画面は `.mode-view`（`‹ もどる`）、釣具屋では `.mode-shop`（上のタブ）。アイコンは `js/ui/menuicons.js`（オリジナルSVG、色は currentColor） |
 | `#banner` / `#result` | 夜のホテル演出／釣れたときのポップアップ |
 - レア度クラス: `.rarity-common / -uncommon / -rare / -legendary`
 - 売却画面の魚の絵は今、レア度で色分けした仮のSVG（`js/ui/common.js` の `fishSvg()`）。魚イラストが出来たら `assets/fish/<id>.png`（`id` は `js/data.js`）に差し替える。
