@@ -43,22 +43,22 @@
   // 木の「見通し」: カメラのすぐ近くと、カメラ→キャラの線の周りにある部分を網点で消す。
   // 実物大の木の葉や幹が画面をふさいだり、キャラを隠したりしないように（uPlayer は毎フレーム更新）
   const seeThru = { uPlayer: { value: new THREE.Vector3(0, -999, 0) } };
-  function nearFade(mat) {
+  function nearFade(mat, floor = -999, radius = 1.2) {   // floor より下は消さない（ボートの甲板）
     mat.onBeforeCompile = sh => {
-      sh.uniforms.uPlayer = seeThru.uPlayer;
+      sh.uniforms.uPlayer = seeThru.uPlayer; sh.uniforms.uFloor = { value: floor }; sh.uniforms.uRadius = { value: radius };
       sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         vec4 wpF = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
           wpF = instanceMatrix * wpF;
         #endif
         vWPos = (modelMatrix * wpF).xyz;`);
-      sh.fragmentShader = 'varying vec3 vWPos;\nuniform vec3 uPlayer;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+      sh.fragmentShader = 'varying vec3 vWPos;\nuniform vec3 uPlayer;\nuniform float uFloor;\nuniform float uRadius;\n' + sh.fragmentShader.replace('void main() {', `void main() {
         vec3 abF = uPlayer - cameraPosition; float tF = clamp(dot(vWPos - cameraPosition, abF) / max(dot(abF, abF), 0.001), 0.0, 1.0);
         float segF = distance(vWPos, cameraPosition + abF * tF);
-        float keepF = min(smoothstep(1.2, 2.6, segF) + step(0.98, tF), 1.0);            // キャラとの間は消す
+        float keepF = min(smoothstep(uRadius, uRadius + 1.4, segF) + step(0.98, tF), 1.0);            // キャラとの間は消す
         keepF = min(keepF, smoothstep(2.0, 4.0, distance(vWPos, cameraPosition)));       // カメラのすぐ近くも消す
         vec2 qF = mod(floor(gl_FragCoord.xy), 4.0); float thF = (mod(qF.x + qF.y * 2.0, 4.0) * 4.0 + qF.y) / 16.0 + 0.03;
-        if (keepF < thF) discard;`);
+        if (vWPos.y > uFloor && keepF < thF) discard;`);
     };
     return mat;
   }
@@ -151,56 +151,47 @@
     for (let i = 0; i < 16; i++) { const px = (i * 53) % 128, py = (i * 37) % 128, w = 10 + (i % 4) * 5; x.lineWidth = 1.5 + (i % 3) * 0.6; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + w / 2, py - 3, px + w, py); x.stroke(); if (px + w > 128) { x.beginPath(); x.moveTo(px - 128, py); x.quadraticCurveTo(px - 128 + w / 2, py - 3, px - 128 + w, py); x.stroke(); } }
     _wave = new THREE.CanvasTexture(c); _wave.wrapS = _wave.wrapT = THREE.RepeatWrapping; return _wave;
   }
-  // ===== 建物（外観）: 大きめで、窓・ドア・ひさし・看板つき =====
+  // ===== Blender で作ったモデル（js/models.js。形は tools/blender_*.py で直す）=====
   function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
-  // 建物（外観）。1タイル=1m、キャラの身長は約1.7m なので、実物に近い大きさで作る
-  // o.floors 階建て（1階の高さ FLOOR_H）。窓は約2mおき、ドアは高さ2.4mの両開き
-  const FLOOR_H = 3.2;
-  function buildHouse(group, h, o) {
-    const g = new THREE.Group(), cx = h.c + h.w / 2, cz = h.r + h.h / 2, front = h.r + h.h, floors = o.floors || 1, hgt = floors * FLOOR_H + 0.5;
-    const wallTex = canvasTex(128, 128, (x, w, hh) => { x.fillStyle = o.wall; x.fillRect(0, 0, w, hh); x.strokeStyle = 'rgba(0,0,0,0.06)'; x.lineWidth = 2; for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(0, i * 16 + 0.5); x.lineTo(w, i * 16 + 0.5); x.stroke(); } });
-    wallTex.repeat.set(h.w / 3, hgt / 3);
-    const body = part(new THREE.BoxGeometry(h.w, hgt, h.h), 0xffffff, { mat: { map: wallTex }, ol: 1.02 }); body.position.set(cx, hgt / 2, cz); g.add(body);
-    const base = part(new THREE.BoxGeometry(h.w + 0.2, 0.5, h.h + 0.2), o.baseC, { outline: false }); base.position.set(cx, 0.25, cz); g.add(base);
-    // 階の境目の帯
-    for (let f = 1; f < floors; f++) { const band = part(new THREE.BoxGeometry(h.w + 0.12, 0.22, h.h + 0.12), 0xffffff, { outline: false, mat: { color: new THREE.Color(o.awning) } }); band.position.set(cx, f * FLOOR_H, cz); g.add(band); }
-    // 屋根（切妻）
-    const rr = (h.h / 2 + 0.6) * 1.16, roofG = new THREE.CylinderGeometry(rr, rr, h.w + 0.8, 3, 1); roofG.rotateZ(Math.PI / 2); roofG.rotateX(-Math.PI / 2);   // 三角柱の切妻屋根（頂点が上）
-    const roof = part(roofG, o.roof, { ol: 1.02 }); roof.scale.set(1, 0.5, 1); roof.position.set(cx, hgt + rr * 0.5 * 0.5, cz); g.add(roof);
-    if (floors > 1) { const chim = part(new THREE.BoxGeometry(0.9, 2.2, 0.9), 0xc98a4b); chim.position.set(h.c + h.w - 2, hgt + 1.4, h.r + 2); g.add(chim); }
-    // 窓（正面と左右の壁。各階に約2mおき）
-    const winM = new THREE.MeshBasicMaterial({ color: 0xbfe6ff }), frameM = toon(0xffffff);
-    const win = (x, y, z, ry) => { const w = new THREE.Group(); w.position.set(x, y, z); w.rotation.y = ry; g.add(w);
-      const fr = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.5, 0.08), frameM); w.add(fr);
-      const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.3), winM); gl.position.z = 0.05; w.add(gl);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 0.03), frameM); bar.position.z = 0.07; w.add(bar);
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.1, 0.25), frameM); sill.position.set(0, -0.8, 0.1); w.add(sill); return w; };
-    const nW = Math.max(1, Math.floor(h.w / 2)), nD = Math.max(1, Math.floor(h.h / 2.5));
-    for (let f = 0; f < floors; f++) {
-      const wy = f * FLOOR_H + 1.7;
-      for (let i = 0; i < nW; i++) {
-        const x = h.c + (i + 0.5) * h.w / nW; if (f === 0 && Math.abs(x - cx) < 2.2) continue;   // ドアの場所は空ける
-        win(x, wy, front + 0.02, 0);
-        if (f === 0 && o.planter) { const pl = part(new THREE.BoxGeometry(1.3, 0.3, 0.4), 0x8a5a2b, { outline: false }); pl.position.set(x, wy - 0.95, front + 0.25); g.add(pl);
-          [[-0.4, 0xff9ac0], [0, 0xffe066], [0.4, 0xff8a65]].forEach(([dx, c]) => { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), toon(c)); fl.position.set(x + dx, wy - 0.72, front + 0.25); g.add(fl); }); }
-      }
-      for (let i = 0; i < nD; i++) { const z = h.r + (i + 0.5) * h.h / nD; win(h.c - 0.02, wy, z, -Math.PI / 2); win(h.c + h.w + 0.02, wy, z, Math.PI / 2); }
-    }
-    // ドア（両開き・高さ2.4m）とひさし
-    const door = part(new THREE.BoxGeometry(2.0, 2.4, 0.12), 0x8a5a2b); door.position.set(cx, 1.2 + 0.5, front + 0.04); g.add(door);
-    const dgl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.1), winM); dgl.position.set(cx, 2.3, front + 0.11); g.add(dgl);
-    const dl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.3, 0.03), toon(0x5a3b1b)); dl.position.set(cx, 1.7, front + 0.12); g.add(dl);
-    [-0.22, 0.22].forEach(dx => { const k = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), toon(0xf2c94c)); k.position.set(cx + dx, 1.6, front + 0.14); g.add(k); });
-    const step = part(new THREE.BoxGeometry(3.0, 0.25, 0.8), 0xd8d2c4, { outline: false }); step.position.set(cx, 0.12, front + 0.4); g.add(step);
-    const awn = canvasTex(64, 16, (x, w, hh) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#ffffff' : o.awning; x.fillRect(i * 8, 0, 8, hh); } });
-    const aw = part(new THREE.BoxGeometry(o.awningW || 3.6, 0.1, 1.5), 0xffffff, { mat: { map: awn } }); aw.position.set(cx, 3.15, front + 0.7); aw.rotation.x = 0.3; g.add(aw);
-    // 看板（屋根の手前、遠くからでも読める大きさ）
-    const sw = Math.min(h.w - 1, o.signW || 7), sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, sw / 4), new THREE.MeshBasicMaterial({ map: canvasTex(320, 80, (x, w, hh) => {
-      x.fillStyle = o.signC; x.beginPath(); x.roundRect ? x.roundRect(0, 0, w, hh, 20) : x.rect(0, 0, w, hh); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 6; x.stroke();
-      x.fillStyle = '#fff'; x.font = 'bold 50px ' + GameFont.family; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.label, w / 2, hh / 2 + 2); }) }));
-    sign.position.set(cx, hgt + sw / 8 + 0.2, front + 0.6); g.add(sign);
-    group.add(g);
+  const modelCache = {};
+  const unpack = (s, T) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
+  // 輪郭線: 同じ位置の頂点の法線を平均して、その向きに太らせる（角で線が割れない）
+  function outlineGeo(pos, nor, index, width) {
+    const sum = new Map(), keys = [];
+    for (let i = 0; i < pos.length; i += 3) { const k = pos[i] + ',' + pos[i + 1] + ',' + pos[i + 2]; keys.push(k); const s = sum.get(k) || [0, 0, 0]; s[0] += nor[i]; s[1] += nor[i + 1]; s[2] += nor[i + 2]; sum.set(k, s); }
+    const out = Float32Array.from(pos);
+    keys.forEach((k, v) => { const s = sum.get(k), l = Math.hypot(s[0], s[1], s[2]) || 1; for (let a = 0; a < 3; a++) out[v * 3 + a] += s[a] / l * width; });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3)); g.setIndex(index); return g;
   }
+  function labelMesh(l) {
+    const rows = l.t.split('\n'), lh = 0.95, n = Math.max(...rows.map(r => [...r].length)), px = 64;
+    const tex = canvasTex(Math.ceil((n + 0.4) * px), Math.ceil((rows.length * lh + 0.3) * px), (x, w, h) => {
+      x.fillStyle = '#' + l.c.toString(16).padStart(6, '0'); x.font = 'bold ' + px + 'px ' + GameFont.family; x.textAlign = 'center'; x.textBaseline = 'middle';
+      rows.forEach((r, i) => x.fillText(r, w / 2, h / 2 + (i - (rows.length - 1) / 2) * lh * px, w)); });
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(tex.image.width / px * l.s, tex.image.height / px * l.s), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    const [xx, xy, xz, yx, yy, yz, zx, zy, zz, ox, oy, oz] = l.m;
+    m.applyMatrix4(new THREE.Matrix4().makeBasis(new V3(xx, xy, xz), new V3(yx, yy, yz), new V3(zx, zy, zz)).setPosition(ox, oy, oz));
+    return m;
+  }
+  // seeThrough: カメラとキャラの間にある部分を網点で消す（大型ボートの操縦席など）
+  function model(name, seeThrough) {
+    const key = name + (seeThrough ? '*' : '');
+    if (!modelCache[key]) {
+      const data = root.GameModels[name], g = new THREE.Group(), fade = m => (seeThrough ? nearFade(m, 2.15, 2.4) : m);
+      data.parts.forEach(([color, glow, line, p, n, ix]) => {
+        const pos = Float32Array.from(unpack(p, Int16Array), v => v / 1000), nor = unpack(n, Int8Array), index = new THREE.BufferAttribute(unpack(ix, Uint32Array), 1);
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); geo.setIndex(index);
+        g.add(new THREE.Mesh(geo, fade(glow ? new THREE.MeshBasicMaterial({ color }) : toon(color, { side: THREE.DoubleSide }))));
+        if (line && !seeThrough) g.add(new THREE.Mesh(outlineGeo(pos, nor, index, line), outlineMat));   // 透かすモデルは輪郭線なし（内側が黒く残るため）
+      });
+      data.labels.forEach(l => g.add(labelMesh(l)));
+      modelCache[key] = g;
+    }
+    return modelCache[key].clone();
+  }
+  // 建物（外観）。敷地 h の中央に置く（正面は +z）
+  function placeBuilding(group, h, name) { const g = model(name); g.position.set(h.c + h.w / 2, 0, h.r + h.h / 2); group.add(g); }
 
   // ===== 建物の中（ポケモンセンターや妖怪ウォッチのお店のような、明るく楽しい店内）=====
   function npc(color, hair) {
@@ -449,15 +440,9 @@
     if (atm.lighthouse) {
       let best = null, bd = -1; const hc = rects[0] ? rects[0].c : W / 2, hr = rects[0] ? rects[0].r : H / 2;
       for (let r = 2; r < H - 2; r += 2) for (let c = 2; c < W - 2; c += 2) if ('#q'.includes(G[r][c]) && nearW(c, r) && far(c, r, 5)) { const d = Math.hypot(c - hc, r - hr); if (d > bd && d < 70) { bd = d; best = [c, r]; } }
-      if (best) { const g = new THREE.Group();
-        const base = part(new THREE.CylinderGeometry(0.9, 1.1, 0.5, 12), 0x7a7d88); base.position.y = 0.25; g.add(base);
-        const towerTex = canvasTex(64, 256, (x, w, hh) => { for (let i = 0; i < 6; i++) { x.fillStyle = i % 2 ? '#e8503a' : '#ffffff'; x.fillRect(0, i * hh / 6, w, hh / 6); } });
-        const tower = part(new THREE.CylinderGeometry(0.45, 0.7, 4.6, 14), 0xffffff, { mat: { map: towerTex } }); tower.position.y = 2.8; g.add(tower);
-        const deck = part(new THREE.CylinderGeometry(0.75, 0.75, 0.12, 14), 0x3a3a52); deck.position.y = 5.15; g.add(deck);
-        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.55, 12), new THREE.MeshBasicMaterial({ color: 0xfff3b0 })); lamp.position.y = 5.5; g.add(lamp);
-        const cap = part(new THREE.ConeGeometry(0.55, 0.6, 14), 0xe8503a); cap.position.y = 6.05; g.add(cap);
+      if (best) { const g = model('lighthouse');
         const beam = new THREE.Mesh(new THREE.ConeGeometry(1.2, 9, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-        beam.geometry.translate(0, -4.5, 0); beam.rotation.z = Math.PI / 2; const bp = new THREE.Group(); bp.position.y = 5.5; bp.add(beam); g.add(bp); g.userData.beam = bp; g.userData.lampMat = lamp.material;
+        beam.geometry.translate(0, -4.5, 0); beam.rotation.z = Math.PI / 2; const bp = new THREE.Group(); bp.position.y = 5.5; bp.add(beam); g.add(bp); g.userData.beam = bp;
         put(g, best[0], best[1]); group.userData.lighthouse = g; }
     }
     // インスタンスで散らす小物
@@ -481,18 +466,17 @@
       const top = part(new THREE.ConeGeometry(1.0, 0.4, 8, 1, true), cols[i % cols.length], { mat: { side: THREE.DoubleSide } }); top.position.set(0.12, 1.85, 0); g.add(top);
       const towel = part(new THREE.BoxGeometry(0.6, 0.02, 1.2), cols[(i + 1) % cols.length], { outline: false }); towel.position.set(0.7, 0.02, 0.2); g.add(towel);
       put(g, c, r, hash(c, r, 5) * 6.28); });
-    // 港: 岸壁にビット（係船柱）と街灯、つないだ漁船
-    if (atm.harborProps) { let n = 0, boats = 0;
+    // 港: 岸壁にビット（係船柱）と街灯、つないだ遊漁船
+    if (atm.harborProps) { let n = 0; const moored = [];
       for (let r = 2; r < H - 2; r++) for (let c = 2; c < W - 2; c++) { const ch = G[r][c]; if (!'cd'.includes(ch) || !nearW(c, r) || !far(c, r, 2)) continue; const h = hash(c, r, 111);
         if (h < 0.12 && n < 60) { n++; const g = new THREE.Group(); const b = part(new THREE.CylinderGeometry(0.12, 0.14, 0.35, 8), 0x3a3a52); b.position.y = 0.18; g.add(b); const t = part(new THREE.SphereGeometry(0.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0x3a3a52, { outline: false }); t.position.y = 0.35; g.add(t); put(g, c, r); }
         else if (h > 0.96) { const g = new THREE.Group(); const p = part(new THREE.CylinderGeometry(0.05, 0.07, 2.6, 6), 0x2b3a4a); p.position.y = 1.3; g.add(p); const arm = part(new THREE.BoxGeometry(0.5, 0.05, 0.05), 0x2b3a4a, { outline: false }); arm.position.set(0.22, 2.55, 0); g.add(arm);
           const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff0b0 })); bulb.position.set(0.45, 2.48, 0); g.add(bulb); (group.userData.lamps = group.userData.lamps || []).push(bulb.material); put(g, c, r); }
-        else if (h > 0.93 && boats < 4) { const dir = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => isW(area.tileAt(c + dx * 2, r + dy * 2)) && isW(area.tileAt(c + dx, r + dy))); if (!dir) continue; boats++;
-          const g = new THREE.Group(); const hull = part(new THREE.BoxGeometry(1.0, 0.5, 2.6), 0xffffff); hull.position.y = WATER_Y + 0.2; g.add(hull); const bow = part(new THREE.ConeGeometry(0.5, 0.8, 4), 0xffffff); bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 0.6); bow.position.set(0, WATER_Y + 0.2, 1.65); g.add(bow);
-          const stripe = part(new THREE.BoxGeometry(1.02, 0.1, 2.62), 0x2f7fd0, { outline: false }); stripe.position.y = WATER_Y + 0.33; g.add(stripe);
-          const cabin = part(new THREE.BoxGeometry(0.75, 0.6, 0.8), 0xf2f2f2); cabin.position.set(0, WATER_Y + 0.75, -0.4); g.add(cabin); const roof = part(new THREE.BoxGeometry(0.85, 0.08, 0.9), 0x2f7fd0); roof.position.set(0, WATER_Y + 1.08, -0.4); g.add(roof);
-          const mast = part(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 5), 0xdddddd, { outline: false }); mast.position.set(0, WATER_Y + 1.6, -0.4); g.add(mast);
-          g.position.set(c + 0.5 + dir[0] * 1.6, 0, r + 0.5 + dir[1] * 1.6); g.rotation.y = Math.atan2(dir[1], -dir[0]) ; g.userData.bob = hash(c, r, 1) * 6; group.add(g); (group.userData.boats = group.userData.boats || []).push(g); } }
+        if (moored.length < 4 && h > 0.5) {   // 全長約8m・幅2.4m。船が入る広さの水面がある岸だけ
+          const dir = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => [1, 2, 3].every(out => [-4, -2, 0, 2, 4].every(a => isW(area.tileAt(c + dx * out + dy * a, r + dy * out + dx * a)))));
+          if (!dir || moored.some(([mc, mr]) => Math.hypot(mc - c, mr - r) < 14)) continue; moored.push([c, r]);
+          const g = new THREE.Group(), boat = model('boat_yugyo'); boat.position.y = WATER_Y + 0.15; g.add(boat);
+          g.position.set(c + 0.5 + dir[0] * 2.1, 0, r + 0.5 + dir[1] * 2.1); g.rotation.y = Math.atan2(dir[1], -dir[0]); g.userData.bob = hash(c, r, 1) * 6; group.add(g); (group.userData.boats = group.userData.boats || []).push(g); } }
     }
   }
   // ===== 生きもの・天気の粒（ホタル・雪・カモメ）=====
@@ -607,8 +591,8 @@
     if (swaps.length || atm.lighthouse || atm.reeds || atm.ferns || atm.shells || atm.parasols || atm.harborProps) buildProps(group, area, atm, swaps);
     // ホテル・掲示板（町）
     let board = null;
-    if (area.hotel) buildHouse(group, area.hotel, { floors: 3, wall: '#fff3d6', baseC: 0xc98a4b, roof: 0xe8727a, awning: '#e8727a', signC: '#e8727a', label: 'HOTEL', planter: true, awningW: 4.2, signW: 8 });
-    if (area.shop) buildHouse(group, area.shop, { floors: 1, wall: '#e6f4ff', baseC: 0x5a6a7a, roof: 0x4aa3df, awning: '#4aa3df', signC: '#2f7fd0', label: '釣具', awningW: 3.6, signW: 6 });
+    if (area.hotel) placeBuilding(group, area.hotel, 'hotel_' + area.id);
+    if (area.shop) placeBuilding(group, area.shop, 'tackle_shop');
     if (area.parking) buildParking(group, area.parking);
     if (area.vending) buildVending(group, area.vending);
     if (area.bulletin) {
@@ -770,22 +754,7 @@
     return g;
   }
   // ===== ボート =====
-  function buildSmallBoat() {
-    const g = new THREE.Group();
-    const hull = part(new THREE.CapsuleGeometry(0.34, 0.9, 4, 10), 0xa0652b); hull.rotation.x = Math.PI / 2; hull.scale.set(1, 1, 0.55); g.add(hull);
-    const inner = part(new THREE.CapsuleGeometry(0.24, 0.75, 4, 8), 0xc98a4b, { outline: false }); inner.rotation.x = Math.PI / 2; inner.position.y = 0.08; inner.scale.set(1, 1, 0.5); g.add(inner);
-    const seat = part(new THREE.BoxGeometry(0.5, 0.05, 0.12), 0x6a4020); seat.position.set(0, 0.17, -0.1); g.add(seat);
-    return g;
-  }
-  function buildBigBoat() {
-    const g = new THREE.Group();
-    const hull = part(new THREE.CapsuleGeometry(1.1, 3.4, 4, 12), 0xe9eef5); hull.rotation.x = Math.PI / 2; hull.scale.set(1, 1, 0.6); g.add(hull);
-    const stripe = part(new THREE.CapsuleGeometry(1.12, 3.4, 4, 12), 0x2f7fd0, { outline: false }); stripe.rotation.x = Math.PI / 2; stripe.scale.set(1, 1, 0.12); stripe.position.y = -0.25; g.add(stripe);
-    const cabin = part(new THREE.BoxGeometry(1.3, 0.9, 1.0), 0xff8a5c); cabin.position.set(0, 0.95, -0.9); g.add(cabin);
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.35), new THREE.MeshBasicMaterial({ color: 0xbfe6ff })); win.position.set(0, 1.0, -0.39); win.rotation.y = Math.PI; g.add(win);
-    const mast = part(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), 0x888fa0); mast.position.set(0, 1.9, -0.9); g.add(mast);
-    return g;
-  }
+  const CRUISER_CHAIR = 4.3, CRUISER_SEAT = 1.59, CRUISER_Y = WATER_Y + 0.25;   // 船尾のいすの位置と座面の高さ（tools/blender_boats.py と合わせる）
 
   // ===== 釣りの小物（ルアー・ライン・水しぶき・魚影・狙い）=====
   const fx = {};
@@ -1025,7 +994,7 @@
       const bts = view.group && view.group.userData.boats; if (bts) bts.forEach(b => { b.position.y = Math.sin(t * 1.2 + b.userData.bob) * 0.05; b.rotation.z = Math.sin(t * 0.9 + b.userData.bob) * 0.04; }); }
     if (!indoor) clouds.forEach(c => { const u = c.userData; u.a += 0.004 * dt; c.position.set(camera.position.x + Math.cos(u.a) * u.d, camera.position.y + u.y - 6, camera.position.z + Math.sin(u.a) * u.d); c.material.opacity = state.weather === 'sunny' ? 0.92 : 1; c.material.color.copy(night ? new THREE.Color(0x44507a) : state.weather === 'rainy' ? new THREE.Color(0x8a94a2) : new THREE.Color(0xffffff)); c.visible = true; });
 
-    seeThru.uPlayer.value.set(game.x * U, (game.big ? 0.3 : 0) + 1.0, game.y * U);   // 木の見通し用
+    seeThru.uPlayer.value.set(game.x * U, (game.big ? 1.0 : 0) + 1.0, game.y * U);   // 木の見通し用
     // --- ドアのフェード: カメラとキャラの間にドアがあるときは半透明にして、キャラを隠さない ---
     { const doors = view.group && view.group.userData.doors; if (doors) doors.forEach(dg => { const d = dg.userData.door, pz = game.y * U, px = game.x * U;
       const between = pz < d.z && camera.position.z > d.z - 0.5 && Math.abs(px - d.x) < 3.2 && d.z - pz < 5;
@@ -1038,8 +1007,8 @@
 
     // --- ボート ---
     const wantIds = new Set();
-    game.boats.forEach(b => { wantIds.add(b.id); let m = R3.boats[b.id]; if (!m) { m = R3.boats[b.id] = buildSmallBoat(); scene.add(m); } m.position.set(b.x * U, WATER_Y + 0.12 + Math.sin(t * 1.6 + b.x) * 0.03, b.y * U); if (game.boat !== b) m.rotation.y += 0; else m.rotation.y = Math.atan2(game.face.x, game.face.y); });
-    if (area.bigBoat && game.big) { let m = R3.boats.__big; if (!m) { m = R3.boats.__big = buildBigBoat(); scene.add(m); } m.visible = true; wantIds.add('__big'); m.position.set(area.bigBoat.x * U, WATER_Y + 0.3 + Math.sin(t * 1.1) * 0.05, area.bigBoat.y * U); m.rotation.y = Math.atan2(game.face.x, game.face.y); }
+    game.boats.forEach(b => { wantIds.add(b.id); let m = R3.boats[b.id]; if (!m) { m = R3.boats[b.id] = model('boat_kayak'); scene.add(m); } m.position.set(b.x * U, WATER_Y + 0.12 + Math.sin(t * 1.6 + b.x) * 0.03, b.y * U); if (game.boat !== b) m.rotation.y += 0; else m.rotation.y = Math.atan2(game.face.x, game.face.y); });
+    if (area.bigBoat && game.big) { let m = R3.boats.__big; if (!m) { m = R3.boats.__big = model('boat_cruiser', true); scene.add(m); } m.visible = true; wantIds.add('__big'); const yaw = Math.atan2(game.face.x, game.face.y); m.position.set(game.x * U - Math.sin(yaw) * CRUISER_CHAIR, CRUISER_Y + Math.sin(t * 1.1) * 0.05, game.y * U - Math.cos(yaw) * CRUISER_CHAIR); m.rotation.y = yaw + Math.PI; }
     else if (R3.boats.__big) R3.boats.__big.visible = false;
 
     // --- バイク（乗っているときは一緒に動く。降りたらその場／ホテル前の駐輪場に止まる）---
@@ -1049,8 +1018,11 @@
     if (bk.visible) { if (game.riding) { bk.position.set(game.x * U, 0, game.y * U); bk.rotation.y = P.root.rotation.y; } else { bk.position.set(park.x * U, 0, park.y * U); bk.rotation.y = park.yaw; } }
     // --- プレイヤー ---
     const fyaw = Math.atan2(game.face.x, game.face.y), px = game.x * U, pz = game.y * U;
-    const onBoat = !!game.boat, groundY = game.big ? 0.3 : onBoat ? WATER_Y + 0.2 : (area.tileAtPx(game.x, game.y) === 'd' ? 0.06 : 0);
-    P.root.position.set(px, groundY, pz);
+    const onBoat = !!game.boat, groundY = game.big ? 1.0 : onBoat ? WATER_Y + 0.2 : (area.tileAtPx(game.x, game.y) === 'd' ? 0.06 : 0);
+    // 船では、腰が座る場所（カヤックの座席・大型ボートのいす）に来る高さに立たせる
+    const seatY = game.big ? CRUISER_Y + CRUISER_SEAT + 0.08 : onBoat ? WATER_Y + 0.25 : null;
+    P.root.position.set(px, seatY === null ? groundY : seatY - (P.hip - 0.3), pz);
+    if (game.big) P.root.rotation.y = fyaw;   // いすと船の向きをそろえる
     P.root.rotation.y += angDiff(P.root.rotation.y, fyaw) * Math.min(1, 14 * dt);
     const moving = !!game.moving && !game.big, ph = t * 11;
     P.legL.rotation.x = moving && !onBoat ? Math.sin(ph) * 0.8 : 0; P.legR.rotation.x = moving && !onBoat ? -Math.sin(ph) * 0.8 : 0;
@@ -1058,7 +1030,7 @@
     { const walk = moving && !onBoat && !game.riding; P.legL.userData.knee.rotation.x = walk ? Math.max(0, -Math.sin(ph)) * 1.1 : 0; P.legR.userData.knee.rotation.x = walk ? Math.max(0, Math.sin(ph)) * 1.1 : 0; }
     P.armL.rotation.x = moving && !onBoat ? Math.sin(ph) * 0.7 : 0.1;
     P.head.rotation.y = Math.sin(t * 0.7) * 0.05;
-    if (onBoat || game.big) { P.legL.rotation.x = P.legR.rotation.x = -1.4; P.legL.userData.knee.rotation.x = P.legR.userData.knee.rotation.x = 1.4; }
+    if (onBoat || game.big) { P.legL.rotation.x = P.legR.rotation.x = -1.4; P.legL.userData.knee.rotation.x = P.legR.userData.knee.rotation.x = onBoat ? 0.2 : 1.4; }
     if (game.riding) { P.legL.rotation.x = P.legR.rotation.x = -1.1; P.legL.userData.knee.rotation.x = P.legR.userData.knee.rotation.x = 1.2; P.body.position.y = 0.66; P.armL.rotation.x = -0.9; P.armR.rotation.x = -0.9; }
 
     // --- 竿・リール・ライン・ルアー ---
