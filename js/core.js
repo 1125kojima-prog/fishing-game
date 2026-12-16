@@ -13,6 +13,7 @@
     return {
       coins: 0,
       ownedRods: ['keiryu'], ownedReels: ['basic'], reel: 'basic', ownedBike: false, ownedClothes: ['nohat', 'cap', 'vest', 'jeans', 'boots'], outfit: { hat: 'cap', top: 'vest', bottom: 'jeans', shoes: 'boots' }, ownedBaits: ['mimizu', 'spoon'], lastBait: { bait: 'mimizu', lure: 'spoon' },
+      gender: 'm',   // 'm' | 'f'（クローゼットでいつでも変えられる。見た目は render3d.js の buildPlayer）
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
       clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分

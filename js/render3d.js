@@ -704,6 +704,8 @@
     [[-0.1, 0.45, 0.075], [-0.05, 0.2, 0.09], [0.0, -0.05, 0.095], [0.055, -0.25, 0.085], [0.1, -0.45, 0.07]].forEach(([x, rz, len]) => strand(x, 0.1, 0.135, -0.75, rz, len, 0.042));   // 前髪（目にかからない長さ）
     [-1, 1].forEach(s => strand(s * 0.15, 0.06, 0.02, 0, s * 0.12, 0.19, 0.038));   // 横髪
     [[-0.08, 0.25], [0, 0], [0.08, -0.25]].forEach(([x, rz]) => strand(x, 0.02, -0.14, 0.5, rz, 0.15, 0.05));   // 後ろ髪
+    // shortcut: 女性は長い後ろ髪を足しただけの仮モデル、持ち主が用意するアバターに差し替える
+    if (st && st.gender === 'f') [[-0.1, 0.12], [0, 0], [0.1, -0.12]].forEach(([x, rz]) => strand(x, 0.0, -0.13, 0.5, rz, 0.3, 0.07));   // 背中のクーラーボックスに隠れない角度
     // 帽子
     if (hat.style === 'cap') { const c = part(new THREE.SphereGeometry(0.172, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), hat.color); c.position.y = 0.04; c.scale.y = 0.95; head.add(c);
       const br = part(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 16, 1, false, -Math.PI / 2, Math.PI), hat.color); br.position.set(0, 0.05, 0.13); br.rotation.x = 0.12; head.add(br);
@@ -995,7 +997,7 @@
     if (!R3.ready) return;
     const area = game.area, fs = game.fs;
     if (curArea !== area) showArea(area, game);
-    { const key = JSON.stringify(state.outfit || {}) + state.rod + state.reel; if (key !== P.key) { const old = P.root, ry = old ? old.rotation.y : 0; if (old) scene.remove(old); buildPlayer(state.outfit, state); P.root.rotation.y = ry; scene.add(P.root); P.key = key; } }
+    { const key = JSON.stringify(state.outfit || {}) + state.rod + state.reel + state.gender; if (key !== P.key) { const old = P.root, ry = old ? old.rotation.y : 0; if (old) scene.remove(old); buildPlayer(state.outfit, state); P.root.rotation.y = ry; scene.add(P.root); P.key = key; } }
     const view = areaViews[area.id];
 
     // --- 時刻・天気 ---

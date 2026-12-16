@@ -38,4 +38,8 @@ module.exports = () => run('バッグ・図鑑・ショップ・地図・掲示�
   await ev(() => { window.__game.switchArea('room', 0, 0); const c = GameWorld.areas.room.spots.find(s => s.act === 'closet'); const g = window.__game.game; g.x = c.x; g.y = c.y; });
   await p.waitForFunction(() => !document.getElementById('btn-interact').hidden, null, { timeout: 15000 }); await click('btn-interact');
   assert.strictEqual(await ev(() => document.querySelector('#bag-tabs button.active').textContent), '服', 'クローゼットで服のタブ');
+  assert.strictEqual(await ev(() => window.__game.state().gender), 'm', 'はじめは男');
+  await ev(() => [...document.querySelectorAll('#bag-body .bag-item')].find(b => b.textContent.startsWith('女')).click());
+  assert.strictEqual(await ev(() => window.__game.state().gender), 'f', 'クローゼットで女に変えられる');
+  assert(await ev(() => document.querySelector('#bag-body .bag-item.equipped').textContent.startsWith('女')), '選んだ性別に印');
 });
