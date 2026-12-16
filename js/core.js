@@ -21,6 +21,7 @@
       event: null, // 開催中の釣り大会
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
       book: {}, // fishId -> { count, maxSize }
+      priceScale: D.PRICE_SCALE,   // お金の桁（古いセーブの所持金を、いまの桁に合わせるため）
       ownedBoat: false,   // 自家用の船（港の堤防の端の売主から買う。乗れるようになるのは今後）
       worldRank: 1,   // 世界ランク。昇格試験に合格すると+1。釣り人ランクは 5×世界ランク までしか上がれない
       exam: null, examNote: null,   // 受けている昇格試験（js/quest.js）／前回の結果のひとこと
@@ -88,7 +89,7 @@
 
   function buyCloth(s, id) { const c = byId(D.CLOTHES, id); if (!c || c.rank || s.ownedClothes.includes(id) || s.coins < c.price) return false; s.coins -= c.price; s.ownedClothes.push(id); return true; }
   function wear(s, id) { const c = byId(D.CLOTHES, id); if (!c || !s.ownedClothes.includes(id)) return false; s.outfit = Object.assign({}, s.outfit, { [c.slot]: id }); return true; }
-  const BIKE_PRICE = 500;
+  const BIKE_PRICE = 500 * D.PRICE_SCALE;
   function buyBike(s) { if (s.ownedBike || s.coins < BIKE_PRICE) return false; s.coins -= BIKE_PRICE; s.ownedBike = true; return true; }
   const RANK_REQ = { epic: 10, legendary: 20 };
   // エリアは釣り人ランクが上がるごとに1つずつ解放（5ランクにつき1つ）。最初は砂浜（ホテルのあるエリア）
@@ -149,7 +150,7 @@
     for (const w of D.WEATHERS) { r -= w.weight; if (r <= 0) { s.weather = w.id; break; } }
   }
   // ホテルの掲示板: 時間帯が変わるたびに、ときどき大型ボート釣りの広告が出る
-  const AD_CHANCE = 0.4, BIGBOAT_FEE = 300, TOURNEY_AREAS = ['stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
+  const AD_CHANCE = 0.4, BIGBOAT_FEE = 300 * D.PRICE_SCALE, TOURNEY_AREAS = ['stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
   function rollAd(s, rng = Math.random) {
     const open = TOURNEY_AREAS.filter(a => areaUnlocked(s, a));   // 行けないエリアの大会は出さない
     if (rng() >= AD_CHANCE) { s.ad = null; return; }

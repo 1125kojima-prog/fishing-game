@@ -16,6 +16,7 @@ GameFont.ready(function () {
     try { const raw = JSON.parse(localStorage.getItem(KEY)) || {}, s = Object.assign(C.newState(), raw), D0 = GameData; if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
       ['nohat', 'cap', 'vest', 'jeans', 'boots'].forEach(id => { if (!s.ownedClothes.includes(id)) s.ownedClothes.push(id); });
       if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; if (raw.worldRank == null) s.worldRank = Math.max(1, Math.ceil(C.anglerRank(Object.assign({}, s, { worldRank: 12 })).rank / 5));   // 古いセーブ: いまのランクまでは試験なしで
+      if (raw.priceScale !== D0.PRICE_SCALE) { const k = D0.PRICE_SCALE / (raw.priceScale || 1); s.coins = Math.round((s.coins || 0) * k); s.cooler.forEach(c => { c.coins = Math.round(c.coins * k); }); (s.quests || []).forEach(q => { q.coins = Math.round(q.coins * k); }); s.priceScale = D0.PRICE_SCALE; }   // 古いセーブの所持金も同じ桁に
       if (!raw.baitCount) { s.baitCount = {}; D0.BAITS.forEach(b => { if (C.finiteBait(b) && s.ownedBaits.includes(b.id)) s.baitCount[b.id] = 30; }); }   // 古いセーブ: 持っていた餌は30個ずつ
       C.fixBait(s); Q.ensure(s); Q.checkRank(s); return s; }
     catch (e) { return C.newState(); }
@@ -59,7 +60,7 @@ GameFont.ready(function () {
   }
 
   const nearestBoat = () => game.big ? null : game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
-  // バイク（駐輪場の自販機で500コイン。どのエリアでも使える。ホテル前の駐輪場に止まっている）
+  // バイク（駐輪場の自販機で C.BIKE_PRICE コイン。どのエリアでも使える。ホテル前の駐輪場に止まっている）
   const bikeSpot = () => game.bikePark[game.area.id] || game.area.bike;
   const nearBike = () => { const b = bikeSpot(); return !!b && state.ownedBike && !game.boat && !game.big && Math.hypot(b.x - game.x, b.y - game.y) < T * 2.4; };
   function toggleBike() {

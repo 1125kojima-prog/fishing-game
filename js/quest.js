@@ -39,15 +39,15 @@
     const hintOf = (f, loc) => ({ bait: (D.BAITS.find(b => b.id === (bestBait(s, f) || f.baits[0])) || D.BAITS.find(b => b.family === f.baits[0]) || {}).name || f.baits[0], time: D.TIMES.find(t => t.id === f.times[0]).name });
     // 1) 場所を決めて、そこでよく釣れる魚を何匹か
     const c1 = pick(pool, rng), n = Math.max(1, Math.min(3, Math.floor(BUDGET * c1.p)));
-    qs.push({ type: 'count', loc: c1.loc, fish: c1.f.id, n, got: 0, need: Math.round(n / c1.p * 10) / 10, hint: hintOf(c1.f, c1.loc), coins: Math.round(c1.f.price * n * 1.3) + 40, exp: 14 * n * (1 + LV[c1.f.rarity]) });
+    qs.push({ type: 'count', loc: c1.loc, fish: c1.f.id, n, got: 0, need: Math.round(n / c1.p * 10) / 10, hint: hintOf(c1.f, c1.loc), coins: Math.round(c1.f.price * n * 1.3) + 40 * D.PRICE_SCALE, exp: 14 * n * (1 + LV[c1.f.rarity]) });
     // 2) 大きいのを1匹。サイズの基準は、必要な釣果が BUDGET 匹くらいになるように決める（幅の1〜4割以上）
     const pool1 = pool.filter(x => x.f.id !== c1.f.id), pool2 = pool1.filter(x => x.p * sizeShare(0.1) >= 1 / BUDGET), c2 = pick(pool2.length ? pool2 : pool1.length ? pool1 : pool, rng);
     let frac = 0.4; while (frac > 0.1 && 1 / (c2.p * sizeShare(frac)) > BUDGET) frac -= 0.05; frac = Math.max(0.1, frac);
-    qs.push({ type: 'size', loc: c2.loc, fish: c2.f.id, n: 1, got: 0, minSize: Math.round(c2.f.size[0] + (c2.f.size[1] - c2.f.size[0]) * frac), need: Math.round(1 / (c2.p * sizeShare(frac)) * 10) / 10, hint: hintOf(c2.f, c2.loc), coins: Math.round(c2.f.price * 1.6) + 50, exp: 40 * (1 + LV[c2.f.rarity]) });
+    qs.push({ type: 'size', loc: c2.loc, fish: c2.f.id, n: 1, got: 0, minSize: Math.round(c2.f.size[0] + (c2.f.size[1] - c2.f.size[0]) * frac), need: Math.round(1 / (c2.p * sizeShare(frac)) * 10) / 10, hint: hintOf(c2.f, c2.loc), coins: Math.round(c2.f.price * 1.6) + 50 * D.PRICE_SCALE, exp: 40 * (1 + LV[c2.f.rarity]) });
     // 3) 場所を指定して、一定以上のレア度を1匹（出やすさに合わせて、高すぎるレア度は下げる）
     const loc3 = pick(LAND, rng); let lv = Math.min(top, 3); while (lv > 1 && 1 / rarityShare(loc3, lv) > BUDGET) lv--;
     const rar = Object.keys(LV).find(k => LV[k] === lv);
-    qs.push({ type: 'rarity', rarity: rar, loc: loc3, n: 1, got: 0, need: Math.round(10 / rarityShare(loc3, lv)) / 10, coins: 120 + 130 * LV[rar], exp: 60 + 70 * LV[rar] });
+    qs.push({ type: 'rarity', rarity: rar, loc: loc3, n: 1, got: 0, need: Math.round(10 / rarityShare(loc3, lv)) / 10, coins: (120 + 130 * LV[rar]) * D.PRICE_SCALE, exp: 60 + 70 * LV[rar] });
     qs.forEach((q, i) => { q.id = s.day + '-' + i; q.done = false; });
     return qs;
   }
@@ -77,6 +77,7 @@
     { id: 'touma', name: '研究者のトウマ', area: 'biglake', type: 'size', fish: 'nijimasu', loc: 'biglake', minSize: 48, coins: 900, exp: 250, bait: ['ebi', 20],
       ask: '湖のニジマスの成長を調べているんだ。48cm以上の個体を1匹、記録させてほしい。', thanks: '素晴らしい…！ 立派な個体だ。貴重なデータになるよ。' },
   ];
+  NPCS.forEach(n => { n.coins *= D.PRICE_SCALE; });   // お金の桁（data.js の PRICE_SCALE）
   const npcStatus = (s, id) => (s.npc && s.npc[id]) || null;
   const npcAvailable = s => NPCS.filter(n => !npcStatus(s, n.id) && C.areaUnlocked(s, n.area));
   const npcDescribe = n => n.type === 'count' ? `${byLoc(n.loc).name}で${D.FISH.find(f => f.id === n.fish).name}を${n.n}匹` : `${byLoc(n.loc).name}で${D.FISH.find(f => f.id === n.fish).name}を${n.minSize}cm以上で1匹`;
