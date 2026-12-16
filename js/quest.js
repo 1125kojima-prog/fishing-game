@@ -8,15 +8,15 @@
   const LV = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
   const RAR_JA = { common: 'コモン', uncommon: 'アンコモン', rare: 'レア', epic: 'エピック', legendary: '伝説' };
   const byLoc = id => D.LOCATIONS.find(l => l.id === id);
-  const LAND = D.LOCATIONS.filter(l => l.id !== 'offshore' && l.id !== 'sandfar').map(l => l.id);   // 歩いて行ける場所
-  const landFish = f => f.locs.some(l => LAND.includes(l));
+  const ALL_LAND = D.LOCATIONS.filter(l => l.id !== 'offshore' && l.id !== 'sandfar').map(l => l.id);   // 歩いて行ける場所
+  const landOf = s => ALL_LAND.filter(l => C.areaUnlocked(s, l));   // いま行ける場所（ランクで解放ずみ）
   const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 
   // ランクごとに出る依頼のレア度の上限
   const maxLv = rank => rank < 5 ? 1 : rank < 12 ? 2 : rank < 25 ? 3 : 4;
 
   function rollQuests(s, rng = Math.random) {
-    const rank = C.anglerRank(s).rank, top = maxLv(rank), qs = [];
+    const rank = C.anglerRank(s).rank, top = maxLv(rank), qs = [], LAND = landOf(s), landFish = f => f.locs.some(l => LAND.includes(l));
     // 1) 同じ魚を何匹か（出やすいコモン・アンコモン）
     const easy = D.FISH.filter(f => landFish(f) && LV[f.rarity] <= 1);
     const f1 = pick(easy, rng), n = 2 + Math.floor(rng() * 3);
@@ -61,12 +61,13 @@
   function nextUnlock(s) {
     const rank = C.anglerRank(s).rank, list = [];
     D.RODS.concat(D.REELS).forEach(it => { const r = rankReq(it); if (r > rank) list.push({ rank: r, text: it.name + 'が買える' }); });
+    ALL_LAND.forEach(id => { if (C.areaRank(id) > rank) list.push({ rank: C.areaRank(id), text: byLoc(id).name + 'に行ける' }); });
     REWARD_CLOTHES.forEach(r => { if (r.rank > rank) { const c = D.CLOTHES.find(x => x.id === r.id); if (c) list.push({ rank: r.rank, text: c.name + 'がもらえる' }); } });
     list.sort((a, b) => a.rank - b.rank); return list[0] || null;
   }
   // エリアの図鑑を全部埋めた称号
   function titles(s) {
-    return D.LOCATIONS.filter(l => l.id !== 'offshore' && l.id !== 'sandfar')
+    return D.LOCATIONS.filter(l => ALL_LAND.includes(l.id))
       .filter(l => { const fs = D.FISH.filter(f => f.locs.includes(l.id)); return fs.length && fs.every(f => s.book[f.id]); }).map(l => l.name + 'マスター');
   }
 
@@ -75,7 +76,7 @@
     ensure(s); const before = C.anglerRank(s).rank, done = [];
     s.quests.forEach(q => { if (q.done || !matches(q, fish, size, loc)) return; q.got++; if (q.got >= q.n) { q.done = true; s.coins += q.coins; s.bonusExp += q.exp; done.push(q); } });
     const after = C.anglerRank(s).rank;
-    return { done, rankUp: after > before ? { from: before, to: after, clothes: grantRankRewards(s) } : null };
+    return { done, rankUp: after > before ? { from: before, to: after, clothes: grantRankRewards(s), areas: ALL_LAND.filter(id => C.areaRank(id) > before && C.areaRank(id) <= after) } : null };
   }
 
   root.GameQuest = { rollQuests, ensure, describe, onCatch, rankReq, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, RANK_REQ, COUNT };

@@ -131,7 +131,7 @@ GameFont.ready(function () {
       app.startShowoff(r.fish, r.size, rec);
       game.notes = game.notes || [];
       q.done.forEach(x => game.notes.push(`📋 依頼たっせい！\n${Q.describe(x)}\n+${x.coins}コイン・経験値+${x.exp}`));
-      if (q.rankUp) game.notes.push(`🎣 釣り人ランク ${q.rankUp.to} になった！` + q.rankUp.clothes.map(id => `\n「${C.byId(GameData.CLOTHES, id).name}」をもらった`).join(''));
+      if (q.rankUp) game.notes.push(`🎣 釣り人ランク ${q.rankUp.to} になった！` + q.rankUp.clothes.map(id => `\n「${C.byId(GameData.CLOTHES, id).name}」をもらった`).join('') + q.rankUp.areas.map(id => `\n${Wd.areas[id].name}エリアに行けるようになった！（地図からワープ）`).join(''));
     } else if (r.type === 'break') { app.say('ラインが切れた！ 巻きすぎ注意'); Sfx.fail(); }
     else if (r.type === 'slack') app.say('ラインがたるんで切れた！ もっと巻こう');
     else if (r.type === 'escape') { app.say('逃げられた…'); Sfx.fail(); }

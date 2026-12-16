@@ -92,7 +92,7 @@ for (const A of Object.values(W.interiors)) { assert(A.canStand(A.spawn.x, A.spa
 // ---- 掲示板の広告 ----
 const sad = C.newState();
 C.rollAd(sad, () => 0.1); assert(sad.ad && sad.ad.type === 'bigboat'); C.rollAd(sad, () => 0.9); assert(sad.ad === null);
-const kinds = new Set(), areas = new Set(); let ads = 0;
+sad.bonusExp = 99999; const kinds = new Set(), areas = new Set(); let ads = 0;
 for (let i = 0; i < 3000; i++) { C.rollAd(sad); if (sad.ad) { ads++; if (sad.ad.type === 'tourney') { kinds.add(sad.ad.kind); areas.add(sad.ad.area); assert(C.TOURNEY_AREAS.includes(sad.ad.area)); } } }
 assert(ads / 3000 > 0.33 && ads / 3000 < 0.47 && kinds.size === 2 && areas.size === 7, '広告の出方');
 
@@ -150,6 +150,11 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   w.bonusExp = 700; assert(C.anglerRank(w).rank >= 5 && Q.grantRankRewards(w).join() === 'cap_gold' && w.ownedClothes.includes('cap_gold') && Q.grantRankRewards(w).length === 0, 'ランク5でゴールドキャップ（一度だけ）');
   assert(Q.nextUnlock(C.newState()).rank === 5 && Q.titles(C.newState()).length === 0, '次のごほうび・称号');
   const full = C.newState(); D.FISH.filter(f => f.locs.includes('stream')).forEach(f => { full.book[f.id] = { count: 1, maxSize: 1 }; }); assert(Q.titles(full).includes('渓流マスター'), 'エリアの図鑑を埋めると称号');
+  // エリアはランク5ごとに1つ解放
+  const ar = C.newState(); assert(C.areaUnlocked(ar, 'sand') && !C.areaUnlocked(ar, 'harbor') && !C.areaUnlocked(ar, 'amazon'), '最初は砂浜だけ');
+  assert(new Set(Object.values(C.AREA_RANK)).size === 7 && Object.keys(C.AREA_RANK).length === 7 && Math.max(...Object.values(C.AREA_RANK)) === 30, '7エリアが別々のランクで解放');
+  ar.bonusExp = 700; assert(C.anglerRank(ar).rank >= 5 && C.areaUnlocked(ar, 'harbor') && !C.areaUnlocked(ar, 'stream'), 'ランク5で港');
+  for (let k = 0; k < 200; k++) { const t = C.newState(); t.day = k + 1; Q.ensure(t, rng); t.quests.forEach(q => { const locs = q.type === 'rarity' ? [q.loc] : D.FISH.find(f => f.id === q.fish).locs; assert(locs.some(l => C.areaUnlocked(t, l) || l === 'sandfar'), '行けないエリアの依頼は出さない'); }); C.rollAd(t, rng); assert(!t.ad || t.ad.type !== 'tourney' || C.areaUnlocked(t, t.ad.area), '行けないエリアの大会は出さない'); }
   console.log('依頼', Q.describe(Object.assign(C.newState(), { day: 1 }) && Q.rollQuests(C.newState(), rng)[0])); }
 
 // アタリの駆け引き（#7）: 寄る → つつく → 食う。食う間にあわせると掛かる。早い・遅いと逃げる

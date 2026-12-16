@@ -85,6 +85,10 @@
   const BIKE_PRICE = 500;
   function buyBike(s) { if (s.ownedBike || s.coins < BIKE_PRICE) return false; s.coins -= BIKE_PRICE; s.ownedBike = true; return true; }
   const RANK_REQ = { epic: 10, legendary: 20 };
+  // エリアは釣り人ランクが上がるごとに1つずつ解放（5ランクにつき1つ）。最初は砂浜（ホテルのあるエリア）
+  const AREA_RANK = { sand: 1, harbor: 5, stream: 10, biglake: 15, rocks: 20, tropical: 25, amazon: 30 };
+  const areaRank = id => AREA_RANK[id] || 1;
+  const areaUnlocked = (s, id) => anglerRank(s).rank >= areaRank(id);
   function buy(s, kind, id) {
     const item = byId(kind === 'rod' ? D.RODS : kind === 'reel' ? D.REELS : D.BAITS, id);
     const owned = kind === 'rod' ? s.ownedRods : kind === 'reel' ? s.ownedReels : s.ownedBaits;
@@ -115,9 +119,10 @@
   // ホテルの掲示板: 時間帯が変わるたびに、ときどき大型ボート釣りの広告が出る
   const AD_CHANCE = 0.4, BIGBOAT_FEE = 300, TOURNEY_AREAS = ['stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
   function rollAd(s, rng = Math.random) {
+    const open = TOURNEY_AREAS.filter(a => areaUnlocked(s, a));   // 行けないエリアの大会は出さない
     if (rng() >= AD_CHANCE) { s.ad = null; return; }
     s.ad = rng() < 0.4 ? { type: 'bigboat' }
-      : { type: 'tourney', kind: rng() < 0.5 ? 'size' : 'count', area: TOURNEY_AREAS[Math.floor(rng() * TOURNEY_AREAS.length)] };
+      : { type: 'tourney', kind: rng() < 0.5 ? 'size' : 'count', area: open[Math.floor(rng() * open.length)] };
   }
   function tick(s, dt, rng = Math.random) {
     s.clock += dt * 24 / DAY_SECONDS;
@@ -143,6 +148,6 @@
   }
 
   root.GameCore = { anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
-    hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
+    AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);
