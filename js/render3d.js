@@ -723,15 +723,15 @@
       const hand = part(new THREE.SphereGeometry(0.05, 10, 8), skin, { mat: { emissive: 0x5a3a28 } }); hand.position.y = -0.48; hand.scale.set(0.9, 1.1, 0.8); a.add(hand); return a; };
     P.armL = mkArm(-0.2); P.armR = mkArm(0.2);
     // --- 竿とリール（右手）---
-    const rod = new THREE.Group(); rod.position.set(0.2, 0.16, 0.42); body.add(rod); P.rod = rod;
+    const rod = new THREE.Group(); rod.position.set(0.12, 0.18, 0.32); body.add(rod); P.rod = rod;   // 左手（+x 側。モデルは +z を向くので armR が左腕）で持つ
     const grip = part(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8), 0x2b2b3a); grip.rotation.x = Math.PI / 2; grip.position.z = 0.02; rod.add(grip);
     const cork = part(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 8), 0xc9a06a, { outline: false }); cork.rotation.x = Math.PI / 2; cork.position.z = -0.08; rod.add(cork);
     const reel = new THREE.Group(); reel.position.set(0, -0.065, 0.1); rod.add(reel);
     const rb = part(new THREE.CylinderGeometry(0.055, 0.055, 0.085, 16), reelD.color); rb.rotation.z = Math.PI / 2; reel.add(rb);
     const spool = part(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 16), 0xe8727a, { outline: false }); spool.rotation.x = Math.PI / 2; spool.position.z = 0.06; reel.add(spool);
-    const spin = new THREE.Group(); spin.position.set(0.07, 0, 0); reel.add(spin); P.spin = spin;
+    const spin = new THREE.Group(); spin.position.set(-0.07, 0, 0); reel.add(spin); P.spin = spin;   // ハンドルは右手側
     const arm = part(new THREE.BoxGeometry(0.018, 0.018, 0.13), 0x9aa4b0, { outline: false }); arm.position.z = 0.065; spin.add(arm);
-    const knob = part(new THREE.SphereGeometry(0.026, 8, 6), 0xff5a5a, { outline: false }); knob.position.set(0.02, 0, 0.13); spin.add(knob);
+    const knob = part(new THREE.SphereGeometry(0.026, 8, 6), 0xff5a5a, { outline: false }); knob.position.set(-0.02, 0, 0.13); spin.add(knob); P.knob = knob;
     const N = 7, len = 0.3; P.segs = []; let parent = rod, z = 0.2;
     for (let i = 0; i < N; i++) {
       const s = new THREE.Group(); s.position.z = z; parent.add(s);
@@ -982,7 +982,7 @@
   R3.viewNext = (yaw, pitch) => { cam.pending = { yaw, pitch }; };
   R3.orbit = (dyaw, dpitch) => { cam.yaw += dyaw; cam.pitch = Math.min(1.3, Math.max(-0.08, cam.pitch + (dpitch || 0))); };
 
-  const tmp = new V3(), tipPos = new V3(), lurePos = new V3(), camTarget = new V3(), lookAt = new V3();
+  const tmp = new V3(), knobPos = new V3(), tipPos = new V3(), lurePos = new V3(), camTarget = new V3(), lookAt = new V3();
 
   function showArea(area, game) {
     if (curArea && areaViews[curArea.id]) scene.remove(areaViews[curArea.id].group);
@@ -1093,6 +1093,12 @@
       const tr = fx.trophy; tr.visible = true; tr.position.set(0, P.hip + hop + 1.57 * up - 0.3, 0.12); tr.rotation.z = Math.sin(t * 9) * 0.12; tr.userData.tail.rotation.y = Math.sin(t * 16) * 0.5;
       tr.userData.stars.forEach(s => { const d = s.userData, a = d.a + t * d.sp; s.position.set(Math.cos(a) * d.r, d.y + Math.sin(t * 3 + d.a) * 0.1, Math.sin(a) * d.r * 0.4); s.scale.setScalar((0.16 + Math.sin(t * 8 + d.a * 3) * 0.06) * Math.min(1, k * 2)); });
     } else { if (fx.trophy) fx.trophy.visible = false; P.armL.rotation.z = P.armR.rotation.z = 0; P.head.rotation.x = 0; }
+    // 左手（armR）でロッドを持ち、釣り中は右手（armL）がリールのハンドルのノブを追って巻く（腕をノブの方へ向ける）
+    if (!so && P.rod.visible && !game.riding) {
+      P.armR.rotation.z = -0.18;
+      if (fishing) { P.root.updateMatrixWorld(true); const k = P.body.worldToLocal(P.knob.getWorldPosition(knobPos)).sub(P.armL.position).normalize();
+        P.armL.rotation.z = Math.asin(k.x); P.armL.rotation.x = Math.atan2(-k.z, -k.y); }
+    }
     P.root.updateMatrixWorld(true); P.tip.getWorldPosition(tipPos);
 
     { const bt = root.GameData.BAITS.find(b => b.id === state.bait); if (bt && bt.hex && fx.lureHex !== bt.hex) { fx.lureHex = bt.hex; fx.lure.children[0].children[0].material.color.set(bt.hex); } }
