@@ -177,6 +177,53 @@
     const smile = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 4, 10, Math.PI), new THREE.MeshBasicMaterial({ color: 0x8a3b3b })); smile.rotation.z = Math.PI; smile.position.set(0, 1.2, 0.26); g.add(smile);
     return g;
   }
+  // 豪華なカーペット（ベルベット調の深い色＋金の編み込みのふち＋内側に金の点線、角は丸い）。
+  // area.props の 'carpet'（長方形）を1枚の床テクスチャに描く。隣り合う長方形は継ぎ目なしの1枚につながる
+  function buildCarpet(group, area, W, H) {
+    const list = area.props.filter(p => p.type === 'carpet'); if (!list.length) return;
+    const PX = 64, cv = document.createElement('canvas'); cv.width = W * PX; cv.height = H * PX; const x = cv.getContext('2d');
+    const base = new THREE.Color(list[0].color), css = c => '#' + c.getHexString();
+    const B = 0.2, D = 0.33, RAD = 0.38, E = 1e-6;   // ふちの幅・点線の位置・角の丸み（タイル単位）
+    const span = (R, sd) => sd === 'l' || sd === 'r' ? [R.r, R.r + R.h] : [R.c, R.c + R.w];
+    // その辺のうち、ほかの長方形とくっついている区間
+    const cover = (R, sd) => list.filter(S => S !== R && (sd === 'l' ? Math.abs(S.c + S.w - R.c) < E : sd === 'r' ? Math.abs(S.c - R.c - R.w) < E : sd === 't' ? Math.abs(S.r + S.h - R.r) < E : Math.abs(S.r - R.r - R.h) < E))
+      .map(S => { const a = span(S, sd), b = span(R, sd); return [Math.max(a[0], b[0]), Math.min(a[1], b[1])]; }).filter(i => i[1] - i[0] > E);
+    const full = (R, sd) => { const sp = span(R, sd); return cover(R, sd).some(i => i[0] <= sp[0] + E && i[1] >= sp[1] - E); };
+    const box = (R, d, e) => { const j = { l: full(R, 'l'), r: full(R, 'r'), t: full(R, 't'), b: full(R, 'b') };
+      return { x0: R.c + (j.l ? -e : d), x1: R.c + R.w - (j.r ? -e : d), z0: R.r + (j.t ? -e : d), z1: R.r + R.h - (j.b ? -e : d), j }; };
+    const path = (b, rad) => { const r = [b.j.t || b.j.l, b.j.t || b.j.r, b.j.b || b.j.r, b.j.b || b.j.l].map(sq => sq ? 0 : rad * PX);
+      if (x.roundRect) x.roundRect(b.x0 * PX, b.z0 * PX, (b.x1 - b.x0) * PX, (b.z1 - b.z0) * PX, r); else x.rect(b.x0 * PX, b.z0 * PX, (b.x1 - b.x0) * PX, (b.z1 - b.z0) * PX); };
+    const fillAll = (d, e, rad, style) => { x.beginPath(); list.forEach(R => path(box(R, d, e), rad)); x.fillStyle = style; x.fill(); };
+    // 金の編み込み模様
+    const braid = (() => { const t = document.createElement('canvas'); t.width = t.height = 16; const g = t.getContext('2d');
+      g.fillStyle = '#c9962e'; g.fillRect(0, 0, 16, 16); g.strokeStyle = '#7a5414'; g.lineWidth = 3; for (let i = -16; i < 32; i += 8) { g.beginPath(); g.moveTo(i, 16); g.lineTo(i + 16, 0); g.stroke(); }
+      g.strokeStyle = '#f6d77a'; g.lineWidth = 1.5; for (let i = -14; i < 32; i += 8) { g.beginPath(); g.moveTo(i, 16); g.lineTo(i + 16, 0); g.stroke(); } return x.createPattern(t, 'repeat'); })();
+    fillAll(-0.05, 0, RAD + 0.05, 'rgba(0,0,0,0.28)');                    // 床に落ちる影
+    fillAll(0, 0, RAD, braid);                                             // 金のふち
+    fillAll(B - 0.035, B, RAD - B + 0.035, css(base.clone().multiplyScalar(0.35)));   // ふちと布のあいだの暗い線
+    // ベルベットの布地（毛並みの粒・ゆるい光沢・ふち寄りの陰）
+    x.save(); x.beginPath(); list.forEach(R => path(box(R, B, B), RAD - B)); x.clip();
+    x.fillStyle = css(base); x.fillRect(0, 0, cv.width, cv.height);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < W * H * 260; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,220,220,0.05)'; x.fillRect(rnd() * cv.width, rnd() * cv.height, 1 + rnd() * 3, 1 + rnd() * 3); }
+    const sh = x.createLinearGradient(0, 0, cv.width, cv.height); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.45, 'rgba(255,240,240,0.10)'); sh.addColorStop(0.55, 'rgba(255,240,240,0.10)'); sh.addColorStop(1, 'rgba(0,0,0,0.10)');
+    x.fillStyle = sh; x.fillRect(0, 0, cv.width, cv.height);
+    x.restore();
+    // 内側の金の点線（つながっている所では切らずに続ける）
+    x.strokeStyle = '#e8bf52'; x.lineWidth = 3; x.setLineDash([7, 5]); x.lineCap = 'round';
+    list.forEach(R => ['l', 'r', 't', 'b'].forEach(sd => {
+      if (full(R, sd)) return;
+      const vert = sd === 'l' || sd === 'r', [a0, a1] = span(R, vert ? 'l' : 't'), ends = vert ? ['t', 'b'] : ['l', 'r'];
+      const s0 = a0 + (full(R, ends[0]) ? -D : D), s1 = a1 - (full(R, ends[1]) ? -D : D);
+      const pos = sd === 'l' ? R.c + D : sd === 'r' ? R.c + R.w - D : sd === 't' ? R.r + D : R.r + R.h - D;
+      let segs = [[s0, s1]];
+      cover(R, sd).forEach(([c0, c1]) => { const k0 = c0 + D, k1 = c1 - D; segs = segs.flatMap(([u, v]) => [[u, Math.min(v, k0)], [Math.max(u, k1), v]]).filter(([u, v]) => v - u > E); });
+      segs.forEach(([u, v]) => { x.beginPath(); if (vert) { x.moveTo(pos * PX, u * PX); x.lineTo(pos * PX, v * PX); } else { x.moveTo(u * PX, pos * PX); x.lineTo(v * PX, pos * PX); } x.stroke(); });
+    }));
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), toon(0xffffff, { map: tex, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(W / 2, 0.02, H / 2); m.renderOrder = 1; group.add(m);
+  }
   function buildInterior(area) {
     const W = area.W, H = area.H, group = new THREE.Group(), th2 = area.theme;
     // 床
@@ -243,11 +290,8 @@
           const arrow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(128, 128, (x, w, h) => {
             x.fillStyle = '#3aa76d'; x.beginPath(); x.moveTo(64, 118); x.lineTo(14, 62); x.lineTo(44, 62); x.lineTo(44, 10); x.lineTo(84, 10); x.lineTo(84, 62); x.lineTo(114, 62); x.closePath(); x.fill();
             x.strokeStyle = '#fff'; x.lineWidth = 6; x.stroke(); }) }));
-          arrow.rotation.x = -Math.PI / 2; add(arrow, (x0 + x1) / 2, 0.03, z - 1.1);
-          add(new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.03, 0.6), toon(0x8a6bd0)), (x0 + x1) / 2, 0.015, z - 0.35); break; }
+          arrow.rotation.x = -Math.PI / 2; add(arrow, (x0 + x1) / 2, 0.03, z - 1.1); break; }
         // 通り道のカーペット（ふちは金色。重なった所でふちが上に出ないよう、中身を少し高くする）
-        case 'carpet': add(new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.02, p.h), toon(0xf2c94c)), cx, 0.016, cz);
-          add(new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.2, 0.02, p.h - 0.2), toon(p.color)), cx, 0.022, cz); break;
         case 'sign': { const s = signText(p.text, p.color || th2.accent, Math.max(1.6, p.w)); s.position.set(cx, 2.45, cz); group.add(s); break; }
         case 'mat': add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.03, 0.7), toon(0x8a6bd0)), cx, 0.015, cz + 0.2); break;
         case 'window': { add(new THREE.Mesh(new THREE.BoxGeometry(p.w * 0.85, 1.0, 0.05), toon(0xffffff)), cx, 1.55, 1.01); add(new THREE.Mesh(new THREE.PlaneGeometry(p.w * 0.75, 0.88), new THREE.MeshBasicMaterial({ color: 0xbfe9ff })), cx, 1.55, 1.04);
@@ -284,6 +328,7 @@
         case 'bikestand': { const b = buildBike(); b.position.set(cx, 0, cz); b.rotation.y = 0.6; group.add(b); const s = signText('バイク 500', '#f2b84b', 1.6); s.position.set(cx, 1.4, cz + 0.3); group.add(s); break; }
       }
     });
+    buildCarpet(group, area, W, H);
     const water = new THREE.Object3D(); water.userData.waves = [];
     return { group, board, wps: [], water, interior: true };
   }

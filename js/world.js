@@ -205,7 +205,7 @@
   lobby.prop('window', 5, 0, 2, 1, { walk: true }); lobby.prop('window', 9, 0, 2, 1, { walk: true });
   // 出口のドアと、ドア→フロント・ドア→階段（自分の部屋）のカーペット（walk: true は上を歩ける）
   lobby.prop('door', 6.7, 10, 1.6, 1, { walk: true, label: 'でぐち' });
-  lobby.prop('carpet', 7, 3, 1, 7, { walk: true, color: 0xd94f5c }); lobby.prop('carpet', 1, 4, 6, 1, { walk: true, color: 0xd94f5c });
+  lobby.prop('carpet', 5, 3, 5, 7, { walk: true, color: 0x8e1b2a }); lobby.prop('carpet', 1, 4, 4, 3, { walk: true, color: 0x8e1b2a });   // 隣り合う長方形は1枚のカーペットとしてつながって描かれる
   lobby.prop('sign', 1, 3.6, 2, 1, { walk: true, text: '2F 自分の部屋', color: '#4aa3df' });
   lobby.spawn = { x: 7.5 * T, y: 8.6 * T };
   lobby.counter = { x: 7.5 * T, y: 3.8 * T }; lobby.bulletin = { c: 12, r: 1 };
@@ -213,10 +213,10 @@
   // 自分の部屋（ベッドで休む・クローゼットで着がえ）
   const room = makeRoom('room', '自分の部屋', 10, 8, { theme: { floor: '#d9b48a', wall: '#dff0ff', accent: '#4aa3df' } });
   room.prop('bed', 1, 1, 2, 3); room.prop('closet', 7, 1, 2, 1, { label: 'クローゼット' }); room.prop('desk', 4, 1, 2, 1); room.prop('chair', 4, 2, 1, 1, { walk: true });
-  room.prop('plant', 8, 6); room.prop('rug', 1, 4, 2, 2, { walk: true, color: 0x7cc8f6 });
+  room.prop('plant', 8, 6);
   // ドア（ロビーへ）と、ドア→ベッド・クローゼットのカーペット
   room.prop('door', 4.2, 7, 1.6, 1, { walk: true, label: 'ロビーへ' });
-  room.prop('carpet', 4.5, 3, 1, 4, { walk: true, color: 0x4aa3df }); room.prop('carpet', 3, 2, 6, 1, { walk: true, color: 0x4aa3df }); room.prop('window', 4, 0, 2, 1, { walk: true }); room.prop('lamp', 3, 1);
+  room.prop('carpet', 3, 2, 5, 5, { walk: true, color: 0x1f3a6b }); room.prop('window', 4, 0, 2, 1, { walk: true }); room.prop('lamp', 3, 1);
   room.spawn = { x: 5 * T, y: 5.6 * T };
   room.spot('bed', 'ベッドで休む（朝まで）', 3.6, 2.6); room.spot('closet', 'クローゼット（着がえ）', 8, 2.6); room.spot('door', 'ロビーへ（1階）', 5, 6.6, { to: 'hotel_in', tx: 2.2 * T, ty: 5 * T });
   // 釣具屋の中（実際の釣具店風: 竿のラック、ルアーの壁、餌の冷蔵庫、ウェアのコーナー、レジ）
@@ -227,7 +227,7 @@
   shopIn.prop('clothrack', 11, 9, 3, 1); shopIn.prop('bikestand', 1, 8, 2, 2); shopIn.prop('window', 4, 0, 1, 1, { walk: true }); shopIn.prop('window', 11, 0, 2, 1, { walk: true });
   // 出口のドアと、ドア→レジのカーペット
   shopIn.prop('door', 6.7, 10, 1.6, 1, { walk: true, label: 'でぐち' });
-  shopIn.prop('carpet', 7, 4, 1, 6, { walk: true, color: 0x3d8fd1 }); shopIn.prop('carpet', 8, 4, 5, 1, { walk: true, color: 0x3d8fd1 });
+  shopIn.prop('carpet', 7, 4, 1, 6, { walk: true, color: 0x1f5a3a }); shopIn.prop('carpet', 8, 4, 5, 1, { walk: true, color: 0x1f5a3a });
   shopIn.spawn = { x: 7.5 * T, y: 8.6 * T };
   shopIn.shopCounter = { x: 12.5 * T, y: 4.9 * T };
   shopIn.spot('exit', '外に出る', 7.5, 9.5);
