@@ -158,8 +158,8 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
   assert(Q.onCatch(u, aji, 40, 'harbor').done.length === 0 && u.coins === 170, '達成した依頼は二度もらえない');
   // ランクで買える道具
   const kohaku = D.RODS.find(r => r.id === 'kohaku'), ryujin = D.RODS.find(r => r.id === 'ryujin'), v = C.newState(); v.coins = 9999999;
-  assert(!C.buy(v, 'rod', 'kohaku') && v.coins === 9999999, 'ランク不足ではエピックの竿が買えない'); v.bonusExp = 2400; v.worldRank = 12; assert(C.anglerRank(v).rank >= 10 && Q.rankReq(kohaku) === 10 && C.buy(v, 'rod', 'kohaku'), 'ランク10で買える');
-  assert(!C.buy(v, 'rod', 'ryujin') && Q.rankReq(ryujin) === 20, '伝説はランク20から'); v.bonusExp = 9000; v.worldRank = 12; assert(C.anglerRank(v).rank >= 20 && C.buy(v, 'rod', 'ryujin'), 'ランク20で買える');
+  assert(!C.buy(v, 'rod', 'kohaku') && v.coins === 9999999, 'ランク不足ではエピックの竿が買えない'); v.bonusExp = 2400; v.worldRank = 12; assert(C.anglerRank(v).rank >= 10 && C.rankReq(kohaku) === 10 && C.buy(v, 'rod', 'kohaku'), 'ランク10で買える');
+  assert(!C.buy(v, 'rod', 'ryujin') && C.rankReq(ryujin) === 20, '伝説はランク20から'); v.bonusExp = 9000; v.worldRank = 12; assert(C.anglerRank(v).rank >= 20 && C.buy(v, 'rod', 'ryujin'), 'ランク20で買える');
   // 限定の服
   const w = C.newState(); assert(Q.grantRankRewards(w).length === 0 && !C.buyCloth(Object.assign(w, { coins: 9999 }), 'cap_gold'), 'ランク不足ではもらえず、買うこともできない');
   w.bonusExp = 700; w.worldRank = 12; assert(C.anglerRank(w).rank >= 5 && Q.grantRankRewards(w).join() === 'cap_gold' && w.ownedClothes.includes('cap_gold') && Q.grantRankRewards(w).length === 0, 'ランク5でゴールドキャップ（一度だけ）');
@@ -192,7 +192,10 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
   o = Q.onCatch(s, fish, ex.minSize, ex.loc); assert(o.exam && s.worldRank === 2 && !s.exam && C.anglerRank(s).rank >= 6, '合格で世界ランク+1、釣り人ランクが先へ進む');
   assert(o.rankUp && o.rankUp.to >= 6, '合格のあとランクアップの知らせ');
   // 日がかわると時間切れ。経験値はそのままで、もう一度受けられる
-  const u = C.newState(); u.bonusExp = 5000; Q.ensure(u, rng); Q.startExam(u, rng); u.day++; Q.ensure(u, rng); assert(!u.exam && u.examNote && Q.examWaiting(u), '時間切れ→もう一度受けられる');
+  const u = C.newState(); u.bonusExp = 5000; Q.ensure(u, rng); Q.startExam(u, rng); u.day++; Q.ensure(u, rng); assert(u.exam && !u.examNote, '受けた次の日もまだ受験中'); u.day++; Q.ensure(u, rng); assert(!u.exam && u.examNote && Q.examWaiting(u), '時間切れ→もう一度受けられる');
+  // #16: 陸は夜に釣れないので、試験と依頼のヒントの時間は夜にならない
+  for (let w = 1; w <= 6; w++) for (let k = 0; k < 60; k++) { const t = C.newState(); t.worldRank = w; t.bonusExp = 40000; t.day = k + 1; const e = Q.startExam(t, rng); assert(!e || e.hint.time !== '夜', '試験のヒントが夜 ' + JSON.stringify(e));
+    Q.rollQuests(t, rng).forEach(q => assert(!q.hint || q.hint.time !== '夜', '依頼のヒントが夜 ' + JSON.stringify(q))); }
   // 古いセーブ（worldRank なし）は、いまのランクまで試験なしで
   assert(Math.ceil(C.anglerRank(Object.assign(C.newState(), { worldRank: 12, bonusExp: 2400 })).rank / 5) === 2, '古いセーブの世界ランクの計算（10→2）'); }
 
@@ -242,6 +245,7 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
   const toKind = (fs, kind) => { for (let i = 0; i < 4000 && fs.peck !== kind; i++) F.update(fs, st, 0.0, 0.02, rng); };
   const nib = () => { const fs = mkfs(); for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, st, 0.6, 0.02, rng); return fs; };
   let fs = nib(); assert(fs.phase === 'retrieve' && fs.nibble && fs.peck === 'near', 'アタリはまず魚影が寄るだけ（まだ掛からない）');
+  assert(fs.msg === '魚影が餌に寄ってきた…', '餌のときは「餌に寄ってきた」');
   assert(F.strike(fs, rng) === 'early' && !fs.nibble && fs.phase === 'retrieve', '寄っている最中のあわせは早すぎ');
   const cool = fs.coolT; assert(cool > 0, '逃げた直後はしばらくアタリが来ない');
   fs = nib(); toKind(fs, 'tap'); assert(fs.peck === 'tap' && F.strike(fs, rng) === 'early', 'つつきの最中のあわせも早すぎ');
@@ -272,17 +276,20 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
 // 「暴れたら巻くのをやめる」だけでは、少し良い道具でも伝説は釣れない（#10）
 { const fishL = D.FISH.filter(f => f.rarity === 'legendary')[Math.floor(D.FISH.filter(f => f.rarity === 'legendary').length / 2)], fishE = D.FISH.filter(f => f.rarity === 'epic')[3];
   const GEAR = [['keiryu', 'basic'], ['iso', 'hispeed'], ['carbon', 'smooth'], ['kohaku', 'gouriki'], ['ryujin', 'exist']];
-  const stopper = (fish, g, n) => { let won = 0;   // 気づくのに0.47秒かかる人が、暴れたら離し、落ち着いたら巻く
+  const stopper = (fish, g, n, fast) => { let won = 0;   // 気づくのに0.47秒かかる人が、暴れたら離し（fast なら R=1.2回転/秒）、落ち着いたら巻く（fast なら Shift+R=2.4回転/秒）
     for (let k = 0; k < n; k++) { const rod = D.RODS.find(r => r.id === GEAR[g][0]), reel = D.REELS.find(r => r.id === GEAR[g][1]), hard = F.grip({ fish, rod, reel });
       const fs = { phase: 'fight', rod, reel, fish, size: fish.size[0] + (fish.size[1] - fish.size[0]) * 0.7, fishDist: 6, maxDist: 6 + 3 * (1 - F.TUNE.escape * hard), tension: 0.5, danger: 0, mode: 'calm', modeT: 2 }, hist = [];
       let seed = k * 977 + g + 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 3000 && fs.phase === 'fight'; i++) { hist.push(fs.mode); const seen = hist[Math.max(0, hist.length - 15)]; F.update(fs, {}, (seen === 'run' ? 0 : 0.8) * F.vmax(rod) * (1 + reel.drag), 1 / 30, rng); }
+      for (let i = 0; i < 3000 && fs.phase === 'fight'; i++) { hist.push(fs.mode); const seen = hist[Math.max(0, hist.length - 15)]; F.update(fs, {}, fast ? (seen === 'run' ? 1.2 : 2.4) : (seen === 'run' ? 0 : 0.8) * F.vmax(rod) * (1 + reel.drag), 1 / 30, rng); }
       if (fs.result && fs.result.type === 'caught') won++; } return won / n; };
   const L = GEAR.map((_, g) => stopper(fishL, g, 60)), E = GEAR.map((_, g) => stopper(fishE, g, 60));
   console.log('暴れたら止める（伝説）', L.join(' '), '（エピック）', E.join(' '));
   assert(L[0] <= 0.05, '最初の道具で伝説は釣れない ' + L[0]); assert(L[1] <= 0.3, 'アンコモンの道具で伝説は3割以下 ' + L[1]);
   assert(L[1] < L[2] && L[2] <= 0.85 && L[3] >= 0.9 && L[4] >= 0.9, '道具が良いほど釣れる ' + L);
-  assert(E[0] <= 0.4 && E[1] < 1, 'エピックも待つだけでは確実に釣れない ' + E); }
+  assert(E[0] <= 0.4 && E[1] < 1, 'エピックも待つだけでは確実に釣れない ' + E);
+  // #13: 落ち着いている間に Shift+R で速巻きしても、レア以下の道具で伝説は確実には釣れない
+  const FL = GEAR.map((_, g) => stopper(fishL, g, 60, true)); console.log('落ち着いたら速巻き（伝説）', FL.join(' '));
+  assert(FL[0] === 0 && FL[1] === 0 && FL[2] <= 0.6, 'Shift+R でもレア以下の道具で伝説は確実には釣れない ' + FL); }
 
 // ---- プレイヤーの状態（歩きモーションが釣り中に残らない）----
 {
@@ -444,3 +451,54 @@ console.log('ALL OK');
   assert.deepStrictEqual(unknown, [], 'SPEC ids exist');
   console.log('fish art', D.FISH.length, 'OK');
 }
+
+// #21: 一日のふり返りと明日の天気予報
+{ const Q = require('./js/quest.js'), s = C.newState(); let seed = 11; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const aji = D.FISH.find(f => f.id === 'aji');
+  C.recordCatch(s, aji, 20); C.recordCatch(s, aji, 25); C.recordCatch(s, aji, 22);
+  assert(s.today.count === 3 && s.today.newFish.join() === 'aji' && s.today.records.length === 1 && s.today.records[0].size === 25, '今日の数・新しい魚・自己ベスト');
+  const sold = C.sellAll(s).total; assert(s.today.coins === sold && sold > 0, '今日稼いだコイン');
+  for (let d = 0; d < 30; d++) { const w = C.forecast(s, rng); assert(C.forecast(s, rng) === w, '予報は一度決まったら変わらない'); C.sleep(s, rng); assert(s.weather === w && s.nextWeather, 'sleep のあとの朝の天気が予報どおり'); }
+  assert(s.today.count === 0 && s.today.coins === 0 && !s.today.newFish.length, '今日の数は sleep で0に戻る');
+  ['sunny', 'cloudy', 'rainy'].forEach(w => Q.forecastFish(s, w).forEach(x => assert(x.fish.weather.includes(w) && x.fish.locs.includes(x.loc) && C.areaUnlocked(s, x.loc), '予報の魚はその天気で行ける場所に ' + x.fish.id)));
+  console.log('ok 一日のふり返りと天気予報'); }
+
+// #19: 時合い
+{ const s = C.newState(); s.clock = 10; s.time = 'morning';
+  assert(C.jiaiTick(s, 0.1, () => 0) === 'start' && !s.jiai, '昼は起きることがある（場所は呼ぶ側が決める）');
+  assert(C.jiaiTick(s, 0.1, () => 0.999) === null, 'めったには起きない');
+  s.time = 'night'; assert(C.jiaiTick(s, 0.1, () => 0) === null, '夜は起きない'); s.time = 'noon';
+  s.event = { area: 'sand' }; assert(C.jiaiTick(s, 0.1, () => 0) === null, '大会中は起きない'); s.event = null;
+  C.startJiai(s, 'sand', 320, 320); const T = W.T;
+  assert(C.inJiai(s, 'sand', 320 + (C.JIAI.radius - 0.5) * T, 320, T) && !C.inJiai(s, 'sand', 320 + (C.JIAI.radius + 0.5) * T, 320, T) && !C.inJiai(s, 'harbor', 320, 320, T), '効くのは近くだけ');
+  assert(C.jiaiTick(s, 0.1, () => 0) === null && s.jiai, '続いている間は新しく起きない');
+  s.clock = s.jiai.until; assert(C.jiaiTick(s, 0.1) === 'end' && !s.jiai, '時間が来たら消える');
+  // 仕掛けが時合いの近くにあると、アタリが早い
+  const bites = jiai => { let n = 0; for (let k = 0; k < 400; k++) { const fs = F.create(); F.begin(fs, s, 20); fs.jiai = jiai; let seed = k * 7919 + 123457; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 3 && !fs.nibble; i++) F.update(fs, s, 0, 1 / 30, rng); if (fs.nibble) n++; } return n; };
+  const b0 = bites(false), b1 = bites(true); assert(b1 > b0 * 2.5, '時合いではアタリが早い ' + b0 + ' → ' + b1);
+  const fi = D.FISH.find(f => f.id === 'aji'), avg = up => { let seed = 7, a = 0; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 2000; i++) a += C.rollSize(fi, rng, up); return a / 2000; };
+  assert(avg(C.JIAI.up) > avg(0) && avg(C.JIAI.up) <= fi.size[1], '時合いは大きいのが出やすい');
+  const t = C.newState(); C.startJiai(t, 'sand', 0, 0); C.sleep(t); assert(!t.jiai, '眠ると時合いは終わる');
+  console.log('ok 時合い', b0, b1); }
+
+// #20: エリアの主
+{ const Q = require('./js/quest.js'), s = C.newState(); s.worldRank = 12; s.bonusExp = 40000;
+  let seed = 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const n = D.NUSHI.list.find(x => x.id === 'harbor'), bait = D.BAITS.find(b => b.family === n.bait).id;
+  const count = st => { let k = 0; for (let i = 0; i < 3000; i++) if (C.rollFish(st, rng).nushi) k++; return k; };
+  D.NUSHI.list.forEach(x => { const f = D.FISH.find(y => y.id === x.base); assert(f && f.locs.includes(x.loc) && x.time !== 'night' && D.BAITS.some(b => b.family === x.bait), '主のデータ ' + x.id); });
+  Object.assign(s, { location: n.loc, time: n.time, weather: n.weather, bait });
+  const hit = count(s); assert(hit > 3000 * D.NUSHI.chance * 0.7 && hit < 3000 * D.NUSHI.chance * 1.3, '条件がそろうと出ることがある ' + hit);
+  [['weather', 'sunny'], ['time', 'noon'], ['bait', 'mimizu'], ['location', 'sand']].forEach(([k, v]) => { const t = Object.assign({}, s, { [k]: v }); assert(count(t) === 0, '条件がそろわないと主は出ない: ' + k); });
+  const nf = C.nushiFish(n); assert(nf.id === n.base && nf.rarity === 'legendary' && nf.name === n.name && nf.price > D.FISH.find(f => f.id === n.base).price, '主はもとの魚として図鑑に入り、名前・値段は主のもの');
+  // ファイト: 最初の2回は いちばん強く・長く暴れる
+  const fs = { phase: 'fight', rod: D.RODS[0], reel: D.REELS[0], fish: nf, size: nf.size[0], fishDist: 50, maxDist: 99, tension: 0.5, danger: 0, mode: 'calm', modeT: 0.01 }; const runs = [];
+  for (let i = 0; i < 3000 && runs.length < 3; i++) { const was = fs.mode; F.update(fs, s, 0.3, 1 / 30, rng); fs.danger = 0; if (was === 'calm' && fs.mode === 'run') runs.push({ b: fs.burst, t: fs.modeT }); }
+  assert(runs.length === 3 && runs[0].b === 1 && runs[1].b === 1 && fs.bigRuns === F.TUNE.nushiRuns, '主は2回大きく暴れる ' + JSON.stringify(runs));
+  // うわさ: ランクが上がるごとにヒントが増える。釣ったら記録・称号・もう出ない
+  const r0 = C.newState(); r0.bonusExp = 0; const h = st => (Q.nushiRumors(st).find(r => r.nushi.id === 'sand') || { hints: [] }).hints.length;
+  const r1 = C.newState(); r1.worldRank = 12; r1.bonusExp = 2000; assert(h(r0) <= h(r1) && h(r1) <= 3, 'ランクでヒントが増える ' + h(r0) + ' ' + h(r1));
+  const o = Q.onCatch(s, nf, 100, n.loc); assert(o.nushi === n && s.nushi.harbor.size === 100 && Q.titles(s).includes(n.title), '釣ると記録と称号');
+  assert(count(s) === 0 && !Q.nushiRumors(s).some(r => r.nushi === n), '1回釣ったらもう出ない・うわさも消える');
+  console.log('ok 主', hit); }

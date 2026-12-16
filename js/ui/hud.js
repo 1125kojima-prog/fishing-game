@@ -11,7 +11,7 @@
     function banner(t, ms) { const b = $('banner'); b.textContent = t; b.hidden = false; setTimeout(() => { b.hidden = true; }, ms); }
     const tickMsg = dt => { msgTimer -= dt; };
     // 画面を覆うウィンドウが開いている間はゲームを止める
-    const paused = () => ['bag-overlay', 'menu', 'map-overlay', 'banner', 'sell-overlay', 'bulletin-overlay', 'results-overlay', 'vend-overlay'].some(id => !$(id).hidden);
+    const paused = () => ['bag-overlay', 'menu', 'map-overlay', 'banner', 'sell-overlay', 'bulletin-overlay', 'results-overlay', 'vend-overlay', 'day-overlay'].some(id => !$(id).hidden);
 
     function renderHud() {
       const state = app.state, p = C.progress(state);

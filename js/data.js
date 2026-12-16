@@ -10,30 +10,30 @@
     { id: 'sand',     name: '砂浜',       desc: '日本の海岸。砂浜から海へ投げて釣る。', minPower: 2 },
     { id: 'amazon',   name: 'アマゾン川', desc: '密林を流れる南米の大河。',   minPower: 3 },
     { id: 'tropical', name: 'ビーチ',     desc: '南国リゾートの透き通る海。', minPower: 3 },
-    { id: 'sandfar',  name: '遠投',       desc: '砂浜から思い切り遠投して届く沖。強い竿が必要。', minPower: 3 },
+    { id: 'sandfar',  name: '遠投',       desc: '砂浜から思い切り遠投して届く沖。強いロッドが必要。', minPower: 3 },
     { id: 'offshore', name: '沖合',       desc: '大型ボートで出る外洋（ホテルの掲示板の広告から）。', minPower: 4 },
   ];
 
   const RODS = [
-    // rarity は魚と同じ5段階。color は3Dモデルの竿の色。名前は実在の製品名（各社の商標。性能はゲーム用の設定）
-    { id: 'keiryu',   name: 'ダイワ 渓流X',            power: 1, price: 0,    rarity: 'common',    color: 0x3a3a52, desc: '軽くて繊細な、渓流向けののべ竿。' },
-    { id: 'lure',     name: 'シマノ ゾディアス',        power: 2, price: 300,  rarity: 'common',    color: 0x2b4a6a, desc: '扱いやすいルアーロッド。' },
-    { id: 'iso',      name: 'ダイワ 銀狼',              power: 3, price: 900,  rarity: 'uncommon',  color: 0x6a3a2a, desc: 'しなやかで粘る、磯・堤防向けの竿。' },
-    { id: 'carbon',   name: 'シマノ エクスプライド',    power: 4, price: 1800, rarity: 'rare',      color: 0x22252e, desc: '軽くて強い、本格派のルアーロッド。' },
-    { id: 'fune',     name: 'ダイワ 極鋭',              power: 5, price: 2500, rarity: 'rare',      color: 0x8a6a2a, desc: '大物に耐える、船釣り用の竿。' },
-    { id: 'kohaku',   name: 'ダイワ スティーズ',        power: 5, price: 5200, rarity: 'epic',      color: 0xd89a3a, desc: 'あこがれの高級ロッド。どんな引きにも粘る。' },
-    { id: 'ryujin',   name: 'シマノ ワールドシャウラ',  power: 6, price: 9800, rarity: 'legendary', color: 0x2fb8a8, desc: '世界の大物を狙う最高峰のロッド。主（ぬし）も寄せる。' },
+    // rarity は魚と同じ5段階。color は3Dモデルの竿の色。名前はゲームオリジナル（id はセーブに入っているので変えない）
+    { id: 'keiryu',   name: 'フローネ', power: 1, price: 0,    rarity: 'common',    color: 0x3a3a52, desc: '軽くて繊細な、渓流向けのロッド。' },
+    { id: 'lure',     name: 'ヴェリス', power: 2, price: 300,  rarity: 'common',    color: 0x2b4a6a, desc: '扱いやすいルアーロッド。' },
+    { id: 'iso',      name: 'ガルディオ', power: 3, price: 900,  rarity: 'uncommon',  color: 0x6a3a2a, desc: 'しなやかで粘る、磯・堤防向けのロッド。' },
+    { id: 'carbon',   name: 'シエルヴァ', power: 4, price: 1800, rarity: 'rare',      color: 0x22252e, desc: '軽くて強い、本格派のルアーロッド。' },
+    { id: 'fune',     name: 'プロフォンダ', power: 5, price: 2500, rarity: 'rare',      color: 0x8a6a2a, desc: '大物に耐える、船釣り用のロッド。' },
+    { id: 'kohaku',   name: 'アルヴェスタ', power: 5, price: 5200, rarity: 'epic',      color: 0xd89a3a, desc: 'あこがれの高級ロッド。どんな引きにも粘る。' },
+    { id: 'ryujin',   name: 'アステリオン', power: 6, price: 9800, rarity: 'legendary', color: 0x2fb8a8, desc: '世界の大物を狙う最高峰のロッド。主（ぬし）も寄せる。' },
   ];
 
   // リール: gear = 巻き取りの速さの倍率、drag = 糸が切れにくくなる度合い（0〜0.4）
   const REELS = [
-    // 名前は実在の製品名（各社の商標。性能はゲーム用の設定）
-    { id: 'basic',   name: 'シマノ セドナ',          gear: 1.0,  drag: 0,    price: 0,    rarity: 'common',    color: 0xd8dde6, desc: 'くせのない、はじめの1台。' },
-    { id: 'hispeed', name: 'ダイワ レブロス',        gear: 1.2,  drag: 0,    price: 450,  rarity: 'uncommon',  color: 0x3a7be0, desc: '1回転で多く巻ける。寄せるのが速い。' },
-    { id: 'smooth',  name: 'シマノ ツインパワー',    gear: 1.1,  drag: 0.15, price: 1300, rarity: 'rare',      color: 0x3ac08a, desc: '糸が出るのがなめらかで、切れにくい。' },
-    { id: 'gouriki', name: 'ダイワ セルテート',      gear: 1.0,  drag: 0.3,  price: 3600, rarity: 'epic',      color: 0x8a5ad0, desc: '大物の突っ込みにも耐える頑丈なリール。' },
-    { id: 'ginrei',  name: 'シマノ ステラ',          gear: 1.3,  drag: 0.35, price: 9200, rarity: 'legendary', color: 0xf0f4ff, desc: '最高峰のスピニングリール。速くて、切れない。' },
-    { id: 'exist',   name: 'ダイワ イグジスト',      gear: 1.35, drag: 0.3,  price: 9400, rarity: 'legendary', color: 0x2b2b3a, desc: '軽さと巻きの速さをきわめたフラッグシップ。' },
+    // 名前はゲームオリジナル（id はセーブに入っているので変えない）
+    { id: 'basic',   name: 'リプリア', gear: 1.0,  drag: 0,    price: 0,    rarity: 'common',    color: 0xd8dde6, desc: 'くせのない、はじめの1台。' },
+    { id: 'hispeed', name: 'スピラス', gear: 1.2,  drag: 0,    price: 450,  rarity: 'uncommon',  color: 0x3a7be0, desc: '1回転で多く巻ける。寄せるのが速い。' },
+    { id: 'smooth',  name: 'シルクレア', gear: 1.1,  drag: 0.15, price: 1300, rarity: 'rare',      color: 0x3ac08a, desc: '糸が出るのがなめらかで、切れにくい。' },
+    { id: 'gouriki', name: 'フォルティア', gear: 1.0,  drag: 0.3,  price: 3600, rarity: 'epic',      color: 0x8a5ad0, desc: '大物の突っ込みにも耐える頑丈なリール。' },
+    { id: 'ginrei',  name: 'ルナストラ', gear: 1.3,  drag: 0.35, price: 9200, rarity: 'legendary', color: 0xf0f4ff, desc: '最高峰のスピニングリール。速くて、切れない。' },
+    { id: 'exist',   name: 'ノッテ', gear: 1.35, drag: 0.3,  price: 9400, rarity: 'legendary', color: 0x2b2b3a, desc: '軽さと巻きの速さをきわめたフラッグシップ。' },
   ];
   const BAITS = [
     { id: 'mimizu',   name: 'ミミズ',         price: 0,   desc: '定番の生き餌。' },
@@ -519,6 +519,17 @@ manbou|マンボウ|Mola mola|offshore|legendary|150-330|ikagire|5|3000|N|S
     if (p % 10 === 0) p += 1 + Math.floor(h * 1000) % 9;   // 1の位が0なら、1〜9をずらす
     f.price = p; });
 
-  root.GameData = { PRICE_SCALE, FISH_PRICE_JITTER, REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
+  // ---- エリアの主（ぬし）（#20）: 場所・時間帯・天気・餌（系統）がすべてそろったときだけ、アタリのうち NUSHI.chance の割合で出る。1回釣ったらもう出ない ----
+  // base: もとになる魚（絵・図鑑・クーラーはこの魚として扱う）/ size: 主の大きさ(cm) / time は陸で釣れる朝・昼・夕から
+  const NUSHI = { chance: 0.15, price: 5, list: [
+    { id: 'sand',     loc: 'sand',     name: '砂浜の主・大シマアジ',       title: '浜の主を釣った者',   base: 'shimaaji',    size: [95, 120],  time: 'morning', weather: 'cloudy', bait: 'sanma' },
+    { id: 'harbor',   loc: 'harbor',   name: '港の主・大スズキ',           title: '港の主を釣った者',   base: 'suzuki',      size: [95, 120],  time: 'evening', weather: 'rainy',  bait: 'minnow' },
+    { id: 'stream',   loc: 'stream',   name: '渓流の主・大イトウ',         title: '渓流の主を釣った者', base: 'ito',         size: [155, 180], time: 'evening', weather: 'rainy',  bait: 'minnow' },
+    { id: 'biglake',  loc: 'biglake',  name: '北の湖の主・大キングサーモン', title: '湖の主を釣った者',   base: 'kingsalmon',  size: [135, 160], time: 'morning', weather: 'rainy',  bait: 'spoon' },
+    { id: 'rocks',    loc: 'rocks',    name: '磯の主・大イシガキダイ',     title: '磯の主を釣った者',   base: 'ishigakidai', size: [95, 115],  time: 'morning', weather: 'sunny',  bait: 'ebi' },
+    { id: 'tropical', loc: 'tropical', name: 'ビーチの主・大ナポレオン',   title: '南の海の主を釣った者', base: 'napoleon',  size: [210, 250], time: 'noon',    weather: 'sunny',  bait: 'ebi' },
+    { id: 'amazon',   loc: 'amazon',   name: 'アマゾンの主・大ピラルク',   title: '大河の主を釣った者', base: 'arapaima',    size: [310, 360], time: 'morning', weather: 'cloudy', bait: 'jig' },
+  ] };
+  root.GameData = { PRICE_SCALE, NUSHI, FISH_PRICE_JITTER, REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
   if (typeof module !== 'undefined') module.exports = root.GameData;
 })(typeof window !== 'undefined' ? window : globalThis);

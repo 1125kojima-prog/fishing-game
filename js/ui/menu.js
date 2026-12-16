@@ -27,7 +27,7 @@
       const s = app.state, rod = C.byId(D.RODS, s.rod), reel = C.byId(D.REELS, s.reel), bait = C.byId(D.BAITS, s.bait), lure = bait.kind === 'lure';
       const wear = ['hat', 'top', 'bottom', 'shoes'].map(k => C.byId(D.CLOTHES, s.outfit[k])).filter(c => c && c.style !== 'none').map(c => c.name).join('・');
       const rows = [
-        ['竿', Ic.rod(rod), rod.name + (rod.rarity ? ' ' + rarBadge(rod.rarity) : ''), 'パワー ' + '▮'.repeat(rod.power) + ' — ' + rod.desc, 'rod'],
+        ['ロッド', Ic.rod(rod), rod.name + (rod.rarity ? ' ' + rarBadge(rod.rarity) : ''), 'パワー ' + '▮'.repeat(rod.power) + ' — ' + rod.desc, 'rod'],
         ['リール', Ic.reel(reel), reel.name, '巻き ' + Math.round(reel.gear * 100) + '%' + (reel.drag ? '・切れにくさ +' + Math.round(reel.drag * 100) + '%' : '') + ' — ' + reel.desc, 'reel'],
         [lure ? 'ルアー' : '餌', lure ? Ic.lure(bait.family, bait.hex) : Ic.bait(bait.id), bait.name, '対応サイズ ' + bait.size + (lure ? ' — 一定の速さで巻く' : ' — 止めて待つと食いつきやすい'), lure ? 'lure' : 'bait'],
         ['服', '', wear || 'なし', '着がえはバッグの「服」かホテルの部屋のクローゼットで', 'wear']];
@@ -39,17 +39,41 @@
       });
     }
 
-    // ---------- 図鑑: 場所で絞り込み、魚のイラストのカードを並べる。カードを押すとくわしい情報 ----------
-    let bookLoc = 'all';
-    function renderBook() {
-      const state = app.state, list = $('book-list'); list.innerHTML = '';
-      const bar = document.createElement('div'); bar.className = 'book-filter';
-      [['all', 'すべて'], ...D.LOCATIONS.map(l => [l.id, l.name])].forEach(([id, nm]) => {
-        const fishes = D.FISH.filter(f => id === 'all' || f.locs.includes(id)), got = fishes.filter(f => state.book[f.id]).length;
-        const b = document.createElement('button'); b.className = 'chip' + (bookLoc === id ? ' on' : ''); b.textContent = `${nm} ${got}/${fishes.length}`;
-        b.onclick = () => { bookLoc = id; renderBook(); }; bar.appendChild(b);
+    // ---------- 図鑑: 表紙（全国図鑑とエリアごとの図鑑。埋めた割合つき）→ 選んだ図鑑の魚のカード。カードを押すとくわしい情報 ----------
+    let bookLoc = null;   // null は表紙
+    const BOOKS = () => [['all', '全国図鑑'], ...D.LOCATIONS.map(l => [l.id, l.name + 'の図鑑'])];
+    const bookStat = id => { const fishes = D.FISH.filter(f => id === 'all' || f.locs.includes(id)), got = fishes.filter(f => app.state.book[f.id]).length;
+      return { got, all: fishes.length, pct: fishes.length ? Math.floor(got / fishes.length * 100) : 0 }; };   // 全部そろうまで100%にしない
+    function renderCover(list) {
+      const cv = document.createElement('div'); cv.className = 'book-cover';
+      BOOKS().forEach(([id, nm]) => { const st = bookStat(id), b = document.createElement('button'); b.className = 'bc-book' + (id === 'all' ? ' bc-all' : ''); b.dataset.loc = id;
+        b.innerHTML = `<span class="bc-name">${nm}</span><b class="bc-pct">${st.pct}%</b><small>${st.got} / ${st.all}</small><i class="bc-bar"><i style="width:${st.pct}%"></i></i>`;
+        b.onclick = () => { Sfx.click(); bookLoc = id; renderBook(); $('menu-main').scrollTop = 0; }; cv.appendChild(b); });
+      { const got = D.NUSHI.list.filter(n => (app.state.nushi || {})[n.id]).length, b = document.createElement('button'); b.className = 'bc-book bc-nushi'; b.dataset.loc = 'nushi';
+        b.innerHTML = `<span class="bc-name">👑 主の図鑑</span><b class="bc-pct">${got} / ${D.NUSHI.list.length}</b><small>エリアの主（ぬし）</small>`;
+        b.onclick = () => { Sfx.click(); bookLoc = 'nushi'; renderBook(); $('menu-main').scrollTop = 0; }; cv.appendChild(b); }
+      list.appendChild(cv);
+    }
+    // 主の図鑑（#20）: 釣った主は名前・大きさ・日。まだの主はシルエットと、うわさで分かったヒント
+    function renderNushi(list) {
+      const s = app.state, rum = Q.nushiRumors(s), grid = document.createElement('div'); grid.className = 'book-grid'; list.appendChild(grid);
+      D.NUSHI.list.forEach(n => {
+        const e = (s.nushi || {})[n.id], f = C.byId(D.FISH, n.base), r = rum.find(x => x.nushi === n), d = document.createElement('div');
+        d.className = 'book-card rarity-legendary' + (e ? '' : ' unknown');
+        d.innerHTML = `<div class="bk-no">${C.byId(D.LOCATIONS, n.loc).name}</div><div class="bk-art">${fishSvg(f, !e)}</div><div class="bk-name"></div><div class="bk-info"></div>`;
+        d.querySelector('.bk-name').textContent = e ? n.name : '？？？';
+        d.querySelector('.bk-info').textContent = e ? `${e.size}cm / Day ${e.day} に釣った / 称号「${n.title}」` : r && r.hints.length ? 'うわさ: ' + r.hints.join('、') : C.areaUnlocked(s, n.loc) ? 'うわさはまだない' : 'まだ行けないエリア';
+        grid.appendChild(d);
       });
-      list.appendChild(bar);
+    }
+    function renderBook() {
+      const list = $('book-list'); list.innerHTML = '';
+      if (!bookLoc) { renderCover(list); return; }
+      const state = app.state, st = bookStat(bookLoc), bar = document.createElement('div'); bar.className = 'book-filter';
+      const back = document.createElement('button'); back.className = 'chip'; back.id = 'btn-book-cover'; back.textContent = '‹ 表紙'; back.onclick = () => { bookLoc = null; renderBook(); };
+      const t = document.createElement('b'); t.textContent = bookLoc === 'nushi' ? '主の図鑑' : `${BOOKS().find(x => x[0] === bookLoc)[1]}　${st.got} / ${st.all}（${st.pct}%）`;
+      bar.append(back, t); list.appendChild(bar);
+      if (bookLoc === 'nushi') { renderNushi(list); return; }
       const grid = document.createElement('div'); grid.className = 'book-grid'; list.appendChild(grid);
       D.FISH.filter(f => bookLoc === 'all' || f.locs.includes(bookLoc)).forEach(f => {
         const e = state.book[f.id], d = document.createElement('div'), no = D.FISH.indexOf(f) + 1;
@@ -106,9 +130,9 @@
         const d = document.createElement('div'); d.className = 'card shop-item' + (it.rarity ? ' r-' + it.rarity : '');
         const icon = kind === 'rod' ? Ic.rod(it) : kind === 'reel' ? Ic.reel(it) : Ic.bait(it.id);
         const stat = kind === 'rod' ? `パワー ${'▮'.repeat(it.power)}${it.rarity !== 'common' ? '・大物ファイト ' + '★'.repeat({ uncommon: 1, rare: 2, epic: 3, legendary: 4 }[it.rarity]) : ''}` : kind === 'reel' ? `巻き ${Math.round(it.gear * 100)}%${it.drag ? '・切れにくさ +' + Math.round(it.drag * 100) + '%' : ''}` : '対応サイズ ' + it.size;
-        d.innerHTML = `<div class="si-icon">${icon}</div><div class="si-text"><div class="si-name">[${kind === 'rod' ? '竿' : kind === 'reel' ? 'リール' : '餌'}] ${it.name} ${it.rarity ? rarBadge(it.rarity) : ''}</div><div class="si-desc">${stat} — ${it.desc}</div></div>`;
+        d.innerHTML = `<div class="si-icon">${icon}</div><div class="si-text"><div class="si-name">[${kind === 'rod' ? 'ロッド' : kind === 'reel' ? 'リール' : '餌'}] ${it.name} ${it.rarity ? rarBadge(it.rarity) : ''}</div><div class="si-desc">${stat} — ${it.desc}</div></div>`;
         const b = document.createElement('button'); b.textContent = owned ? '所持済み' : it.price + 'コイン';
-        const need = kind === 'bait' ? 0 : Q.rankReq(it), lock = !owned && C.anglerRank(state).rank < need; if (lock) b.textContent = `ランク${need}から`;
+        const need = kind === 'bait' ? 0 : C.rankReq(it), lock = !owned && C.anglerRank(state).rank < need; if (lock) b.textContent = `ランク${need}から`;
         b.disabled = owned || lock || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { if (kind === 'reel') state.reel = it.id; if (kind === 'rod') state.rod = it.id; Sfx.coin(); bought(); } };
         d.appendChild(b); $('shop-list').appendChild(d);
       }));
@@ -121,7 +145,7 @@
 
     // ---------- バッグ（所持品をカテゴリーごとに見る・装備する）----------
     let bagTab = 'rod';
-    const BAG_TABS = [['rod', '竿'], ['reel', 'リール'], ['bait', '餌'], ['lure', 'ルアー'], ['wear', '服'], ['fish', 'クーラーの魚']];
+    const BAG_TABS = [['rod', 'ロッド'], ['reel', 'リール'], ['bait', '餌'], ['lure', 'ルアー'], ['wear', '服'], ['fish', 'クーラーの魚']];
     function renderBag() {
       const state = app.state, tabs = $('bag-tabs'), body = $('bag-body'); tabs.innerHTML = ''; body.innerHTML = '';
       BAG_TABS.forEach(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.classList.toggle('active', id === bagTab); b.onclick = () => { bagTab = id; renderBag(); }; tabs.appendChild(b); });
@@ -190,7 +214,7 @@
     });
     function setMode(m) { panel.classList.remove('mode-hub', 'mode-view', 'mode-shop'); panel.classList.add('mode-' + m); $('menu-main').scrollTop = 0; }
     function openView(v, title) {
-      if (v === 'records') renderRecords(); if (v === 'help') renderHelp();
+      if (v === 'records') renderRecords(); if (v === 'help') renderHelp(); if (v === 'book') { bookLoc = null; renderBook(); }
       $('menu-view-title').textContent = title; showView(v); setMode('view');
     }
     $('btn-menu-back').onclick = () => { renderProfile(); setMode('hub'); };
@@ -235,6 +259,8 @@
       $('menu').hidden = false;
     }
     $('btn-menu').onclick = () => openMenu();
+    $('progress').onclick = () => openMenu('book');   // 上の「図鑑」を押すと図鑑の表紙
+    $('progress').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu('book'); } };
     $('btn-shop').onclick = () => { if (!app.paused() && idle()) openMenu('shop', true); };
     $('btn-menu-close').onclick = close;
 

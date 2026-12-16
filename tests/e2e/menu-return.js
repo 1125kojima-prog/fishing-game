@@ -10,7 +10,7 @@ module.exports = () => run('メニューに戻る', async (p, { ev, assert }) =>
   assert(!(await vis('menu')), 'バッグを開いている間はメニューを隠す');
   await p.click('#bag-body .bag-item:not(.equipped)');   // 別の竿を選ぶ
   await p.waitForFunction(() => document.getElementById('bag-overlay').hidden && !document.getElementById('menu').hidden && !document.getElementById('tab-equip').hidden, null, { timeout: 5000 });
-  assert(await ev(() => window.__game.state().rod === 'lure' && document.getElementById('equip-body').textContent.includes('ゾディアス')), '選んだ竿がそうび画面に出る');
+  assert(await ev(() => window.__game.state().rod === 'lure' && document.getElementById('equip-body').textContent.includes('ヴェリス')), '選んだ竿がそうび画面に出る');
   // 服は何枚か選ぶので、選んでもバッグのまま。閉じるとそうび画面へ
   await p.click('#equip-body .eq-card:nth-child(4) button');
   await p.waitForFunction(() => !document.getElementById('bag-overlay').hidden, null, { timeout: 5000 });

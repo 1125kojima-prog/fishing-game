@@ -19,12 +19,19 @@
   const famOf = id => { const b = D.BAITS.find(x => x.id === id); return b ? b.family : id; };
   // その魚にいちばん合う、持っている餌（なければ null）
   const bestBait = (s, f) => (s.ownedBaits || []).find(id => f.baits.includes(famOf(id))) || (D.BAITS.find(b => b.family === f.baits[0]) || {}).id || null;   // 持っていなければ、店で買える合う餌
+  // 陸の釣り場は19時にホテルへ戻るので、夜はねらえない。ねらい目は朝・昼・夕のうち、その魚が好きな時間（なければ昼）
+  const dayTime = f => f.times.find(t => t !== 'night') || 'noon';
   // その場所で、その魚の好きな餌・時間・天気にそろえたとき、釣れた魚のうちその魚になる割合
-  function shareOf(s, loc, f) {
+  // plain: ふつうの1日（ほとんどが昼で、天気はその日しだい）で見積もる。試験はこちら（#16）
+  const shareAt = (loc, f, bait, time, weather) => { const ws = C.fishWeights({ location: loc, bait, time, weather }), tot = ws.reduce((a, x) => a + x.w, 0), me = ws.find(x => x.fish === f); return me ? me.w / tot : 0; };
+  function shareOf(s, loc, f, plain) {
     const bait = bestBait(s, f); if (!bait) return 0;
-    const ws = C.fishWeights({ location: loc, bait, time: f.times[0], weather: f.weather[0] }), tot = ws.reduce((a, x) => a + x.w, 0), me = ws.find(x => x.fish === f);
-    return me ? me.w / tot : 0;
+    const one = (time, weather) => shareAt(loc, f, bait, time, weather);
+    if (!plain) return one(dayTime(f), f.weather[0]);
+    const wt = D.WEATHERS.reduce((a, w) => a + w.weight, 0);
+    return D.WEATHERS.reduce((a, w) => a + one('noon', w.id) * w.weight, 0) / wt;
   }
+  const timeName = f => D.TIMES.find(t => t.id === dayTime(f)).name;
   // 場所で、レア度が lv 以上の魚が釣れる割合（条件をそろえない、ふつうの状態）
   const rarityShare = (loc, lv) => { const ws = C.fishWeights({ location: loc, bait: 'mimizu', time: 'noon', weather: 'sunny' }).filter(x => x.w > 0), tot = ws.reduce((a, x) => a + x.w, 0); return ws.filter(x => LV[x.fish.rarity] >= lv).reduce((a, x) => a + x.w, 0) / tot; };
   // 大きさが、その魚の幅の frac（0〜1）以上になる確率。C.rollSize は rng()*rng() なので 1 - a + a ln a
@@ -36,7 +43,7 @@
     const cands = (maxLvl) => { const out = []; LAND.forEach(loc => D.FISH.forEach(f => { if (f.locs.includes(loc) && LV[f.rarity] <= maxLvl) { const p = shareOf(s, loc, f); if (p >= MIN_SHARE) out.push({ loc, f, p }); } })); return out; };
     const common = cands(1); let pool = common.length ? common : cands(4);
     if (!pool.length) pool = LAND.map(loc => ({ loc, f: D.FISH.filter(f => f.locs.includes(loc)).sort((a, b) => shareOf(s, loc, b) - shareOf(s, loc, a))[0] })).map(x => Object.assign(x, { p: Math.max(0.05, shareOf(s, x.loc, x.f)) }));
-    const hintOf = (f, loc) => ({ bait: (D.BAITS.find(b => b.id === (bestBait(s, f) || f.baits[0])) || D.BAITS.find(b => b.family === f.baits[0]) || {}).name || f.baits[0], time: D.TIMES.find(t => t.id === f.times[0]).name });
+    const hintOf = (f, loc) => ({ bait: (D.BAITS.find(b => b.id === (bestBait(s, f) || f.baits[0])) || D.BAITS.find(b => b.family === f.baits[0]) || {}).name || f.baits[0], time: timeName(f) });
     // 1) 場所を決めて、そこでよく釣れる魚を何匹か
     const c1 = pick(pool, rng), n = Math.max(1, Math.min(3, Math.floor(BUDGET * c1.p)));
     qs.push({ type: 'count', loc: c1.loc, fish: c1.f.id, n, got: 0, need: Math.round(n / c1.p * 10) / 10, hint: hintOf(c1.f, c1.loc), coins: Math.round(c1.f.price * n * 1.3) + 40 * D.PRICE_SCALE, exp: 14 * n * (1 + LV[c1.f.rarity]) });
@@ -51,20 +58,29 @@
     qs.forEach((q, i) => { q.id = s.day + '-' + i; q.done = false; });
     return qs;
   }
+  // ---- 天気予報（#21）: 明日の朝、その天気で釣れやすい魚を n 匹（行ける場所から。まだ図鑑にない魚を先に、場所はばらばらに）----
+  function forecastFish(s, weather, n = 2) {
+    const all = [], out = [];
+    landOf(s).forEach(loc => D.FISH.forEach(f => { if (!f.locs.includes(loc) || !f.weather.includes(weather)) return;   // 時間の得意不得意は p（朝で計算）に入る
+      const bait = bestBait(s, f); if (bait) all.push({ loc, fish: f, p: shareAt(loc, f, bait, 'morning', weather), isNew: !s.book[f.id] }); }));
+    all.sort((a, b) => (b.isNew - a.isNew) || (b.p - a.p));
+    all.forEach(x => { if (out.length < n && !out.some(y => y.fish === x.fish || y.loc === x.loc)) out.push(x); });
+    return out;
+  }
   // ---- 昇格試験: 釣り人ランクが 5×世界ランク に達して経験値がたまると受けられる。その日のうちに指定の魚を釣れば合格→世界ランク+1 ----
-  const EXAM_BUDGET = 20;
+  const EXAM_BUDGET = 20, EXAM_DAYS = 2;   // 締め切りは、受けた日を入れて EXAM_DAYS 日目の終わり
   function rollExam(s, rng = Math.random) {
     const tier = Math.max(1, s.worldRank || 1), want = Math.min(3, Math.ceil(tier / 2)), LAND = landOf(s), out = [];
-    LAND.forEach(loc => D.FISH.forEach(f => { if (f.locs.includes(loc) && LV[f.rarity] <= want) { const p = shareOf(s, loc, f); if (p >= 0.06) out.push({ loc, f, p }); } }));
+    LAND.forEach(loc => D.FISH.forEach(f => { if (f.locs.includes(loc) && LV[f.rarity] <= want) { const p = shareOf(s, loc, f, true); if (p >= 0.06) out.push({ loc, f, p }); } }));
     const ok = out.filter(x => x.p * sizeShare(0.1) >= 1 / EXAM_BUDGET), cand = ok.length ? ok : out;   // 1日で届く魚だけ
     const best = Math.max(...cand.map(x => LV[x.f.rarity])), c = pick(cand.filter(x => LV[x.f.rarity] === best), rng);   // そのうちで、いちばんレアな魚
     let frac = 0.5; while (frac > 0.1 && 1 / (c.p * sizeShare(frac)) > EXAM_BUDGET) frac -= 0.05; frac = Math.max(0.1, frac);
     return { rank: C.anglerRank(s).rank + 1, loc: c.loc, fish: c.f.id, minSize: Math.round(c.f.size[0] + (c.f.size[1] - c.f.size[0]) * frac), day: s.day,
-      need: Math.round(1 / (c.p * sizeShare(frac)) * 10) / 10, hint: { bait: (D.BAITS.find(b => b.id === bestBait(s, c.f)) || {}).name, time: D.TIMES.find(t => t.id === c.f.times[0]).name } };
+      need: Math.round(1 / (c.p * sizeShare(frac)) * 10) / 10, hint: { bait: (D.BAITS.find(b => b.id === bestBait(s, c.f)) || {}).name, time: timeName(c.f) } };
   }
   const examWaiting = s => C.anglerRank(s).waiting && !s.exam;
   function startExam(s, rng = Math.random) { if (!examWaiting(s)) return null; s.exam = rollExam(s, rng); s.examNote = null; return s.exam; }
-  const describeExam = e => `${byLoc(e.loc).name}で${fishOf(e).name}を${e.minSize}cm以上で1匹釣る（今日のうちに）`;
+  const describeExam = e => `${byLoc(e.loc).name}で${fishOf(e).name}を${e.minSize}cm以上で1匹釣る（Day ${e.day + EXAM_DAYS - 1} のうちに）`;
 
   // ---- 登場人物からの依頼（1人1回・期限なし）。受けると進みを数え、達成で報酬（コイン・経験値・餌）----
   const NPCS = [
@@ -92,7 +108,7 @@
 
   // 今日の依頼がなければ出す（古いセーブ・初回起動・朝）
   function ensure(s, rng = Math.random) {
-    if (s.exam && s.exam.day !== s.day) { s.exam = null; s.examNote = '昇格試験は時間切れでした。経験値はそのままなので、もう一度受けられます'; }
+    if (s.exam && s.day >= s.exam.day + EXAM_DAYS) { s.exam = null; s.examNote = '昇格試験は時間切れでした。経験値はそのままなので、もう一度受けられます'; }
     if (typeof s.bonusExp !== 'number') s.bonusExp = 0;
     if (!Array.isArray(s.quests) || s.questDay !== s.day || !s.quests.length) { s.quests = rollQuests(s, rng); s.questDay = s.day; return true; }
     return false;
@@ -109,8 +125,6 @@
     : LV[fish.rarity] >= LV[q.rarity] && loc === q.loc;
 
   // ランクのごほうび: 道具のレア度ごとの必要ランク / 限定の服
-  const RANK_REQ = { epic: 10, legendary: 20 };
-  const rankReq = item => (item && RANK_REQ[item.rarity]) || 0;
   const REWARD_CLOTHES = [{ rank: 5, id: 'cap_gold' }, { rank: 15, id: 'jacket_master' }, { rank: 25, id: 'cargo_black' }];
   function grantRankRewards(s) {
     const rank = C.anglerRank(s).rank, got = [];
@@ -120,7 +134,7 @@
   // 次にランクで手に入るもの { rank, text }
   function nextUnlock(s) {
     const rank = C.anglerRank(s).rank, list = [];
-    D.RODS.concat(D.REELS).forEach(it => { const r = rankReq(it); if (r > rank) list.push({ rank: r, text: it.name + 'が買える' }); });
+    D.RODS.concat(D.REELS).forEach(it => { const r = C.rankReq(it); if (r > rank) list.push({ rank: r, text: it.name + 'が買える' }); });
     ALL_LAND.forEach(id => { if (C.areaRank(id) > rank) list.push({ rank: C.areaRank(id), text: byLoc(id).name + 'に行ける' }); });
     REWARD_CLOTHES.forEach(r => { if (r.rank > rank) { const c = D.CLOTHES.find(x => x.id === r.id); if (c) list.push({ rank: r.rank, text: c.name + 'がもらえる' }); } });
     list.sort((a, b) => a.rank - b.rank); return list[0] || null;
@@ -128,7 +142,8 @@
   // エリアの図鑑を全部埋めた称号
   function titles(s) {
     return D.LOCATIONS.filter(l => ALL_LAND.includes(l.id))
-      .filter(l => { const fs = D.FISH.filter(f => f.locs.includes(l.id)); return fs.length && fs.every(f => s.book[f.id]); }).map(l => l.name + 'マスター');
+      .filter(l => { const fs = D.FISH.filter(f => f.locs.includes(l.id)); return fs.length && fs.every(f => s.book[f.id]); }).map(l => l.name + 'マスター')
+      .concat(D.NUSHI.list.filter(n => (s.nushi || {})[n.id]).map(n => n.title));
   }
 
   // 「前に知らせたランク」と今のランクを比べて、上がっていたらごほうびを渡して知らせの中身を返す（依頼と関係なく、図鑑の経験値で上がったときも）
@@ -145,9 +160,20 @@
     ensure(s); const done = []; let exam = null; const npcDone = npcCatch(s, fish, size, loc);
     if (s.exam && fish.id === s.exam.fish && size >= s.exam.minSize && loc === s.exam.loc) { exam = s.exam; s.exam = null; s.worldRank = (s.worldRank || 1) + 1; s.examNote = null; }   // 合格
     s.quests.forEach(q => { if (q.done || !matches(q, fish, size, loc)) return; q.got++; if (q.got >= q.n) { q.done = true; s.coins += q.coins; s.bonusExp += q.exp; done.push(q); } });
-    return { done, exam, npcDone, rankUp: checkRank(s) };
+    let nushi = null; if (fish.nushi) { nushi = D.NUSHI.list.find(n => n.id === fish.nushi); s.nushi = s.nushi || {}; s.nushi[nushi.id] = { size, day: s.day }; }   // 主（#20）
+    return { done, exam, npcDone, nushi, rankUp: checkRank(s) };
   }
 
-  root.GameQuest = { NPCS, npcAvailable, npcStatus, npcDescribe, acceptNpc, rollQuests, rollExam, startExam, examWaiting, describeExam, shareOf, rarityShare, sizeShare, BUDGET, ensure, checkRank, describe, onCatch, rankReq, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, RANK_REQ, COUNT };
+  // ---- 主のうわさ（#20）: 行けるエリアの主について、掲示板の人たちが話す。そのエリアに行けるようになってからランクが1上がるごとに、ヒント（時間・天気・餌）が1つずつ増える ----
+  function nushiRumors(s) {
+    const rank = C.anglerRank(s).rank;
+    return D.NUSHI.list.filter(n => C.areaUnlocked(s, n.loc) && !(s.nushi || {})[n.id]).map(n => {
+      const k = Math.max(0, Math.min(3, rank - C.areaRank(n.loc) + 1));
+      const hints = [`${D.TIMES.find(t => t.id === n.time).name}に`, `${D.WEATHERS.find(w => w.id === n.weather).name}の日`, `${(D.BAITS.find(b => b.family === n.bait) || {}).name}で`].slice(0, k);
+      return { nushi: n, who: NPCS[D.NUSHI.list.indexOf(n) % NPCS.length].name, hints, text: `${byLoc(n.loc).name}には主がいるらしい。` + (hints.length ? hints.join('、') + 'ねらうと出るとか…' : 'くわしいことは、まだ誰も知らない') };
+    });
+  }
+
+  root.GameQuest = { NPCS, npcAvailable, npcStatus, npcDescribe, acceptNpc, rollQuests, rollExam, startExam, examWaiting, describeExam, EXAM_DAYS, forecastFish, shareOf, rarityShare, sizeShare, BUDGET, ensure, checkRank, describe, onCatch, grantRankRewards, nextUnlock, titles, nushiRumors, REWARD_CLOTHES, COUNT };
   if (typeof module !== 'undefined') module.exports = root.GameQuest;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -12,9 +12,11 @@ module.exports = () => run('夜の予告・巻き中の猶予・大会中の睡�
   let t = 0; while (t < 60 && (await ev(() => window.__game.game.area.id)) === 'sand') { await p.waitForTimeout(1000); t++; }
   assert(t < 60 && (await ev(() => !window.__game.game.moving)), '猶予のあとホテルへ帰る');
   // 大会中にベッドで寝る → 大会を締めて結果発表
-  await ev(() => { document.querySelectorAll('#sell-overlay,#banner').forEach(e => e.hidden = true); const s = window.__game.state(); s.clock = 10; s.time = 'morning'; s.entry = { kind: 'size', area: 'sand', day: s.day }; window.__game.startEvent(); window.__game.state().clock = 10; });
+  await ev(() => { document.querySelectorAll('#sell-overlay,#day-overlay,#banner').forEach(e => e.hidden = true); const s = window.__game.state(); s.clock = 10; s.time = 'morning'; s.entry = { kind: 'size', area: 'sand', day: s.day }; window.__game.startEvent(); window.__game.state().clock = 10; });
   await p.waitForFunction(() => !!window.__game.state().event, null, { timeout: 15000 });
   await ev(() => { const g = window.__game.game; window.__game.switchArea('room', 0, 0); const bed = GameWorld.areas.room.spots.find(s => s.act === 'bed'); g.x = bed.x; g.y = bed.y; window.__game.state().cooler = []; document.getElementById('btn-interact').click(); });
+  // 眠る前に一日のふり返り（#21）。「眠る」で大会を締める
+  await p.waitForFunction(() => !document.getElementById('day-overlay').hidden, null, { timeout: 15000 }); await ev(() => document.getElementById('btn-day-sleep').click());
   await p.waitForFunction(() => !document.getElementById('results-overlay').hidden, null, { timeout: 15000 }).catch(() => {});
   const r = await ev(() => ({ ev: window.__game.state().event, results: !document.getElementById('results-overlay').hidden }));
   assert(r.results && !r.ev, '大会中に寝ると結果発表');

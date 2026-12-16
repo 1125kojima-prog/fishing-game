@@ -10,7 +10,7 @@ GameFont.ready(function () {
   let use3d = false; // 3D描画が使えるか（使えなければ2D描画に切り替わる）
 
   // ---------- セーブ ----------
-  let state = load();
+  let loadFailed = false, state = load();
   const flow = Fl.create();
   function load() {
     try { const raw = JSON.parse(localStorage.getItem(KEY)) || {}, s = Object.assign(C.newState(), raw), D0 = GameData; if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
@@ -19,7 +19,9 @@ GameFont.ready(function () {
       if (raw.priceScale !== D0.PRICE_SCALE) { const k = D0.PRICE_SCALE / (raw.priceScale || 1); s.coins = Math.round((s.coins || 0) * k); s.cooler.forEach(c => { c.coins = Math.round(c.coins * k); }); (s.quests || []).forEach(q => { q.coins = Math.round(q.coins * k); }); s.priceScale = D0.PRICE_SCALE; }   // 古いセーブの所持金も同じ桁に
       if (!raw.baitCount) { s.baitCount = {}; D0.BAITS.forEach(b => { if (C.finiteBait(b) && s.ownedBaits.includes(b.id)) s.baitCount[b.id] = 30; }); }   // 古いセーブ: 持っていた餌は30個ずつ
       C.fixBait(s); Q.ensure(s); Q.checkRank(s); return s; }
-    catch (e) { return C.newState(); }
+    catch (e) {   // 読めないセーブは消さずに別のキーへ残してから、新しく始める（#17）
+      try { const old = localStorage.getItem(KEY); if (old != null) { localStorage.setItem(KEY + '-backup', old); loadFailed = true; } } catch (e2) { /* 保存できない環境 */ }
+      return C.newState(); }
   }
   const save = () => { try { state.pos = Fl.placeOf(game, Wd.areas); localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境（プライベートモード等）でも遊べるように */ } };
   // 閉じる・別アプリに切り替えるときにも保存（スマホはタブが突然終了することがある）
@@ -53,7 +55,7 @@ GameFont.ready(function () {
     const tg = game.area.findCastTarget(game.x, game.y, dir, 3 + rod.power, game.big);
     if (!tg) { app.say('水の方を向いてキャストしよう'); return; }
     state.location = tg.zone;
-    if (!C.canFish(state)) { app.say(`この竿では${C.locOf(state).name}は厳しい…もっと強い竿が必要。`); return; }
+    if (!C.canFish(state)) { app.say(`このロッドでは${C.locOf(state).name}は厳しい…もっと強いロッドが必要。`); return; }
     game.castDir = { x: dir.x, y: dir.y }; game.face = { x: dir.x, y: dir.y };
     F.begin(game.fs, state, tg.dist);
     app.say(C.locOf(state).name + 'にキャスト！ 右のボタンをぐるぐる回して巻こう', 4);
@@ -91,7 +93,7 @@ GameFont.ready(function () {
       // 出た直後は、あつ森のようにキャラを正面の斜め上から見る（カメラが建物にめりこまない）
       if (R3 && R3.viewNext) R3.viewNext(Math.PI, 0.72); switchArea(o.area, o.x, o.y); game.face = { x: 0, y: 1 };
     } else if (s.act === 'bed') {
-      if (state.cooler.length) app.openSale(() => sleepAndBanner(true)); else sleepAndBanner(true);
+      endDay(true);
     } else if (s.act === 'closet') app.openBag('wear');
     else if (s.act === 'vending') app.openVending();
     else if (s.act === 'boatseller') app.openBoatShop();
@@ -136,6 +138,7 @@ GameFont.ready(function () {
       const q = Q.onCatch(state, r.fish, r.size, state.location);   // 今日の依頼・ランクアップ
       app.startShowoff(r.fish, r.size, rec);
       q.npcDone.forEach(n => game.notes.push(`💬 ${n.name}\n「${n.thanks}」\n+${n.coins}コイン・経験値+${n.exp}` + (n.bait ? `・${C.byId(GameData.BAITS, n.bait[0]).name}${n.bait[1]}個` : '')));
+      if (q.nushi) game.notes.push(`👑 ${q.nushi.name}を釣り上げた！\n${r.size}cm\n称号「${q.nushi.title}」を手に入れた（図鑑に主のページ）`);
       if (q.exam) game.notes.push(`🎓 昇格試験に合格！\n世界ランク ${state.worldRank} になった`);
       q.done.forEach(x => game.notes.push(`📋 依頼たっせい！\n${Q.describe(x)}\n+${x.coins}コイン・経験値+${x.exp}`));
       if (q.rankUp) game.notes.push(`🎣 釣り人ランク ${q.rankUp.to} になった！` + q.rankUp.clothes.map(id => `\n「${C.byId(GameData.CLOTHES, id).name}」をもらった`).join('') + q.rankUp.areas.map(id => `\n${Wd.areas[id].name}エリアに行けるようになった！（地図からワープ）`).join(''));
@@ -155,8 +158,10 @@ GameFont.ready(function () {
   }
   function goToHotel() {
     app.endShowoff(); goToRoom();
-    if (state.cooler.length) app.openSale(sleepAndBanner); else sleepAndBanner();
+    endDay();
   }
+  // 売る（魚があれば）→ 一日のふり返りと明日の天気予報 → 眠る
+  function endDay(byBed) { const rest = () => app.openDaySummary(() => sleepAndBanner(byBed)); if (state.cooler.length) app.openSale(rest); else rest(); }
   function sleepAndBanner(byBed) {
     // 大会の途中で眠ったら、その日の大会はそこで終了（ボットは終了時刻まで釣った扱い）。翌日に持ち越さない
     if (state.event) { Tn.tickBots(state.event, state.event.end); finishEvent(); }
@@ -186,7 +191,7 @@ GameFont.ready(function () {
 
   // ---------- UI モジュールをつなぐ ----------
   Object.assign(app, { switchArea, pressAction, strike, aimDir, nearestBoat, nearBike, nearSpot, toggleBoat, baseAreaId });
-  ['hud', 'input', 'sale', 'bulletin', 'map', 'menu', 'vending', 'boatshop', 'feel'].forEach(k => Object.assign(app, GameUI[k](app)));
+  ['hud', 'input', 'sale', 'bulletin', 'map', 'menu', 'vending', 'boatshop', 'day', 'feel'].forEach(k => Object.assign(app, GameUI[k](app)));
   { const r = Fl.resume(state, Wd.areas); switchArea(r.area, r.x, r.y); game.face = { x: 0, y: -1 }; } // 前にいた場所から（初めてなら砂浜のホテル前）。大会中は会場から
 
   // ---------- ループ ----------
@@ -208,6 +213,12 @@ GameFont.ready(function () {
     app.drawMapIfOpen();
     requestAnimationFrame(frame);
   }
+  // 時合いの場所: プレイヤーから少し離れた水の上をさがす
+  function jiaiSpot(rng = Math.random) {
+    const [lo, hi] = C.JIAI.near;
+    for (let i = 0; i < 40; i++) { const a = rng() * Math.PI * 2, r = (lo + rng() * (hi - lo)) * T, x = game.x + Math.cos(a) * r, y = game.y + Math.sin(a) * r; if (game.area.isWaterPx(x, y)) return { x, y }; }
+    return null;
+  }
   let sfxPhase = 'idle', peckSeq = 0;
   function update(dt) {
     app.tickMsg(dt);
@@ -215,6 +226,11 @@ GameFont.ready(function () {
     if (use3d) app.orbitKeys(dt);
     if (game.fs.phase === 'idle') { game.reelV = 0; peckSeq = 0; }
     const ev = C.tick(state, dt); if (ev.slotChanged) { save(); if (state.ad) app.say('ホテルの掲示板に新しい広告が出た！', 5); }
+    // 時合い（#19）: 近くの水辺に鳥が集まる。仕掛けがその近くにあるあいだはアタリが早く、大きいのが出やすい
+    const jWas = state.jiai, jt = C.jiaiTick(state, dt);
+    if (jt === 'start' && !game.area.interior && !game.big) { const p = jiaiSpot(); if (p) { C.startJiai(state, game.area.id, p.x, p.y); app.say('🐦 鳥が集まって魚がはねている！ 急いで投げよう（地図に印）', 6); } }
+    else if (jt === 'end' && jWas.area === game.area.id) app.say('鳥がちっていった…', 3);
+    { const d = F.lureDist(game.fs); game.fs.jiai = game.fs.phase === 'retrieve' && C.inJiai(state, game.area.id, game.x + game.castDir.x * d * T, game.y + game.castDir.y * d * T, T); }
     if (state.event) { Tn.tickBots(state.event, state.clock); if (state.clock >= state.event.end) finishEvent(); }
     const nt = Fl.night(flow, state, game.showoff ? 'showoff' : game.fs.phase === 'idle' ? null : game.fs.phase, dt);
     if (nt === 'warn' && !game.area.interior) app.say('もうすぐ夜（19:00）。夜になるとホテルに戻るよ', 5);
@@ -238,7 +254,7 @@ GameFont.ready(function () {
   }
 
   app.renderAll();
-  app.say('スティックで移動して、水辺でなげよう！ 左上の地図からエリアへワープできる', 7);
+  app.say(loadFailed ? 'セーブが読めなかったので新しく始めました（元のデータは残してあります）' : 'スティックで移動して、水辺でなげよう！ 左上の地図からエリアへワープできる', 7);
   requestAnimationFrame(frame);
   window.__game = { game, flow, state: () => state, app, switchArea, startShowoff: (...a) => app.startShowoff(...a), finishEvent: () => finishEvent(), startEvent: () => startEvent() };
 });
