@@ -55,7 +55,7 @@ GameFont.ready(function () {
     const tg = game.area.findCastTarget(game.x, game.y, dir, 3 + rod.power, game.big);
     if (!tg) { app.say('水の方を向いてキャストしよう'); return; }
     state.location = tg.zone;
-    if (!C.canFish(state)) { app.say(`この竿では${C.locOf(state).name}は厳しい…もっと強い竿が必要。`); return; }
+    if (!C.canFish(state)) { app.say(`このロッドでは${C.locOf(state).name}は厳しい…もっと強いロッドが必要。`); return; }
     game.castDir = { x: dir.x, y: dir.y }; game.face = { x: dir.x, y: dir.y };
     F.begin(game.fs, state, tg.dist);
     app.say(C.locOf(state).name + 'にキャスト！ 右のボタンをぐるぐる回して巻こう', 4);

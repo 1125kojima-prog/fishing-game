@@ -10,17 +10,17 @@
     { id: 'sand',     name: '砂浜',       desc: '日本の海岸。砂浜から海へ投げて釣る。', minPower: 2 },
     { id: 'amazon',   name: 'アマゾン川', desc: '密林を流れる南米の大河。',   minPower: 3 },
     { id: 'tropical', name: 'ビーチ',     desc: '南国リゾートの透き通る海。', minPower: 3 },
-    { id: 'sandfar',  name: '遠投',       desc: '砂浜から思い切り遠投して届く沖。強い竿が必要。', minPower: 3 },
+    { id: 'sandfar',  name: '遠投',       desc: '砂浜から思い切り遠投して届く沖。強いロッドが必要。', minPower: 3 },
     { id: 'offshore', name: '沖合',       desc: '大型ボートで出る外洋（ホテルの掲示板の広告から）。', minPower: 4 },
   ];
 
   const RODS = [
     // rarity は魚と同じ5段階。color は3Dモデルの竿の色。名前はゲームオリジナル（id はセーブに入っているので変えない）
-    { id: 'keiryu',   name: 'フローネ', power: 1, price: 0,    rarity: 'common',    color: 0x3a3a52, desc: '軽くて繊細な、渓流向けののべ竿。' },
+    { id: 'keiryu',   name: 'フローネ', power: 1, price: 0,    rarity: 'common',    color: 0x3a3a52, desc: '軽くて繊細な、渓流向けのロッド。' },
     { id: 'lure',     name: 'ヴェリス', power: 2, price: 300,  rarity: 'common',    color: 0x2b4a6a, desc: '扱いやすいルアーロッド。' },
-    { id: 'iso',      name: 'ガルディオ', power: 3, price: 900,  rarity: 'uncommon',  color: 0x6a3a2a, desc: 'しなやかで粘る、磯・堤防向けの竿。' },
+    { id: 'iso',      name: 'ガルディオ', power: 3, price: 900,  rarity: 'uncommon',  color: 0x6a3a2a, desc: 'しなやかで粘る、磯・堤防向けのロッド。' },
     { id: 'carbon',   name: 'シエルヴァ', power: 4, price: 1800, rarity: 'rare',      color: 0x22252e, desc: '軽くて強い、本格派のルアーロッド。' },
-    { id: 'fune',     name: 'プロフォンダ', power: 5, price: 2500, rarity: 'rare',      color: 0x8a6a2a, desc: '大物に耐える、船釣り用の竿。' },
+    { id: 'fune',     name: 'プロフォンダ', power: 5, price: 2500, rarity: 'rare',      color: 0x8a6a2a, desc: '大物に耐える、船釣り用のロッド。' },
     { id: 'kohaku',   name: 'アルヴェスタ', power: 5, price: 5200, rarity: 'epic',      color: 0xd89a3a, desc: 'あこがれの高級ロッド。どんな引きにも粘る。' },
     { id: 'ryujin',   name: 'アステリオン', power: 6, price: 9800, rarity: 'legendary', color: 0x2fb8a8, desc: '世界の大物を狙う最高峰のロッド。主（ぬし）も寄せる。' },
   ];

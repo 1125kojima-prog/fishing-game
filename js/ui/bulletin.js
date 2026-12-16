@@ -31,8 +31,8 @@
       if (!ad) { body.innerHTML = html + '<p>いまは新しい広告がありません。時間がたつと貼られるかも？</p>'; body.querySelectorAll('.npc-accept').forEach(x => { x.onclick = () => { if (Q.acceptNpc(state, x.dataset.id)) { app.save(); renderBulletin(); } }; }); const eb = $('btn-exam'); if (eb) eb.onclick = () => { Q.startExam(state); app.save(); renderBulletin(); }; return; }
       if (ad.type === 'bigboat') {
         const b = bigBoatState();
-        html += posterHtml('⚓ 大型ボート釣りツアー ⚓', ['沖合の大物を狙おう！<br>マダイ・ヒラメ・ブリ・カツオ・クロマグロ', `参加費 ${b.fee}コイン ／ 竿はどれでもOK（強い竿ほど大物に強い）<br>※この時間帯だけの募集`])
-          + (b.noRod ? note('いまの竿では参加できません（パワーの強い竿を買おう）') : b.noCoin ? note('コインが足りません') : '');
+        html += posterHtml('⚓ 大型ボート釣りツアー ⚓', ['沖合の大物を狙おう！<br>マダイ・ヒラメ・ブリ・カツオ・クロマグロ', `参加費 ${b.fee}コイン ／ ロッドはどれでもOK（強いロッドほど大物に強い）<br>※この時間帯だけの募集`])
+          + (b.noRod ? note('いまのロッドでは参加できません（パワーの強いロッドを買おう）') : b.noCoin ? note('コインが足りません') : '');
         go.hidden = false; go.textContent = '出発する'; go.disabled = !b.ok; go.onclick = () => {
           const s = bigBoatState(); if (!s.ok) return;
           state.coins -= s.fee; state.ad = null; const bb = Wd.areas.sand.bigBoat; app.switchArea('sand', bb.x, bb.y); app.game.big = true;
