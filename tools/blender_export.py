@@ -12,7 +12,7 @@ b64 = lambda t, v: base64.b64encode(array(t, v).tobytes()).decode()
 rnd = lambda v: [round(x, 3) for x in v]
 models = {}
 
-for name in ('hotels', 'tackle_shop', 'lighthouse', 'boats'):
+for name in ('hotels', 'tackle_shop', 'lighthouse', 'boats', 'trees'):
     bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, 'assets', 'models', name + '.blend'))
     lines = {}
     for o in bpy.data.objects:
@@ -25,7 +25,7 @@ for name in ('hotels', 'tackle_shop', 'lighthouse', 'boats'):
         if not hasattr(cu, 'body'):
             cu.bevel_resolution, cu.resolution_u = 1, 1
     dg = bpy.context.evaluated_depsgraph_get()
-    roots = [o for o in bpy.context.scene.collection.objects if o.type == 'EMPTY' and not o.parent and o.name != 'preview_env']
+    roots = [o for o in bpy.context.scene.collection.objects if o.type == 'EMPTY' and not o.parent and not o.name.startswith('preview')]
     for root in roots:
         parts, labels = {}, []
         inv = root.matrix_world.inverted()
