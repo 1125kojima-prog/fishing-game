@@ -213,6 +213,20 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   assert(easy >= 0.95, 'common fish stay easy: ' + easy);
   assert(hard <= 0.1, 'legendary with starter gear needs more than steady reeling: ' + hard);
   assert(hardTop > hard, 'top gear helps vs legendary: ' + hard + ' -> ' + hardTop); }
+// 「暴れたら巻くのをやめる」だけでは、少し良い道具でも伝説は釣れない（#10）
+{ const fishL = D.FISH.filter(f => f.rarity === 'legendary')[Math.floor(D.FISH.filter(f => f.rarity === 'legendary').length / 2)], fishE = D.FISH.filter(f => f.rarity === 'epic')[3];
+  const GEAR = [['keiryu', 'basic'], ['iso', 'hispeed'], ['carbon', 'smooth'], ['kohaku', 'gouriki'], ['ryujin', 'exist']];
+  const stopper = (fish, g, n) => { let won = 0;   // 気づくのに0.47秒かかる人が、暴れたら離し、落ち着いたら巻く
+    for (let k = 0; k < n; k++) { const rod = D.RODS.find(r => r.id === GEAR[g][0]), reel = D.REELS.find(r => r.id === GEAR[g][1]), hard = F.grip({ fish, rod, reel });
+      const fs = { phase: 'fight', rod, reel, fish, size: fish.size[0] + (fish.size[1] - fish.size[0]) * 0.7, fishDist: 6, maxDist: 6 + 3 * (1 - F.TUNE.escape * hard), tension: 0.5, danger: 0, mode: 'calm', modeT: 2 }, hist = [];
+      let seed = k * 977 + g + 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 3000 && fs.phase === 'fight'; i++) { hist.push(fs.mode); const seen = hist[Math.max(0, hist.length - 15)]; F.update(fs, {}, (seen === 'run' ? 0 : 0.8) * F.vmax(rod) * (1 + reel.drag), 1 / 30, rng); }
+      if (fs.result && fs.result.type === 'caught') won++; } return won / n; };
+  const L = GEAR.map((_, g) => stopper(fishL, g, 60)), E = GEAR.map((_, g) => stopper(fishE, g, 60));
+  console.log('暴れたら止める（伝説）', L.join(' '), '（エピック）', E.join(' '));
+  assert(L[0] <= 0.05, '最初の道具で伝説は釣れない ' + L[0]); assert(L[1] <= 0.3, 'アンコモンの道具で伝説は3割以下 ' + L[1]);
+  assert(L[1] < L[2] && L[2] <= 0.85 && L[3] >= 0.9 && L[4] >= 0.9, '道具が良いほど釣れる ' + L);
+  assert(E[0] <= 0.4 && E[1] < 1, 'エピックも待つだけでは確実に釣れない ' + E); }
 
 // ---- プレイヤーの状態（歩きモーションが釣り中に残らない）----
 {
