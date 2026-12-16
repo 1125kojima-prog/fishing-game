@@ -61,7 +61,7 @@ GameFont.ready(function () {
     app.say(C.locOf(state).name + 'にキャスト！ 右のボタンをぐるぐる回して巻こう', 4);
   }
 
-  const nearestBoat = () => game.big ? null : game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
+  const nearestBoat = () => game.big ? null : game.boats.find(b => (!b.kayak || state.ownedKayak) && Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
   // バイク（駐輪場の自販機で C.BIKE_PRICE コイン。どのエリアでも使える。ホテル前の駐輪場に止まっている）
   const bikeSpot = () => game.bikePark[game.area.id] || game.area.bike;
   const nearBike = () => { const b = bikeSpot(); return !!b && state.ownedBike && !game.boat && !game.big && Math.hypot(b.x - game.x, b.y - game.y) < T * 2.4; };
@@ -97,6 +97,7 @@ GameFont.ready(function () {
     } else if (s.act === 'closet') app.openBag('wear');
     else if (s.act === 'vending') app.openVending();
     else if (s.act === 'boatseller') app.openBoatShop();
+    else if (s.act === 'kayakseller') app.openBoatShop('kayak');
   }
   $('btn-interact').onclick = interact;
   function toggleBoat() {
@@ -108,7 +109,7 @@ GameFont.ready(function () {
       game.x = land.x; game.y = land.y; game.boat = null; app.say('ボートから降りた');
     } else {
       const b = nearestBoat(); if (!b) return;
-      game.boat = b; game.x = b.x; game.y = b.y; app.say('ボートに乗った！ 水の上を移動できる');
+      game.boat = b; game.x = b.x; game.y = b.y; app.say((b.kayak ? 'カヤック' : 'ボート') + 'に乗った！ 水の上を移動できる');
     }
   }
   $('btn-board').onclick = toggleBoat;

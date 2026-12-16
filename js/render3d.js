@@ -611,6 +611,7 @@
     if (area.shop) buildHouse(group, area.shop, { floors: 1, wall: '#e6f4ff', baseC: 0x5a6a7a, roof: 0x4aa3df, awning: '#4aa3df', signC: '#2f7fd0', label: '釣具', awningW: 3.6, signW: 6 });
     if (area.parking) buildParking(group, area.parking);
     if (area.vending) buildVending(group, area.vending);
+    if (area.kayakSale) { const s = area.kayakSale.seller, n = npc(0x3aa0a0, 0x5a3a28); n.position.set(s.x / T, 0.06, s.y / T); n.rotation.y = Math.PI; group.add(n); }   // 仮の売主（見た目担当が作り直す）
     if (area.bulletin) {
       const b = area.bulletin, g = new THREE.Group(); g.position.set(b.c + 0.5, 0, b.r + 0.5); g.scale.setScalar(1.5);
       [-0.38, 0.38].forEach(x => { const p = part(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), 0x8a5a2b); p.position.set(x, 0.65, 0); g.add(p); });
@@ -775,6 +776,13 @@
     const hull = part(new THREE.CapsuleGeometry(0.34, 0.9, 4, 10), 0xa0652b); hull.rotation.x = Math.PI / 2; hull.scale.set(1, 1, 0.55); g.add(hull);
     const inner = part(new THREE.CapsuleGeometry(0.24, 0.75, 4, 8), 0xc98a4b, { outline: false }); inner.rotation.x = Math.PI / 2; inner.position.y = 0.08; inner.scale.set(1, 1, 0.5); g.add(inner);
     const seat = part(new THREE.BoxGeometry(0.5, 0.05, 0.12), 0x6a4020); seat.position.set(0, 0.17, -0.1); g.add(seat);
+    return g;
+  }
+  // shortcut: 仮のカヤック（細長い船体と座る穴だけ）、見た目担当のモデルができたら差し替える
+  function buildKayak() {
+    const g = new THREE.Group();
+    const hull = part(new THREE.CapsuleGeometry(0.3, 2.4, 4, 10), 0xf2a81d); hull.rotation.x = Math.PI / 2; hull.scale.set(1, 1, 0.45); g.add(hull);
+    const hole = part(new THREE.CapsuleGeometry(0.2, 0.4, 4, 8), 0x2b2b3a, { outline: false }); hole.rotation.x = Math.PI / 2; hole.position.y = 0.07; hole.scale.set(1, 1, 0.3); g.add(hole);
     return g;
   }
   function buildBigBoat() {
@@ -1038,7 +1046,7 @@
 
     // --- ボート ---
     const wantIds = new Set();
-    game.boats.forEach(b => { wantIds.add(b.id); let m = R3.boats[b.id]; if (!m) { m = R3.boats[b.id] = buildSmallBoat(); scene.add(m); } m.position.set(b.x * U, WATER_Y + 0.12 + Math.sin(t * 1.6 + b.x) * 0.03, b.y * U); if (game.boat !== b) m.rotation.y += 0; else m.rotation.y = Math.atan2(game.face.x, game.face.y); });
+    game.boats.forEach(b => { wantIds.add(b.id); let m = R3.boats[b.id]; if (!m) { m = R3.boats[b.id] = b.kayak ? buildKayak() : buildSmallBoat(); scene.add(m); } m.position.set(b.x * U, WATER_Y + 0.12 + Math.sin(t * 1.6 + b.x) * 0.03, b.y * U); if (game.boat !== b) m.rotation.y += 0; else m.rotation.y = Math.atan2(game.face.x, game.face.y); });
     if (area.bigBoat && game.big) { let m = R3.boats.__big; if (!m) { m = R3.boats.__big = buildBigBoat(); scene.add(m); } m.visible = true; wantIds.add('__big'); m.position.set(area.bigBoat.x * U, WATER_Y + 0.3 + Math.sin(t * 1.1) * 0.05, area.bigBoat.y * U); m.rotation.y = Math.atan2(game.face.x, game.face.y); }
     else if (R3.boats.__big) R3.boats.__big.visible = false;
 
