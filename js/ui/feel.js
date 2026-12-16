@@ -18,8 +18,9 @@
       const cv = $('world'); if (!cv) return;
       if (!Fe.shaking(shake)) { if (cv.style.transform) cv.style.transform = ''; return; }
       const o = Fe.stepShake(shake, dt);
-      // 少し大きくしてからずらす（画面のふちにすき間が見えないように）
-      cv.style.transform = Fe.shaking(shake) ? `translate(${o.x.toFixed(1)}px, ${o.y.toFixed(1)}px) scale(1.03)` : '';
+      // ゆれの幅より大きく広げてからずらす（画面のふちにすき間が見えないように。横向きのスマホでも）
+      const k = Fe.coverScale(shake.amp, root.innerWidth || cv.clientWidth, root.innerHeight || cv.clientHeight);
+      cv.style.transform = Fe.shaking(shake) ? `translate(${o.x.toFixed(1)}px, ${o.y.toFixed(1)}px) scale(${k.toFixed(4)})` : '';
     }
     return { hitFeel, tickShake, shaking: () => Fe.shaking(shake) };
   };

@@ -241,7 +241,9 @@ assert(!W.areas.shop_in.props.some(p => p.type === 'bikestand'), '釣具屋に�
   let maxA = 0, firstA = 0, lastA = 0, n = 0;
   while (Fe.shaking(sh) && n < 600) { const o = Fe.stepShake(sh, 1 / 60, () => 1); const a = Math.hypot(o.x, o.y); if (!n) firstA = a; lastA = a; maxA = Math.max(maxA, a); n++; }
   assert(!Fe.shaking(sh) && n > 10 && n < 60, 'ゆれは1秒以内に止まる');
-  assert(maxA <= Fe.SHAKE_PX_BIG * Math.SQRT2 + 1e-9 && lastA < firstA, 'ゆれは大きすぎず、だんだん小さくなる'); }
+  assert(maxA <= Fe.SHAKE_PX_BIG * Math.SQRT2 + 1e-9 && lastA < firstA, 'ゆれは大きすぎず、だんだん小さくなる');
+  // 広げた分の余白（片側）がゆれの幅より大きい: 横向きスマホ・縦向きスマホ・PC
+  for (const [w, h] of [[844, 390], [390, 844], [1920, 1080]]) { const k = Fe.coverScale(Fe.SHAKE_PX_BIG, w, h); assert((k - 1) * Math.min(w, h) / 2 > Fe.SHAKE_PX_BIG && k >= 1.03, 'ゆれてもすき間が出ない ' + w + 'x' + h); } }
 
 // ---- 明朝体フォント: ソースの文字がすべて同梱フォント（必要な文字だけに絞ったもの）に入っている ----
 // 落ちたら文字を足したということ → python3 tools/subset-font.py を実行し直す

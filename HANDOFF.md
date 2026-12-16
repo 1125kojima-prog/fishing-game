@@ -53,6 +53,7 @@
 10. GitHub Actions で `npm test`。
 
 ## 最近の変更（新しい順）
+- 画面のゆれで、横向きのスマホ（大物）の上下に一瞬すき間が出ていたのを修正（ゆれ幅に合わせて広げる `GameFeel.coverScale`）。画面テスト `tests/e2e/feel.js` を追加
 - ヒットでスマホを振動（`navigator.vibrate`、iPhone の Safari は非対応）＋画面（`#world`）のゆれ。強さは魚の手ごわさと大きさで決まる（`GameFeel.hitStrength`）。「視差効果を減らす」の端末ではゆらさない
 - バイクは駐輪場の自販機で買う（釣具屋では売らない）
 - ホテル前に駐輪場（はじめからある）

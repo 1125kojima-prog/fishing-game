@@ -25,7 +25,10 @@
     return { x: (rng() * 2 - 1) * a, y: (rng() * 2 - 1) * a };
   }
   const shaking = sh => sh.t > 0;
+  // ゆらすときの拡大率: ずらしても画面のふちにすき間が出ないよう、ゆれの幅（amp px）より大きく広げる
+  // 横向きのスマホ（高さ390px）では 3% だけだと上下の余白が約6pxしかなく、大物（約10px）で足りない
+  const coverScale = (amp, w, h) => Math.max(1.03, 1 + 2 * (amp + 1) / Math.max(1, Math.min(w, h)));
 
-  root.GameFeel = { hitStrength, vibePattern, createShake, startShake, stepShake, shaking, SHAKE_SEC, SHAKE_PX, SHAKE_PX_BIG };
+  root.GameFeel = { hitStrength, vibePattern, createShake, startShake, stepShake, shaking, coverScale, SHAKE_SEC, SHAKE_PX, SHAKE_PX_BIG };
   if (typeof module !== 'undefined') module.exports = root.GameFeel;
 })(typeof window !== 'undefined' ? window : globalThis);
