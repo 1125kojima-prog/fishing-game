@@ -194,7 +194,9 @@
     const wallM = toon(0xffffff, { map: wallTex }), WH = 2.6;
     const wall = (x, z, w, d, hh, rep) => { const tx = wallTex.clone(); tx.needsUpdate = true; tx.repeat.set(rep, 1); const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), toon(0xffffff, { map: tx })); m.position.set(x, hh / 2, z); group.add(m); };
     wall(W / 2, 0.5, W, 1, WH, W / 2); wall(0.5, H / 2, 1, H - 1, WH, H / 2); wall(W - 0.5, H / 2, 1, H - 1, WH, H / 2);
-    const low = new THREE.Mesh(new THREE.BoxGeometry(W, 0.35, 0.6), toon(new THREE.Color(th2.accent))); low.position.set(W / 2, 0.17, H - 0.7); group.add(low);
+    // 手前の低い壁（中が見えるように低い）。ドアの所はあける
+    { const gaps = area.props.filter(p => p.type === 'door').map(p => [p.c, p.c + p.w]).sort((a, b) => a[0] - b[0]); let x0 = 0;
+      [...gaps, [W, W]].forEach(([g0, g1]) => { if (g0 - x0 > 0.01) { const low = new THREE.Mesh(new THREE.BoxGeometry(g0 - x0, 0.35, 0.6), toon(new THREE.Color(th2.accent))); low.position.set((x0 + g0) / 2, 0.17, H - 0.7); group.add(low); } x0 = g1; }); }
     const ceilLight = new THREE.PointLight(0xffe8c0, 0.45, 26); ceilLight.position.set(W / 2, 4, H / 2); group.add(ceilLight);
     let board = null;
     const C = (c) => new THREE.Color(c);
@@ -225,6 +227,28 @@
           else { add(part(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 16), 0xfff6e6), cx, 0.55, cz); add(part(new THREE.CylinderGeometry(0.05, 0.08, 0.55, 8), 0x8a5a2b), cx, 0.27, cz); add(part(new THREE.CylinderGeometry(0.08, 0.06, 0.15, 8), 0xffffff), cx, 0.65, cz); } break;
         case 'plant': add(part(new THREE.CylinderGeometry(0.22, 0.17, 0.35, 10), 0xd2733f), cx, 0.18, cz); [[0, 0.65, 0], [0.15, 0.55, 0.08], [-0.13, 0.58, -0.05]].forEach(([dx, y, dz]) => add(part(new THREE.SphereGeometry(0.28, 10, 8), 0x4fae5c), cx + dx, y, cz + dz)); break;
         case 'rug': { const m = new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.2, 0.02, p.h - 0.2), toon(p.color)); add(m, cx, 0.012, cz); const inner = new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.6, 0.025, p.h - 0.6), toon(0xfff6e6)); add(inner, cx, 0.014, cz); break; }
+        // 出口のドア: 開いたドア・枠・上に看板・足もとに「→でぐち」の矢印（手前の壁の切れ目に立つ）
+        // 出口のドア: 開いたドア・枠・上に看板・足もとに「→でぐち」の矢印（手前の壁の切れ目に立つ）
+        // カメラとキャラの間に来ると半透明になる（R3.render の「ドアのフェード」）。輪郭線は共有マテリアルなので付けない
+        case 'door': { const z = H - 0.7, x0 = p.c, x1 = p.c + p.w, fc = C(th2.accent), dg = new THREE.Group(), da = (m, x, y, zz) => { m.position.set(x, y, zz); dg.add(m); return m; };
+          [x0, x1].forEach(x => da(new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.3, 0.34), toon(fc)), x, 1.15, z));
+          da(new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.32, 0.22, 0.34), toon(fc)), (x0 + x1) / 2, 2.38, z);
+          const hinge = new THREE.Object3D(); hinge.position.set(x0 + 0.08, 0, z + 0.1); hinge.rotation.y = -1.25; dg.add(hinge);   // 外向きに開いている
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.16, 2.15, 0.08), toon(0xc98a4b)); panel.position.set((p.w - 0.16) / 2, 1.08, 0); hinge.add(panel);
+          const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), toon(0xf2c94c)); knob.position.set(p.w - 0.32, 1.05, 0.06); hinge.add(knob);
+          da(new THREE.Mesh(new THREE.PlaneGeometry(p.w - 0.16, 2.15), new THREE.MeshBasicMaterial({ color: 0xfff3c4 })), (x0 + x1) / 2, 1.08, z + 0.17); // 外の光
+          const s = signText(p.label || 'でぐち', '#3aa76d', Math.max(1.5, p.w + 0.2)); da(s, (x0 + x1) / 2, 2.8, z + 0.2); s.userData.keep = 0.5;    // 看板は薄くしすぎない（出口の目印）
+          dg.traverse(o => { if (o.material) { o.material.transparent = true; o.userData.op = o.material.opacity; } });
+          dg.userData.door = { x: (x0 + x1) / 2, z, fade: 1 }; group.add(dg); (group.userData.doors = group.userData.doors || []).push(dg);
+          const arrow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(128, 128, (x, w, h) => {
+            x.fillStyle = '#3aa76d'; x.beginPath(); x.moveTo(64, 118); x.lineTo(14, 62); x.lineTo(44, 62); x.lineTo(44, 10); x.lineTo(84, 10); x.lineTo(84, 62); x.lineTo(114, 62); x.closePath(); x.fill();
+            x.strokeStyle = '#fff'; x.lineWidth = 6; x.stroke(); }) }));
+          arrow.rotation.x = -Math.PI / 2; add(arrow, (x0 + x1) / 2, 0.03, z - 1.1);
+          add(new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.03, 0.6), toon(0x8a6bd0)), (x0 + x1) / 2, 0.015, z - 0.35); break; }
+        // 通り道のカーペット（ふちは金色。重なった所でふちが上に出ないよう、中身を少し高くする）
+        case 'carpet': add(new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.02, p.h), toon(0xf2c94c)), cx, 0.016, cz);
+          add(new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.2, 0.02, p.h - 0.2), toon(p.color)), cx, 0.022, cz); break;
+        case 'sign': { const s = signText(p.text, p.color || th2.accent, Math.max(1.6, p.w)); s.position.set(cx, 2.45, cz); group.add(s); break; }
         case 'mat': add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.03, 0.7), toon(0x8a6bd0)), cx, 0.015, cz + 0.2); break;
         case 'window': { add(new THREE.Mesh(new THREE.BoxGeometry(p.w * 0.85, 1.0, 0.05), toon(0xffffff)), cx, 1.55, 1.01); add(new THREE.Mesh(new THREE.PlaneGeometry(p.w * 0.75, 0.88), new THREE.MeshBasicMaterial({ color: 0xbfe9ff })), cx, 1.55, 1.04);
           add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.88, 0.02), toon(0xffffff)), cx, 1.55, 1.05); add(new THREE.Mesh(new THREE.BoxGeometry(p.w * 0.95, 0.18, 0.12), toon(C(th2.accent))), cx, 2.08, 1.06); break; }
@@ -232,7 +256,10 @@
           add(part(new THREE.BoxGeometry(p.w - 0.2, 0.22, 2.0), 0x7cc8f6), cx, 0.5, cz + 0.4); add(part(new THREE.CapsuleGeometry(0.17, 0.8, 4, 8), 0xfff6e6), cx, 0.62, p.r + 0.4).rotation.z = Math.PI / 2;
           add(part(new THREE.BoxGeometry(p.w, 0.9, 0.15), 0x8a5a2b), cx, 0.45, p.r + 0.05); break;
         case 'closet': add(part(new THREE.BoxGeometry(p.w, 2.1, 0.8), 0xc98a4b), cx, 1.05, cz); add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.9, 0.02), toon(0x5a3b1b)), cx, 1.05, cz + 0.41);
-          [-0.12, 0.12].forEach(dx => add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), toon(0xf2c94c)), cx + dx, 1.05, cz + 0.43)); break;
+          [-0.12, 0.12].forEach(dx => add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), toon(0xf2c94c)), cx + dx, 1.05, cz + 0.43));
+          { const shirt = canvasTex(64, 64, (x) => { x.fillStyle = '#fff6e6'; x.beginPath(); x.moveTo(20, 8); x.lineTo(4, 22); x.lineTo(12, 30); x.lineTo(18, 26); x.lineTo(18, 58); x.lineTo(46, 58); x.lineTo(46, 26); x.lineTo(52, 30); x.lineTo(60, 22); x.lineTo(44, 8); x.lineTo(38, 12); x.lineTo(26, 12); x.closePath(); x.fill(); });
+            [-0.5, 0.5].forEach(dx => add(new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: shirt, transparent: true })), cx + dx * p.w * 0.5, 1.5, cz + 0.42)); }
+          if (p.label) { const s = signText(p.label, '#c98a4b', 1.7); s.position.set(cx, 2.4, cz + 0.42); group.add(s); } break;
         case 'desk': add(part(new THREE.BoxGeometry(p.w, 0.08, 0.8), 0xc98a4b), cx, 0.75, cz); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(part(new THREE.BoxGeometry(0.07, 0.75, 0.07), 0x8a5a2b, { outline: false }), cx + a * (p.w / 2 - 0.1), 0.37, cz + b * 0.32));
           add(part(new THREE.BoxGeometry(0.35, 0.05, 0.25), 0xe8727a), cx - 0.3, 0.82, cz); add(part(new THREE.BoxGeometry(0.3, 0.2, 0.2), 0x4aa3df), cx + 0.35, 0.89, cz - 0.1); break;
         case 'chair': add(part(new THREE.BoxGeometry(0.45, 0.06, 0.45), 0xc98a4b), cx, 0.45, cz - 0.1); add(part(new THREE.BoxGeometry(0.45, 0.45, 0.06), 0xc98a4b), cx, 0.7, cz + 0.12); break;
@@ -844,6 +871,11 @@
       const bts = view.group && view.group.userData.boats; if (bts) bts.forEach(b => { b.position.y = Math.sin(t * 1.2 + b.userData.bob) * 0.05; b.rotation.z = Math.sin(t * 0.9 + b.userData.bob) * 0.04; }); }
     if (!indoor) clouds.forEach(c => { const u = c.userData; u.a += 0.004 * dt; c.position.set(camera.position.x + Math.cos(u.a) * u.d, camera.position.y + u.y - 6, camera.position.z + Math.sin(u.a) * u.d); c.material.opacity = state.weather === 'sunny' ? 0.92 : 1; c.material.color.copy(night ? new THREE.Color(0x44507a) : state.weather === 'rainy' ? new THREE.Color(0x8a94a2) : new THREE.Color(0xffffff)); c.visible = true; });
 
+    // --- ドアのフェード: カメラとキャラの間にドアがあるときは半透明にして、キャラを隠さない ---
+    { const doors = view.group && view.group.userData.doors; if (doors) doors.forEach(dg => { const d = dg.userData.door, pz = game.y * U, px = game.x * U;
+      const between = pz < d.z && camera.position.z > d.z - 0.5 && Math.abs(px - d.x) < 3.2 && d.z - pz < 5;
+      d.fade += ((between ? 0.3 : 1) - d.fade) * Math.min(1, 8 * dt);
+      dg.traverse(o => { if (o.material) o.material.opacity = o.userData.op * Math.max(d.fade, o.userData.keep || 0); }); }); }
     // --- 掲示板・ワープポイント ---
     if (view.board) { view.board.face.material.map = state.ad ? view.board.texAd : view.board.texNo; view.board.mark.visible = !!state.ad; view.board.mark.position.y = view.board.baseY + Math.sin(t * 6) * 0.1; }
     view.wps.forEach((w, i) => { const on = state.waypoints.includes(w.id); w.crystal.rotation.y = t * 1.5; w.crystal.position.y = 1.1 + Math.sin(t * 2 + i) * 0.1;
