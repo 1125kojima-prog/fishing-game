@@ -344,9 +344,9 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
     assert(doors.length === 1 && exit, A.id + ' door');
     const d = doors[0]; assert(exit.x >= d.c * 32 && exit.x <= (d.c + d.w) * 32 && d.r === A.H - 1, A.id + ' 出口の前にドア');
     A.props.filter(p => p.type === 'carpet').forEach(p => { for (let r = p.r; r < p.r + p.h; r++) for (let c = p.c; c < p.c + p.w; c++) assert(A.canStand((c + 0.5) * 32, (r + 0.5) * 32, 'foot'), A.id + ' carpet walkable ' + c + ',' + r); });
-    assert(onCarpet(A, exit.x, exit.y - 32), A.id + ' ドアの前にカーペット');
+    if (A.id === 'shop_in') assert(!A.props.some(p => p.type === 'carpet') && A.theme.floor !== '#cfd6dd', '釣具屋はカーペットなしの木の床'); else assert(onCarpet(A, exit.x, exit.y - 32), A.id + ' ドアの前にカーペット');
     const goals = [A.counter, A.shopCounter, ...A.spots.filter(s => s.act !== 'exit' && !(A.id === 'room' && s.act === 'door'))].filter(Boolean);
-    goals.forEach(g => assert(onCarpet(A, g.x, g.y), A.id + ' カーペットが ' + (g.label || 'カウンター') + ' まで'));
+    if (A.id !== 'shop_in') goals.forEach(g => assert(onCarpet(A, g.x, g.y), A.id + ' カーペットが ' + (g.label || 'カウンター') + ' まで'));
   }
   assert(W.interiors.room.props.some(p => p.type === 'closet') && W.interiors.room.spots.some(s => s.act === 'closet'), '部屋にクローゼット');
 }
