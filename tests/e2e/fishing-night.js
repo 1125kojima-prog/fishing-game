@@ -15,7 +15,9 @@ module.exports = () => run('歩きながらキャスト・夜の猶予・帰宅'
   assert(f.msg.includes('夜'), '夜の知らせ'); assert(f.area === 'sand' && f.phase === 'fight', 'ファイト中は猶予');
   // 釣り上げる → 見せびらかし → 部屋に帰って売却画面
   await ev(() => { window.__game.game.fs.fishDist = 0.1; });
-  await p.keyboard.down('r'); await p.waitForTimeout(400); await p.keyboard.up('r');
-  await p.keyboard.down('d'); let h; for (let i = 0; i < 30; i++) { await p.waitForTimeout(500); h = await G(); if (h.area === 'room') break; } await p.keyboard.up('d');
+  // 巻いて釣り上げる（見せびらかしが始まるまで）。遅い環境では、ゲーム内の時間が実時間よりゆっくり進むので、見せびらかしは直接終わらせる
+  await p.keyboard.down('r'); await p.waitForFunction(() => !!window.__game.game.showoff, null, { timeout: 30000 }); await p.keyboard.up('r');
+  await ev(() => window.__game.app.endShowoff());
+  let h; for (let i = 0; i < 120; i++) { await p.waitForTimeout(500); h = await G(); if (h.area === 'room') break; }
   assert(h.area === 'room' && !h.moving && h.sale, '部屋に帰り、歩きモーションなしで売却画面');
 });

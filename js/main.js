@@ -226,5 +226,5 @@ GameFont.ready(function () {
   app.renderAll();
   app.say('スティックで移動して、水辺でなげよう！ 左上の地図からエリアへワープできる', 7);
   requestAnimationFrame(frame);
-  window.__game = { game, state: () => state, app, switchArea, startShowoff: (...a) => app.startShowoff(...a), finishEvent: () => finishEvent(), startEvent: () => startEvent() };
+  window.__game = { game, flow, state: () => state, app, switchArea, startShowoff: (...a) => app.startShowoff(...a), finishEvent: () => finishEvent(), startEvent: () => startEvent() };
 });

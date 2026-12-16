@@ -7,6 +7,8 @@ module.exports = () => run('夜の予告・巻き中の猶予・大会中の睡�
   await ev(() => { const g = window.__game.game, s = window.__game.state(); Object.assign(g.fs, { phase: 'retrieve', dist: 99, rod: GameCore.rodOf(s), reel: GameCore.reelOf(s), bait: GameData.BAITS[0], msg: 'x', mode: 'calm' }); s.clock = 19.01; s.time = 'night'; Math.random = () => 0.999; });
   await p.waitForTimeout(1000);
   assert.strictEqual(await ev(() => window.__game.game.area.id), 'sand', '巻き中はすぐには帰らない');
+  // 猶予（ゲーム内20秒）は、遅い環境（Actions）だと実時間でとても長くなるので、残りわずかまで進める。猶予そのものは test.js で確かめている
+  await ev(() => { window.__game.flow.waitT = GameFlow.RETRIEVE_GRACE - 0.5; });
   let t = 0; while (t < 60 && (await ev(() => window.__game.game.area.id)) === 'sand') { await p.waitForTimeout(1000); t++; }
   assert(t < 60 && (await ev(() => !window.__game.game.moving)), '猶予のあとホテルへ帰る');
   // 大会中にベッドで寝る → 大会を締めて結果発表
