@@ -972,9 +972,9 @@
     if (area.bigBoat && game.big) { let m = R3.boats.__big; if (!m) { m = R3.boats.__big = buildBigBoat(); scene.add(m); } m.visible = true; wantIds.add('__big'); m.position.set(area.bigBoat.x * U, WATER_Y + 0.3 + Math.sin(t * 1.1) * 0.05, area.bigBoat.y * U); m.rotation.y = Math.atan2(game.face.x, game.face.y); }
     else if (R3.boats.__big) R3.boats.__big.visible = false;
 
-    // --- バイク（乗っているときは一緒に動く。降りたらその場／ホテルの横に止まる）---
+    // --- バイク（乗っているときは一緒に動く。降りたらその場／ホテル正面のドアの横に止まる）---
     if (!R3.bike) { R3.bike = buildBike(); scene.add(R3.bike); }
-    const park = game.bikePark[area.id] || (area.bike && { x: area.bike.x, y: area.bike.y, yaw: Math.PI }), bk = R3.bike;
+    const park = game.bikePark[area.id] || (area.bike && { x: area.bike.x, y: area.bike.y, yaw: area.bike.yaw != null ? area.bike.yaw : Math.PI }), bk = R3.bike;
     bk.visible = !!state.ownedBike && (game.riding || !!park);
     if (bk.visible) { if (game.riding) { bk.position.set(game.x * U, 0, game.y * U); bk.rotation.y = P.root.rotation.y; } else { bk.position.set(park.x * U, 0, park.y * U); bk.rotation.y = park.yaw; } }
     // --- プレイヤー ---

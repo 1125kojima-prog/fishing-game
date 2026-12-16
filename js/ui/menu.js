@@ -72,9 +72,9 @@
     function renderShop() {
       const state = app.state, bought = () => { app.save(); renderAll(); };
       $('shop-list').innerHTML = '';
-      { const d = document.createElement('div'); d.className = 'card'; d.textContent = `[乗り物] バイク — 走って移動が速くなる。一度買えばどのエリアでも使える（ホテルの横に止まっている）。`;
+      { const d = document.createElement('div'); d.className = 'card'; d.textContent = `[乗り物] バイク — 走って移動が速くなる。一度買えばどのエリアでも使える（ホテル正面のドアの横に止まっている）。`;
         const b = document.createElement('button'); b.textContent = state.ownedBike ? '所持済み' : C.BIKE_PRICE + 'コイン'; b.disabled = state.ownedBike || state.coins < C.BIKE_PRICE;
-        b.onclick = () => { if (C.buyBike(state)) { bought(); app.say('バイクを買った！ ホテルの横に止めてある', 5); } };
+        b.onclick = () => { if (C.buyBike(state)) { bought(); app.say('バイクを買った！ ホテルのドアの横に止めてある', 5); } };
         d.appendChild(b); $('shop-list').appendChild(d); }
       // ウェア（服）: 部位ごとに並べる。買ったらバッグの「服」かクローゼットで着がえ
       ['hat', 'top', 'bottom', 'shoes'].forEach(slot => D.CLOTHES.filter(c => c.slot === slot && c.price > 0).forEach(c => {
@@ -200,7 +200,7 @@
         ['巻く', '釣り中は丸ボタンを指で時計回りにぐるぐる（R、Shift+R で速く）。逆U字ゲージの端まで行くとラインが切れる'],
         ['餌とルアー', 'ルアーは一定の速さで巻く。餌は止めて待つと食いつきやすい。右下のボタンで持ち替え'],
         ['売る', 'ホテル前のカウンターで売ってコインに。夜（19時）になるとホテルに戻って売り、朝まで休む'],
-        ['ボート・バイク', '川のボートに近づいて「のる」（B）。バイクは釣具屋で買うとホテルの横に止まっている'],
+        ['ボート・バイク', '川のボートに近づいて「のる」（B）。バイクは釣具屋で買うとホテル正面のドアの横に止まっている'],
         ['掲示板', 'ホテル横の掲示板に、大型ボート釣りや釣り大会の募集がときどき貼られる'],
         ['地図', '左上のミニマップをタップ（M）。解放したワープポイントへ移動できる']];
       $('help-body').innerHTML = H.map(([h, t]) => `<div class="help-item"><b>${h}</b><p>${t}</p></div>`).join('');

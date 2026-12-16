@@ -371,3 +371,8 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .eq-icon { flex: none; width: 72px; display: grid; place-items: center; } .eq-icon svg { width: 72px; height: auto; }
 .eq-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .eq-text b { font-size: 17px; } .eq-text small { color: #7a6650; line-height: 1.5; }
 .eq-card button { flex: none; border: 2px solid #a88452; background: linear-gradient(#fff, #f3e6c8); color: #6f5132; border-radius: 999px; padding: 6px 16px; font-weight: bold; }
+/* 売却: 「次へ」の右に 早送り・一気に売る */
+#sell-btns { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sell-sub { padding: 8px 14px; font-size: 14px; border-radius: 22px; border: 2px solid var(--gold); background: #fff8e8; color: var(--ink); font-weight: bold; }
+.sell-sub.on { background: linear-gradient(#ffcf7a, #f2a94a); color: #fff; border-color: #fff; box-shadow: 0 0 0 2px var(--gold); }
+#sell-stage.fast .sell-card { transition-duration: .18s; }

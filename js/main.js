@@ -55,7 +55,7 @@ GameFont.ready(function () {
   }
 
   const nearestBoat = () => game.big ? null : game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
-  // バイク（500コインで購入。どのエリアでも使える。ホテルの横に止まっている）
+  // バイク（500コインで購入。どのエリアでも使える。ホテル正面のドアの横に止まっている）
   const bikeSpot = () => game.bikePark[game.area.id] || game.area.bike;
   const nearBike = () => { const b = bikeSpot(); return !!b && state.ownedBike && !game.boat && !game.big && Math.hypot(b.x - game.x, b.y - game.y) < T * 2.4; };
   function toggleBike() {

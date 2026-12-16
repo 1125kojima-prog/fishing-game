@@ -187,7 +187,7 @@
     A.shop = { c: c + 17, r: r + 2, w: 9, h: 7 };
     A.hotelDoor = { x: (c + 7) * T, y: (r + 9.8) * T }; A.shopDoor = { x: (c + 21.5) * T, y: (r + 9.8) * T };
     A.home = A.hotelDoor;   // 外に出たとき・大型ボートから戻ったときの場所
-    A.bike = { x: (c - 1.6) * T, y: (r + 6) * T };   // バイクの駐輪場所（ホテルの横）
+    A.bike = { x: (c + 10.6) * T, y: (r + 9.75) * T, yaw: Math.PI / 2 };   // バイクの駐輪場所（ホテル正面、ドアの右の窓の前。壁に沿って止める）
     A.spots = [{ act: 'door', to: 'hotel_in', label: 'ホテルに入る', x: A.hotelDoor.x, y: A.hotelDoor.y }, { act: 'door', to: 'shop_in', label: '釣具屋に入る', x: A.shopDoor.x, y: A.shopDoor.y }];
   });
   // ---- 建物の中（どのエリアのホテル・釣具屋も同じ間取り。出口から元のエリアへ戻る）----
