@@ -21,6 +21,7 @@
       event: null, // 開催中の釣り大会
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
       book: {}, // fishId -> { count, maxSize }
+      quests: [], questDay: 0, bonusExp: 0,   // 今日の依頼（js/quest.js）／依頼でもらった経験値
     };
   }
 
@@ -79,14 +80,16 @@
     return { items, total };
   }
 
-  function buyCloth(s, id) { const c = byId(D.CLOTHES, id); if (!c || s.ownedClothes.includes(id) || s.coins < c.price) return false; s.coins -= c.price; s.ownedClothes.push(id); return true; }
+  function buyCloth(s, id) { const c = byId(D.CLOTHES, id); if (!c || c.rank || s.ownedClothes.includes(id) || s.coins < c.price) return false; s.coins -= c.price; s.ownedClothes.push(id); return true; }
   function wear(s, id) { const c = byId(D.CLOTHES, id); if (!c || !s.ownedClothes.includes(id)) return false; s.outfit = Object.assign({}, s.outfit, { [c.slot]: id }); return true; }
   const BIKE_PRICE = 500;
   function buyBike(s) { if (s.ownedBike || s.coins < BIKE_PRICE) return false; s.coins -= BIKE_PRICE; s.ownedBike = true; return true; }
+  const RANK_REQ = { epic: 10, legendary: 20 };
   function buy(s, kind, id) {
     const item = byId(kind === 'rod' ? D.RODS : kind === 'reel' ? D.REELS : D.BAITS, id);
     const owned = kind === 'rod' ? s.ownedRods : kind === 'reel' ? s.ownedReels : s.ownedBaits;
     if (!item || owned.includes(id)) return false;
+    if (kind !== 'bait' && anglerRank(s).rank < (RANK_REQ[item.rarity] || 0)) return false;   // エピックはランク10、伝説はランク20から
     if (s.coins < item.price) return false;
     s.coins -= item.price; owned.push(id);
     return true;
@@ -133,7 +136,7 @@
   const RANK_EXP = { common: 10, uncommon: 25, rare: 60, epic: 120, legendary: 250 }, RANK_MAX = 60;
   const rankNeed = r => 100 + (r - 1) * 40;   // ランク r → r+1 に必要な経験値
   function anglerRank(state) {
-    let exp = 0, caught = 0, kinds = 0;
+    let exp = state.bonusExp || 0, caught = 0, kinds = 0;
     for (const id in state.book) { const f = byId(D.FISH, id); if (!f) continue; const n = state.book[id].count || 0; caught += n; kinds++; exp += 30 + n * (RANK_EXP[f.rarity] || 10); }
     let rank = 1, base = 0; while (rank < RANK_MAX && exp >= base + rankNeed(rank)) { base += rankNeed(rank); rank++; }
     return { rank, exp, cur: exp - base, next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX };

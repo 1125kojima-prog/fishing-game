@@ -128,6 +128,30 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   assert(F.ease({ rod: D.RODS.find(r => r.id === 'ryujin'), reel: D.REELS.find(r => r.id === 'ginrei') }) === 1, 'ease max');
   console.log('rare gear catch', low, '->', high); assert(high > low, 'legendary gear lands big fish more often ' + low + ' -> ' + high); }
 
+// 毎日の依頼とランクのごほうび（#8）
+{ const Q = require('./js/quest.js'); let seed = 11; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const s = C.newState(); assert(Q.ensure(s, rng) && s.quests.length === 3 && s.quests.every(q => !q.done && q.coins > 0 && q.exp > 0), '依頼が3件出る');
+  const old = JSON.parse(JSON.stringify(C.newState())); delete old.quests; delete old.bonusExp; delete old.questDay; assert(Q.ensure(old, rng) && old.quests.length === 3 && old.bonusExp === 0, '古いセーブ（quests なし）でも動く');
+  assert(!Q.ensure(s, rng), '同じ日は出し直さない'); s.day++; assert(Q.ensure(s, rng), '朝（日が変わる）に出し直す');
+  for (let k = 0; k < 300; k++) { const t = C.newState(); t.day = k + 1; Q.ensure(t, rng); t.quests.forEach(q => { Q.describe(q);
+      if (q.type !== 'rarity') { const f = D.FISH.find(x => x.id === q.fish); assert(f && f.locs.some(l => l !== 'offshore' && l !== 'sandfar'), '無理な依頼を出さない（歩いて行けない魚）'); if (q.type === 'size') assert(q.minSize > f.size[0] && q.minSize < f.size[1], 'サイズの目標が範囲内'); } else assert(D.FISH.some(f => f.locs.includes(q.loc))); }); }
+  // 達成するとコインと経験値
+  const u = C.newState(); u.quests = [{ id: 'a', type: 'count', fish: 'aji', n: 2, got: 0, coins: 100, exp: 50, done: false }, { id: 'b', type: 'size', fish: 'aji', n: 1, got: 0, minSize: 30, coins: 70, exp: 20, done: false }]; u.questDay = u.day; u.bonusExp = 0;
+  const aji = D.FISH.find(f => f.id === 'aji'), r0 = C.anglerRank(u).exp;
+  let o = Q.onCatch(u, aji, 25, 'harbor'); assert(o.done.length === 0 && u.quests[0].got === 1 && u.coins === 0, '1匹目では未達成');
+  o = Q.onCatch(u, aji, 31, 'harbor'); assert(o.done.length === 2 && u.coins === 170 && u.bonusExp === 70 && C.anglerRank(u).exp === r0 + 70, '達成でコインと経験値');
+  assert(Q.onCatch(u, aji, 40, 'harbor').done.length === 0 && u.coins === 170, '達成した依頼は二度もらえない');
+  // ランクで買える道具
+  const kohaku = D.RODS.find(r => r.id === 'kohaku'), ryujin = D.RODS.find(r => r.id === 'ryujin'), v = C.newState(); v.coins = 99999;
+  assert(!C.buy(v, 'rod', 'kohaku') && v.coins === 99999, 'ランク不足ではエピックの竿が買えない'); v.bonusExp = 2400; assert(C.anglerRank(v).rank >= 10 && Q.rankReq(kohaku) === 10 && C.buy(v, 'rod', 'kohaku'), 'ランク10で買える');
+  assert(!C.buy(v, 'rod', 'ryujin') && Q.rankReq(ryujin) === 20, '伝説はランク20から'); v.bonusExp = 9000; assert(C.anglerRank(v).rank >= 20 && C.buy(v, 'rod', 'ryujin'), 'ランク20で買える');
+  // 限定の服
+  const w = C.newState(); assert(Q.grantRankRewards(w).length === 0 && !C.buyCloth(Object.assign(w, { coins: 9999 }), 'cap_gold'), 'ランク不足ではもらえず、買うこともできない');
+  w.bonusExp = 700; assert(C.anglerRank(w).rank >= 5 && Q.grantRankRewards(w).join() === 'cap_gold' && w.ownedClothes.includes('cap_gold') && Q.grantRankRewards(w).length === 0, 'ランク5でゴールドキャップ（一度だけ）');
+  assert(Q.nextUnlock(C.newState()).rank === 5 && Q.titles(C.newState()).length === 0, '次のごほうび・称号');
+  const full = C.newState(); D.FISH.filter(f => f.locs.includes('stream')).forEach(f => { full.book[f.id] = { count: 1, maxSize: 1 }; }); assert(Q.titles(full).includes('渓流マスター'), 'エリアの図鑑を埋めると称号');
+  console.log('依頼', Q.describe(Object.assign(C.newState(), { day: 1 }) && Q.rollQuests(C.newState(), rng)[0])); }
+
 // アタリの駆け引き（#7）: 寄る → つつく → 食う。食う間にあわせると掛かる。早い・遅いと逃げる
 { const st = C.newState(), mkfs = () => { const fs = F.create(); F.begin(fs, st, 20); return fs; };
   let seed = 3; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

@@ -4,7 +4,7 @@
 // 明朝体の読み込みを待ってから始める（3Dの看板などをキャンバスに明朝体で描くため）
 GameFont.ready(function () {
   'use strict';
-  const C = GameCore, Wd = GameWorld, F = GameFishing, R = GameRender, Tn = GameTournament, Pl = GamePlayer, Fl = GameFlow, R3 = window.GameRender3D;
+  const C = GameCore, Wd = GameWorld, F = GameFishing, R = GameRender, Tn = GameTournament, Pl = GamePlayer, Fl = GameFlow, Q = GameQuest, R3 = window.GameRender3D;
   const { $, Sfx } = GameUI.common;
   const T = Wd.T, KEY = 'fishing-collection-v3';
   let use3d = false; // 3D描画が使えるか（使えなければ2D描画に切り替わる）
@@ -15,7 +15,7 @@ GameFont.ready(function () {
   function load() {
     try { const s = Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
       ['nohat', 'cap', 'vest', 'jeans', 'boots'].forEach(id => { if (!s.ownedClothes.includes(id)) s.ownedClothes.push(id); });
-      if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; return s; }
+      if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; Q.ensure(s); Q.grantRankRewards(s); return s; }
     catch (e) { return C.newState(); }
   }
   const save = () => { try { state.pos = Fl.placeOf(game, Wd.areas); localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境（プライベートモード等）でも遊べるように */ } };
@@ -127,7 +127,11 @@ GameFont.ready(function () {
     if (r.type === 'caught') {
       const rec = C.recordCatch(state, r.fish, r.size);
       if (state.event && game.area.id === state.event.area) Tn.recordPlayer(state.event, r.fish, r.size); // 大会の記録
+      const q = Q.onCatch(state, r.fish, r.size, state.location);   // 今日の依頼・ランクアップ
       app.startShowoff(r.fish, r.size, rec);
+      game.notes = game.notes || [];
+      q.done.forEach(x => game.notes.push(`📋 依頼たっせい！\n${Q.describe(x)}\n+${x.coins}コイン・経験値+${x.exp}`));
+      if (q.rankUp) game.notes.push(`🎣 釣り人ランク ${q.rankUp.to} になった！` + q.rankUp.clothes.map(id => `\n「${C.byId(GameData.CLOTHES, id).name}」をもらった`).join(''));
     } else if (r.type === 'break') { app.say('ラインが切れた！ 巻きすぎ注意'); Sfx.fail(); }
     else if (r.type === 'slack') app.say('ラインがたるんで切れた！ もっと巻こう');
     else if (r.type === 'escape') { app.say('逃げられた…'); Sfx.fail(); }
@@ -149,7 +153,7 @@ GameFont.ready(function () {
   function sleepAndBanner(byBed) {
     // 大会の途中で眠ったら、その日の大会はそこで終了（ボットは終了時刻まで釣った扱い）。翌日に持ち越さない
     if (state.event) { Tn.tickBots(state.event, state.event.end); finishEvent(); }
-    C.sleep(state); Fl.reset(flow);
+    C.sleep(state); Q.ensure(state); Fl.reset(flow);
     let extra = '';
     if (state.entry && state.entry.day <= state.day) {
       if (state.entry.day === state.day) { startEvent(); extra = `\n\n釣り大会が始まります！（${Wd.areas[state.event.area].name} / ${Tn.KIND_NAME[state.event.kind]}）`; }

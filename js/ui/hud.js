@@ -82,7 +82,8 @@
       q('.so-line').textContent = `${RARITY_JA[fish.rarity]}　売値 ${rec.coins} コイン → クーラーへ`;
       document.body.classList.add('showing');
     }
-    function endShowoff() { if (!game.showoff) return; game.showoff = null; $('showoff').hidden = true; $('showoff').classList.remove('on'); document.body.classList.remove('showing'); Sfx.click(); }
+    function endShowoff() { if (!game.showoff) return; game.showoff = null; $('showoff').hidden = true; $('showoff').classList.remove('on'); document.body.classList.remove('showing'); Sfx.click();
+      const notes = game.notes && game.notes.splice(0); if (notes && notes.length) { Sfx.coin(); banner(notes.join('\n\n'), 4000); } }
     $('showoff').addEventListener('pointerdown', () => { if (game.showoff && game.showoff.t > 0.9) endShowoff(); });
 
     // ---------- 大会の結果発表 ----------

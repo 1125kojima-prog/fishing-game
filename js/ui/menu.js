@@ -1,7 +1,7 @@
 // メニュー（装備・図鑑・ショップ）、バッグ、餌⇄ルアーの切り替えボタン
 (function (root) {
   root.GameUI.menu = app => {
-    const D = root.GameData, C = root.GameCore, Ic = root.GameIcons;
+    const D = root.GameData, C = root.GameCore, Q = root.GameQuest, Ic = root.GameIcons;
     const { $, rarBadge, names, fishSvg, Sfx } = root.GameUI.common;
     const game = app.game, idle = () => game.fs.phase === 'idle';
 
@@ -100,7 +100,8 @@
         const stat = kind === 'rod' ? `パワー ${'▮'.repeat(it.power)}${it.rarity !== 'common' ? '・大物ファイト ' + '★'.repeat({ uncommon: 1, rare: 2, epic: 3, legendary: 4 }[it.rarity]) : ''}` : kind === 'reel' ? `巻き ${Math.round(it.gear * 100)}%${it.drag ? '・切れにくさ +' + Math.round(it.drag * 100) + '%' : ''}` : '対応サイズ ' + it.size;
         d.innerHTML = `<div class="si-icon">${icon}</div><div class="si-text"><div class="si-name">[${kind === 'rod' ? '竿' : kind === 'reel' ? 'リール' : '餌'}] ${it.name} ${it.rarity ? rarBadge(it.rarity) : ''}</div><div class="si-desc">${stat} — ${it.desc}</div></div>`;
         const b = document.createElement('button'); b.textContent = owned ? '所持済み' : it.price + 'コイン';
-        b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { if (kind === 'reel') state.reel = it.id; if (kind === 'rod') state.rod = it.id; Sfx.coin(); bought(); } };
+        const need = kind === 'bait' ? 0 : Q.rankReq(it), lock = !owned && C.anglerRank(state).rank < need; if (lock) b.textContent = `ランク${need}から`;
+        b.disabled = owned || lock || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { if (kind === 'reel') state.reel = it.id; if (kind === 'rod') state.rod = it.id; Sfx.coin(); bought(); } };
         d.appendChild(b); $('shop-list').appendChild(d);
       }));
     }
@@ -147,7 +148,7 @@
     const hex = n => '#' + n.toString(16).padStart(6, '0');
     function renderProfile() {
       const s = app.state, r = C.anglerRank(s), p = C.progress(s), hat = C.byId(D.CLOTHES, s.outfit.hat);
-      const where = app.game.area ? app.game.area.name : '';
+      const where = app.game.area ? app.game.area.name : '', nu = Q.nextUnlock(s), ti = Q.titles(s);
       $('menu-profile').innerHTML = `
         <div class="mp-left"><div class="mp-avatar">${MI.avatar(hat && hat.color != null ? hex(hat.color) : null)}</div><div class="mp-day">Day ${s.day}</div></div>
         <div class="mp-right">
@@ -156,6 +157,8 @@
           <div class="mp-row"><span>釣り人ランク</span><b class="mp-big">${r.rank}</b></div>
           <div class="mp-exp"><span>経験</span><div class="mp-bar"><i style="width:${r.next ? Math.round(r.cur / r.next * 100) : 100}%"></i></div><small>${r.next ? r.cur + ' / ' + r.next : 'MAX'}</small></div>
           <div class="mp-row"><span>魚図鑑</span><b>${p.caught} / ${p.total}</b></div>
+          <div class="mp-row"><span>次のごほうび</span><b class="mp-next">${nu ? 'ランク' + nu.rank + '：' + nu.text : 'すべて手に入れた'}</b></div>
+          ${ti.length ? `<div class="mp-row"><span>称号</span><b>${ti.join('・')}</b></div>` : ''}
           <div class="mp-row"><span>所持コイン</span><b>${s.coins.toLocaleString()}</b></div>
         </div>`;
       $('menu-profile').querySelector('.mp-name b').textContent = s.name || '釣り人';
