@@ -262,6 +262,18 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .book-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .book-filter .chip { border: 2px solid #c9b48a; background: #fffaf0; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; color: #5a4a30; }
 .book-filter .chip.on { background: #ffcf6a; border-color: #d89a2a; font-weight: bold; }
+#hud > #progress { cursor: pointer; }
+/* 図鑑の表紙: 全国図鑑を大きく、エリアごとの図鑑を並べる。埋めた割合のバーつき */
+.book-filter { align-items: center; } .book-filter > b { color: var(--ink); }
+.book-cover { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.bc-book { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 8px; padding: 10px 12px; text-align: left; color: var(--ink);
+  background: var(--cream); border: 2px solid var(--gold); border-radius: 10px; }
+.bc-book.bc-all { grid-column: 1 / -1; background: linear-gradient(#fff3d6, #ffe2a6); padding: 14px 16px; }
+.bc-name { font-weight: bold; } .bc-all .bc-name { font-size: 20px; }
+.bc-pct { font-size: 20px; color: var(--gold-d); } .bc-all .bc-pct { font-size: 32px; }
+.bc-book small { grid-column: 1 / -1; opacity: .75; }
+.bc-bar { grid-column: 1 / -1; display: block; height: 8px; background: #0001; border-radius: 4px; overflow: hidden; }
+.bc-bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--leaf), #9be06a); }
 .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .book-card { position: relative; border: 3px solid #d8c8a8; border-radius: 14px; background: linear-gradient(#fffdf6, #f6eedc); padding: 6px 8px 8px; cursor: pointer; text-align: center; transition: transform .12s; }
 .book-card:hover { transform: translateY(-2px); }

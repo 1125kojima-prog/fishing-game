@@ -39,17 +39,25 @@
       });
     }
 
-    // ---------- 図鑑: 場所で絞り込み、魚のイラストのカードを並べる。カードを押すとくわしい情報 ----------
-    let bookLoc = 'all';
+    // ---------- 図鑑: 表紙（全国図鑑とエリアごとの図鑑。埋めた割合つき）→ 選んだ図鑑の魚のカード。カードを押すとくわしい情報 ----------
+    let bookLoc = null;   // null は表紙
+    const BOOKS = () => [['all', '全国図鑑'], ...D.LOCATIONS.map(l => [l.id, l.name + 'の図鑑'])];
+    const bookStat = id => { const fishes = D.FISH.filter(f => id === 'all' || f.locs.includes(id)), got = fishes.filter(f => app.state.book[f.id]).length;
+      return { got, all: fishes.length, pct: fishes.length ? Math.floor(got / fishes.length * 100) : 0 }; };   // 全部そろうまで100%にしない
+    function renderCover(list) {
+      const cv = document.createElement('div'); cv.className = 'book-cover';
+      BOOKS().forEach(([id, nm]) => { const st = bookStat(id), b = document.createElement('button'); b.className = 'bc-book' + (id === 'all' ? ' bc-all' : ''); b.dataset.loc = id;
+        b.innerHTML = `<span class="bc-name">${nm}</span><b class="bc-pct">${st.pct}%</b><small>${st.got} / ${st.all}</small><i class="bc-bar"><i style="width:${st.pct}%"></i></i>`;
+        b.onclick = () => { Sfx.click(); bookLoc = id; renderBook(); $('menu-main').scrollTop = 0; }; cv.appendChild(b); });
+      list.appendChild(cv);
+    }
     function renderBook() {
-      const state = app.state, list = $('book-list'); list.innerHTML = '';
-      const bar = document.createElement('div'); bar.className = 'book-filter';
-      [['all', 'すべて'], ...D.LOCATIONS.map(l => [l.id, l.name])].forEach(([id, nm]) => {
-        const fishes = D.FISH.filter(f => id === 'all' || f.locs.includes(id)), got = fishes.filter(f => state.book[f.id]).length;
-        const b = document.createElement('button'); b.className = 'chip' + (bookLoc === id ? ' on' : ''); b.textContent = `${nm} ${got}/${fishes.length}`;
-        b.onclick = () => { bookLoc = id; renderBook(); }; bar.appendChild(b);
-      });
-      list.appendChild(bar);
+      const list = $('book-list'); list.innerHTML = '';
+      if (!bookLoc) { renderCover(list); return; }
+      const state = app.state, st = bookStat(bookLoc), bar = document.createElement('div'); bar.className = 'book-filter';
+      const back = document.createElement('button'); back.className = 'chip'; back.id = 'btn-book-cover'; back.textContent = '‹ 表紙'; back.onclick = () => { bookLoc = null; renderBook(); };
+      const t = document.createElement('b'); t.textContent = `${BOOKS().find(x => x[0] === bookLoc)[1]}　${st.got} / ${st.all}（${st.pct}%）`;
+      bar.append(back, t); list.appendChild(bar);
       const grid = document.createElement('div'); grid.className = 'book-grid'; list.appendChild(grid);
       D.FISH.filter(f => bookLoc === 'all' || f.locs.includes(bookLoc)).forEach(f => {
         const e = state.book[f.id], d = document.createElement('div'), no = D.FISH.indexOf(f) + 1;
@@ -190,7 +198,7 @@
     });
     function setMode(m) { panel.classList.remove('mode-hub', 'mode-view', 'mode-shop'); panel.classList.add('mode-' + m); $('menu-main').scrollTop = 0; }
     function openView(v, title) {
-      if (v === 'records') renderRecords(); if (v === 'help') renderHelp();
+      if (v === 'records') renderRecords(); if (v === 'help') renderHelp(); if (v === 'book') { bookLoc = null; renderBook(); }
       $('menu-view-title').textContent = title; showView(v); setMode('view');
     }
     $('btn-menu-back').onclick = () => { renderProfile(); setMode('hub'); };
@@ -235,6 +243,8 @@
       $('menu').hidden = false;
     }
     $('btn-menu').onclick = () => openMenu();
+    $('progress').onclick = () => openMenu('book');   // 上の「図鑑」を押すと図鑑の表紙
+    $('progress').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu('book'); } };
     $('btn-shop').onclick = () => { if (!app.paused() && idle()) openMenu('shop', true); };
     $('btn-menu-close').onclick = close;
 

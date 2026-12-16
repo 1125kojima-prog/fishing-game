@@ -6,7 +6,18 @@ module.exports = () => run('バッグ・図鑑・ショップ・地図・掲示�
   assert.strictEqual(await ev(() => document.querySelectorAll('#bag-tabs button').length), 6, 'バッグのタブ');
   await ev(() => document.querySelectorAll('#bag-tabs button')[5].click()); assert((await ev(() => document.getElementById('bag-body').textContent)).includes('× 2'), 'クーラーの魚');
   await click('btn-bag-close');
-  await ev(() => window.__game.app.openMenu('book')); assert.strictEqual(await ev(() => document.querySelectorAll('.book-card').length), await ev(() => GameData.FISH.length), '図鑑のカード');
+  // 上の「図鑑」を押すと表紙。全国図鑑とエリアごとの図鑑に、埋めた割合
+  await ev(() => { const s = window.__game.state(); GameData.FISH.filter(f => f.locs.includes('sand')).slice(0, 3).forEach(f => { s.book[f.id] = { count: 1, maxSize: f.size[0] }; }); });
+  await click('progress'); assert(await vis('menu'), '図鑑ボタンで図鑑が開く');
+  const cover = await ev(() => [...document.querySelectorAll('.bc-book')].map(b => ({ loc: b.dataset.loc, pct: b.querySelector('.bc-pct').textContent })));
+  const want = await ev(() => { const s = window.__game.state(), pct = id => { const fs = GameData.FISH.filter(f => id === 'all' || f.locs.includes(id)); return Math.floor(fs.filter(f => s.book[f.id]).length / fs.length * 100) + '%'; };
+    return ['all', ...GameData.LOCATIONS.map(l => l.id)].map(id => ({ loc: id, pct: pct(id) })); });
+  assert.deepStrictEqual(cover, want, '表紙に全国とエリアごとの割合');
+  assert(cover.find(c => c.loc === 'sand').pct !== '0%', '砂浜の図鑑が埋まっている割合');
+  await ev(() => document.querySelector('.bc-all').click());
+  assert.strictEqual(await ev(() => document.querySelectorAll('.book-card').length), await ev(() => GameData.FISH.length), '全国図鑑のカード');
+  await click('btn-book-cover'); await ev(() => document.querySelector('.bc-book[data-loc="sand"]').click());
+  assert.strictEqual(await ev(() => document.querySelectorAll('.book-card').length), await ev(() => GameData.FISH.filter(f => f.locs.includes('sand')).length), '砂浜の図鑑のカード');
   await ev(() => document.querySelector('.book-card').click()); assert(await ev(() => !!document.querySelector('.bk-info')), '図鑑のくわしい情報');
   await click('btn-menu-close');
   await ev(() => window.__game.app.openMenu('shop', true));
