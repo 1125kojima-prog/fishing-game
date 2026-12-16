@@ -62,7 +62,7 @@
       const sp = game.area.shopCounter; $('btn-shop').hidden = fishing || !sp || Math.hypot(sp.x - game.x, sp.y - game.y) > T * 1.8;
       const spot = app.nearSpot(); $('btn-interact').hidden = fishing || !spot || !$('banner').hidden; if (spot) $('btn-interact').textContent = spot.label;
       const bt = C.byId(D.BAITS, state.bait); $('bait-bar').hidden = fishing;
-      $('btn-kind').textContent = (bt.kind === 'lure' ? 'ルアー：' : '餌：') + bt.name; $('btn-kind').classList.toggle('lure', bt.kind === 'lure');
+      $('btn-kind').textContent = (bt.kind === 'lure' ? 'ルアー：' : '餌：') + bt.name + (C.finiteBait(bt) ? ` ×${C.baitLeft(state, bt.id)}` : ''); $('btn-kind').classList.toggle('lure', bt.kind === 'lure');
       $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';
       $('meters').hidden = fs.phase !== 'fight'; $('arch').hidden = fs.phase !== 'fight';
       if (fs.phase === 'fight') { drawArch(fs.tension); $('bar-dist').style.width = Math.max(0, 100 - (fs.fishDist / fs.maxDist) * 100) + '%'; }

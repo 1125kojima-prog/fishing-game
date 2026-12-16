@@ -180,6 +180,18 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   for (let k = 0; k < 200; k++) { const t = C.newState(); t.day = k + 1; Q.ensure(t, rng); t.quests.forEach(q => { const locs = q.type === 'rarity' ? [q.loc] : D.FISH.find(f => f.id === q.fish).locs; assert(locs.some(l => C.areaUnlocked(t, l) || l === 'sandfar'), '行けないエリアの依頼は出さない'); }); C.rollAd(t, rng); assert(!t.ad || t.ad.type !== 'tourney' || C.areaUnlocked(t, t.ad.area), '行けないエリアの大会は出さない'); }
   console.log('依頼', Q.describe(Object.assign(C.newState(), { day: 1 }) && Q.rollQuests(C.newState(), rng)[0])); }
 
+// 餌は有限（ミミズ・ルアー以外）。1種類999個まで、釣れるたびに1個減る
+{ const s = C.newState(); s.coins = 100000;
+  assert(C.baitLeft(s, 'mimizu') === Infinity && C.baitLeft(s, 'spoon') === Infinity && !C.finiteBait(D.BAITS.find(b => b.id === 'spoon')), 'ミミズとルアーは無限');
+  assert(!C.buy(s, 'bait', 'aoimushi') && C.buyBait(s, 'aoimushi', 10) && C.baitLeft(s, 'aoimushi') === 10 && s.coins === 100000 - C.baitPrice(D.BAITS.find(b => b.id === 'aoimushi'), 10), '10個買える');
+  assert(C.buyBait(s, 'aoimushi', 980) && C.baitLeft(s, 'aoimushi') === 990 && !C.buyBait(s, 'aoimushi', 10) && C.baitLeft(s, 'aoimushi') === 990, '999個を超えて持てない');
+  assert(C.buyBait(s, 'aoimushi', 9) && C.baitLeft(s, 'aoimushi') === 999, '999個ちょうどまで');
+  const poor = C.newState(); poor.coins = 5; assert(!C.buyBait(poor, 'okiami', 10) && C.baitLeft(poor, 'okiami') === 0, 'お金が足りないと買えない');
+  s.bait = 'aoimushi'; assert(C.useBait(s).left === 998 && C.baitLeft(s, 'aoimushi') === 998, '釣れたら1個減る');
+  s.bait = 'mimizu'; assert(C.useBait(s).left === Infinity, 'ミミズは減らない'); s.bait = 'spoon'; assert(!C.useBait(s).empty, 'ルアーは減らない');
+  s.bait = 'okiami'; s.baitCount.okiami = 1; s.ownedBaits.push('okiami'); const u = C.useBait(s); assert(u.empty && C.fixBait(s) === 'ミミズ' && s.bait === 'mimizu', 'なくなったらミミズに戻る');
+  assert(C.fixBait(s) === null && C.baitUsable(s, 'mimizu') && !C.baitUsable(s, 'okiami'), '使える餌ならそのまま'); }
+
 // アタリの駆け引き（#7）: 寄る → つつく → 食う。食う間にあわせると掛かる。早い・遅いと逃げる
 { const st = C.newState(), mkfs = () => { const fs = F.create(); F.begin(fs, st, 20); return fs; };
   let seed = 3; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

@@ -13,9 +13,10 @@ GameFont.ready(function () {
   let state = load();
   const flow = Fl.create();
   function load() {
-    try { const s = Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
+    try { const raw = JSON.parse(localStorage.getItem(KEY)) || {}, s = Object.assign(C.newState(), raw), D0 = GameData; if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
       ['nohat', 'cap', 'vest', 'jeans', 'boots'].forEach(id => { if (!s.ownedClothes.includes(id)) s.ownedClothes.push(id); });
-      if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; Q.ensure(s); Q.checkRank(s); return s; }
+      if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; if (!raw.baitCount) { s.baitCount = {}; D0.BAITS.forEach(b => { if (C.finiteBait(b) && s.ownedBaits.includes(b.id)) s.baitCount[b.id] = 30; }); }   // 古いセーブ: 持っていた餌は30個ずつ
+      C.fixBait(s); Q.ensure(s); Q.checkRank(s); return s; }
     catch (e) { return C.newState(); }
   }
   const save = () => { try { state.pos = Fl.placeOf(game, Wd.areas); localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境（プライベートモード等）でも遊べるように */ } };
@@ -127,9 +128,10 @@ GameFont.ready(function () {
     if (r.type === 'caught') {
       const rec = C.recordCatch(state, r.fish, r.size);
       if (state.event && game.area.id === state.event.area) Tn.recordPlayer(state.event, r.fish, r.size); // 大会の記録
+      const ub = C.useBait(state); game.notes = game.notes || [];
+      if (ub.empty) { const alt = C.fixBait(state); game.notes.push(`🪱 ${ub.name}を使い切った。${alt}に切り替えた（ショップで買える）`); }
       const q = Q.onCatch(state, r.fish, r.size, state.location);   // 今日の依頼・ランクアップ
       app.startShowoff(r.fish, r.size, rec);
-      game.notes = game.notes || [];
       q.done.forEach(x => game.notes.push(`📋 依頼たっせい！\n${Q.describe(x)}\n+${x.coins}コイン・経験値+${x.exp}`));
       if (q.rankUp) game.notes.push(`🎣 釣り人ランク ${q.rankUp.to} になった！` + q.rankUp.clothes.map(id => `\n「${C.byId(GameData.CLOTHES, id).name}」をもらった`).join('') + q.rankUp.areas.map(id => `\n${Wd.areas[id].name}エリアに行けるようになった！（地図からワープ）`).join(''));
     } else if (r.type === 'break') { app.say('ラインが切れた！ 巻きすぎ注意'); Sfx.fail(); }

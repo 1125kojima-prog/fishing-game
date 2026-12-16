@@ -21,6 +21,7 @@
       event: null, // 開催中の釣り大会
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
       book: {}, // fishId -> { count, maxSize }
+      baitCount: {},   // 餌の残り（ミミズ・ルアー以外は有限。1種類 BAIT_MAX 個まで）
       quests: [], questDay: 0, bonusExp: 0, rankSeen: null,   // rankSeen: 最後に知らせたランク（null は未設定。js/quest.js の checkRank が今のランクを入れる）
    // 今日の依頼（js/quest.js）／依頼でもらった経験値
     };
@@ -90,10 +91,34 @@
   const AREA_RANK = { sand: 1, harbor: 5, stream: 10, biglake: 15, rocks: 20, tropical: 25, amazon: 30 };
   const areaRank = id => AREA_RANK[id] || 1;
   const areaUnlocked = (s, id) => anglerRank(s).rank >= areaRank(id);
+  // ---- 餌は有限（ミミズとルアーは無限）。1種類999個まで。釣れるたびに1個減る ----
+  const BAIT_MAX = 999, BAIT_PACK = 10;
+  const finiteBait = b => !!b && b.kind === 'bait' && b.id !== 'mimizu';
+  const baitLeft = (s, id) => finiteBait(byId(D.BAITS, id)) ? ((s.baitCount || {})[id] || 0) : Infinity;
+  const baitUsable = (s, id) => (s.ownedBaits.includes(id) || id === 'mimizu') && baitLeft(s, id) > 0;
+  const baitPrice = (b, n) => Math.ceil(b.price * n / BAIT_PACK);   // price は10個の値段
+  function buyBait(s, id, n) {
+    const b = byId(D.BAITS, id); if (!finiteBait(b) || !(n > 0)) return false;
+    s.baitCount = s.baitCount || {}; const cur = s.baitCount[id] || 0, cost = baitPrice(b, n);
+    if (cur + n > BAIT_MAX || s.coins < cost) return false;
+    s.coins -= cost; s.baitCount[id] = cur + n; if (!s.ownedBaits.includes(id)) s.ownedBaits.push(id); return true;
+  }
+  // 魚が釣れたときに呼ぶ。使っている餌が1個減る。なくなったら { empty: true, name }
+  function useBait(s) {
+    const b = byId(D.BAITS, s.bait); if (!finiteBait(b)) return { left: Infinity, empty: false };
+    s.baitCount = s.baitCount || {}; s.baitCount[b.id] = Math.max(0, (s.baitCount[b.id] || 0) - 1);
+    return { left: s.baitCount[b.id], empty: s.baitCount[b.id] === 0, name: b.name };
+  }
+  // 使えない餌をつけたままなら、持っている別の餌（なければミミズ）に替える。替えたら名前を返す
+  function fixBait(s) {
+    if (baitUsable(s, s.bait)) return null;
+    const last = (s.lastBait || {}).bait, alt = D.BAITS.find(b => b.kind === 'bait' && b.id === last && baitUsable(s, b.id)) || D.BAITS.find(b => b.id === 'mimizu');
+    s.bait = alt.id; (s.lastBait = s.lastBait || {}).bait = alt.id; return alt.name;
+  }
   function buy(s, kind, id) {
     const item = byId(kind === 'rod' ? D.RODS : kind === 'reel' ? D.REELS : D.BAITS, id);
     const owned = kind === 'rod' ? s.ownedRods : kind === 'reel' ? s.ownedReels : s.ownedBaits;
-    if (!item || owned.includes(id)) return false;
+    if (!item || owned.includes(id) || finiteBait(item)) return false;   // 有限の餌は buyBait で買う
     if (kind !== 'bait' && anglerRank(s).rank < (RANK_REQ[item.rarity] || 0)) return false;   // エピックはランク10、伝説はランク20から
     if (s.coins < item.price) return false;
     s.coins -= item.price; owned.push(id);
@@ -149,6 +174,6 @@
   }
 
   root.GameCore = { anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
-    AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
+    BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);
