@@ -10,7 +10,7 @@ GameFont.ready(function () {
   let use3d = false; // 3D描画が使えるか（使えなければ2D描画に切り替わる）
 
   // ---------- セーブ ----------
-  let state = load();
+  let loadFailed = false, state = load();
   const flow = Fl.create();
   function load() {
     try { const raw = JSON.parse(localStorage.getItem(KEY)) || {}, s = Object.assign(C.newState(), raw), D0 = GameData; if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
@@ -19,7 +19,9 @@ GameFont.ready(function () {
       if (raw.priceScale !== D0.PRICE_SCALE) { const k = D0.PRICE_SCALE / (raw.priceScale || 1); s.coins = Math.round((s.coins || 0) * k); s.cooler.forEach(c => { c.coins = Math.round(c.coins * k); }); (s.quests || []).forEach(q => { q.coins = Math.round(q.coins * k); }); s.priceScale = D0.PRICE_SCALE; }   // 古いセーブの所持金も同じ桁に
       if (!raw.baitCount) { s.baitCount = {}; D0.BAITS.forEach(b => { if (C.finiteBait(b) && s.ownedBaits.includes(b.id)) s.baitCount[b.id] = 30; }); }   // 古いセーブ: 持っていた餌は30個ずつ
       C.fixBait(s); Q.ensure(s); Q.checkRank(s); return s; }
-    catch (e) { return C.newState(); }
+    catch (e) {   // 読めないセーブは消さずに別のキーへ残してから、新しく始める（#17）
+      try { const old = localStorage.getItem(KEY); if (old != null) { localStorage.setItem(KEY + '-backup', old); loadFailed = true; } } catch (e2) { /* 保存できない環境 */ }
+      return C.newState(); }
   }
   const save = () => { try { state.pos = Fl.placeOf(game, Wd.areas); localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境（プライベートモード等）でも遊べるように */ } };
   // 閉じる・別アプリに切り替えるときにも保存（スマホはタブが突然終了することがある）
@@ -238,7 +240,7 @@ GameFont.ready(function () {
   }
 
   app.renderAll();
-  app.say('スティックで移動して、水辺でなげよう！ 左上の地図からエリアへワープできる', 7);
+  app.say(loadFailed ? 'セーブが読めなかったので新しく始めました（元のデータは残してあります）' : 'スティックで移動して、水辺でなげよう！ 左上の地図からエリアへワープできる', 7);
   requestAnimationFrame(frame);
   window.__game = { game, flow, state: () => state, app, switchArea, startShowoff: (...a) => app.startShowoff(...a), finishEvent: () => finishEvent(), startEvent: () => startEvent() };
 });
