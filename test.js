@@ -226,6 +226,12 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
   assert([h.boatSale.seller, h.boatSale.boat].every(o => Math.hypot(o.x - sp.x, o.y - sp.y) < T * 4), '売主と船が近くにある');
   assert(h.tileAt(Math.floor(sp.x / T), Math.floor(sp.y / T)) === 'c' && Math.floor(sp.y / T) >= 128, '堤防（防波堤）の端にある');
   s.coins = C.BOAT_PRICE - 1; assert(!C.buyBoat(s) && !s.ownedBoat, '足りないと買えない'); s.coins = C.BOAT_PRICE + 5; assert(C.buyBoat(s) && s.ownedBoat && s.coins === 5, '買える'); assert(!C.buyBoat(s) && s.coins === 5, '二度は買えない'); }
+// 北の湖のカヤック（10万コイン）。桟橋の先の横に置いてあり、桟橋の上に売主
+{ const L = W.areas.biglake, T = W.T, s = C.newState(), k = L.createBoats().find(b => b.kayak), sp = L.spots.find(p => p.act === 'kayakseller');
+  assert(C.KAYAK_PRICE === 100000 && s.ownedKayak === false && k && sp, 'カヤックと売主がいる');
+  assert(L.boatWater.includes(L.tileAtPx(k.x, k.y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => L.tileAtPx(k.x + dx * T, k.y + dy * T) === 'd'), 'カヤックは桟橋の横の水の上');
+  assert(L.tileAtPx(sp.x, sp.y) === 'd' && L.canStand(sp.x, sp.y) && Math.hypot(k.x - sp.x, k.y - sp.y) < T * 4, '売主は桟橋の上でカヤックの近く');
+  s.coins = C.KAYAK_PRICE - 1; assert(!C.buyKayak(s) && !s.ownedKayak, '足りないと買えない'); s.coins = C.KAYAK_PRICE; assert(C.buyKayak(s) && s.ownedKayak && s.coins === 0 && !C.buyKayak(s), '買える・二度は買えない'); }
 
 // 餌は有限（ミミズ・ルアー以外）。1種類999個まで、釣れるたびに1個減る
 { const s = C.newState(); s.coins = 10000000;

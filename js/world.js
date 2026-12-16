@@ -25,7 +25,7 @@
       const ok = mode === 'boat' ? A.boatWater : '.adqcF';   // F=屋内の床   // q=岩場 c=コンクリート（歩ける）
       return ok !== '' && [[-half, -half], [half, -half], [-half, half], [half, half]].every(([dx, dy]) => ok.includes(A.tileAtPx(x + dx, y + dy)));
     };
-    A.createBoats = () => A.boatSpots.map(b => ({ id: b.id, x: (b.c + 0.5) * T, y: (b.r + 0.5) * T }));
+    A.createBoats = () => A.boatSpots.map(b => ({ id: b.id, kayak: !!b.kayak, x: (b.c + 0.5) * T, y: (b.r + 0.5) * T }));
     A.findLanding = (x, y, face) => { // ボートの近くの陸（向いている方向を優先）
       const base = Math.atan2(face.y, face.x);
       for (const rad of [40, 48, 56, 30]) for (let k = 0; k < 16; k++) {
@@ -140,12 +140,16 @@
   piers.forEach((x, i) => tropical.addWaypoint('tropical_pier' + (i + 1), '桟橋の先 ' + (i + 1), x, tcoast(x) + 17));
 
   // ---- 北の湖エリア（冷たく大きな湖。サケ・マス類）----
-  const biglake = addTools(makeArea('biglake', '北の湖', 220, 160, { zones: { k: 'biglake' },
+  const biglake = addTools(makeArea('biglake', '北の湖', 220, 160, { zones: { k: 'biglake' }, boatWater: 'k',
     theme: { grass: ['#8fc98a', '#87c282'], a: '#e8dcc0', k: '#4fb0d0', d: '#c9a06a', tree: 'pine' } }));
   for (let r = 1; r < 159; r++) for (let c = 1; c < 219; c++) { const dx = (c - 110) / 72, dy = (r - 80) / 50, d = Math.sqrt(dx * dx + dy * dy) + (fbm(c / 14, r / 14, 31) - 0.5) * 0.55; if (d < 1) biglake.grid[r][c] = 'k'; else if (d < 1.06) biglake.grid[r][c] = 'a'; }
   biglake.forest(0.62, 31, 8, 0.55); biglake.border();
-  const dock = (A, sx, sy, dx, dy, len) => { let x = sx, y = sy; for (let i = 0; i < 200 && A.tileAt(x, y) !== 'k'; i++) { x += dx; y += dy; } for (let i = 0; i < len && A.tileAt(x, y) === 'k'; i++) { A.grid[y][x] = 'd'; x += dx; y += dy; } };
-  [[80, 2, 0, 1], [140, 2, 0, 1], [100, 157, 0, -1], [2, 65, 1, 0], [217, 95, 0 - 1, 0], [2, 100, 1, 0]].forEach(([x, y, dx, dy]) => dock(biglake, x, y, dx, dy, 12));
+  const dock = (A, sx, sy, dx, dy, len) => { let x = sx, y = sy; for (let i = 0; i < 200 && A.tileAt(x, y) !== 'k'; i++) { x += dx; y += dy; } for (let i = 0; i < len && A.tileAt(x, y) === 'k'; i++) { A.grid[y][x] = 'd'; x += dx; y += dy; } return { c: x - dx, r: y - dy }; };   // 桟橋の先のタイル
+  const docks = [[80, 2, 0, 1], [140, 2, 0, 1], [100, 157, 0, -1], [2, 65, 1, 0], [217, 95, 0 - 1, 0], [2, 100, 1, 0]].map(([x, y, dx, dy]) => dock(biglake, x, y, dx, dy, 12));
+  // 南の桟橋の先の横にカヤック（買った人だけ乗れる）、桟橋の上に売主（3Dのモデルは見た目担当が作り直す）
+  const kd = docks[2]; biglake.boatSpots.push({ id: 'biglake_kayak', kayak: true, c: kd.c + 1, r: kd.r });
+  biglake.kayakSale = { seller: { x: (kd.c + 0.5) * T, y: (kd.r + 3.5) * T } };
+  biglake.extraSpots = [{ act: 'kayakseller', label: 'カヤックの売主に話しかける', x: (kd.c + 0.5) * T, y: (kd.r + 2.5) * T }];
   biglake.placeWaypoints('biglake', ['北の湖の入口', '松林の湖畔', '桟橋のある岸', '東の入り江', '南の砂浜', '朝もやの岸', '西の船着き場', '北東の岬'], [30, 80]);
 
   // ---- 磯エリア（岩場の荒磯）----

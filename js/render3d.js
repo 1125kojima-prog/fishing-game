@@ -583,6 +583,7 @@
     if (area.shop) placeBuilding(group, area.shop, 'tackle_shop');
     if (area.parking) buildParking(group, area.parking);
     if (area.vending) buildVending(group, area.vending);
+    if (area.kayakSale) { const s = area.kayakSale.seller, n = npc(0x3aa0a0, 0x5a3a28); n.position.set(s.x / T, 0.06, s.y / T); n.rotation.y = Math.PI; group.add(n); }   // 仮の売主（見た目担当が作り直す）
     if (area.bulletin) {
       const b = area.bulletin, g = new THREE.Group(); g.position.set(b.c + 0.5, 0, b.r + 0.5); g.scale.setScalar(1.5);
       [-0.38, 0.38].forEach(x => { const p = part(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), 0x8a5a2b); p.position.set(x, 0.65, 0); g.add(p); });
@@ -695,15 +696,15 @@
       const hand = part(new THREE.SphereGeometry(0.05, 10, 8), skin, { mat: { emissive: 0x5a3a28 } }); hand.position.y = -0.48; hand.scale.set(0.9, 1.1, 0.8); a.add(hand); return a; };
     P.armL = mkArm(-0.2); P.armR = mkArm(0.2);
     // --- 竿とリール（右手）---
-    const rod = new THREE.Group(); rod.position.set(0.2, 0.16, 0.42); body.add(rod); P.rod = rod;
+    const rod = new THREE.Group(); rod.position.set(0.12, 0.18, 0.32); body.add(rod); P.rod = rod;   // 左手（+x 側。モデルは +z を向くので armR が左腕）で持つ
     const grip = part(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8), 0x2b2b3a); grip.rotation.x = Math.PI / 2; grip.position.z = 0.02; rod.add(grip);
     const cork = part(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 8), 0xc9a06a, { outline: false }); cork.rotation.x = Math.PI / 2; cork.position.z = -0.08; rod.add(cork);
     const reel = new THREE.Group(); reel.position.set(0, -0.065, 0.1); rod.add(reel);
     const rb = part(new THREE.CylinderGeometry(0.055, 0.055, 0.085, 16), reelD.color); rb.rotation.z = Math.PI / 2; reel.add(rb);
     const spool = part(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 16), 0xe8727a, { outline: false }); spool.rotation.x = Math.PI / 2; spool.position.z = 0.06; reel.add(spool);
-    const spin = new THREE.Group(); spin.position.set(0.07, 0, 0); reel.add(spin); P.spin = spin;
+    const spin = new THREE.Group(); spin.position.set(-0.07, 0, 0); reel.add(spin); P.spin = spin;   // ハンドルは右手側
     const arm = part(new THREE.BoxGeometry(0.018, 0.018, 0.13), 0x9aa4b0, { outline: false }); arm.position.z = 0.065; spin.add(arm);
-    const knob = part(new THREE.SphereGeometry(0.026, 8, 6), 0xff5a5a, { outline: false }); knob.position.set(0.02, 0, 0.13); spin.add(knob);
+    const knob = part(new THREE.SphereGeometry(0.026, 8, 6), 0xff5a5a, { outline: false }); knob.position.set(-0.02, 0, 0.13); spin.add(knob); P.knob = knob;
     const N = 7, len = 0.3; P.segs = []; let parent = rod, z = 0.2;
     for (let i = 0; i < N; i++) {
       const s = new THREE.Group(); s.position.z = z; parent.add(s);
@@ -939,7 +940,7 @@
   R3.viewNext = (yaw, pitch) => { cam.pending = { yaw, pitch }; };
   R3.orbit = (dyaw, dpitch) => { cam.yaw += dyaw; cam.pitch = Math.min(1.3, Math.max(-0.08, cam.pitch + (dpitch || 0))); };
 
-  const tmp = new V3(), tipPos = new V3(), lurePos = new V3(), camTarget = new V3(), lookAt = new V3();
+  const tmp = new V3(), knobPos = new V3(), tipPos = new V3(), lurePos = new V3(), camTarget = new V3(), lookAt = new V3();
 
   function showArea(area, game) {
     if (curArea && areaViews[curArea.id]) scene.remove(areaViews[curArea.id].group);
@@ -1058,6 +1059,12 @@
       const tr = fx.trophy; tr.visible = true; tr.position.set(0, P.hip + hop + 1.57 * up - 0.3, 0.12); tr.rotation.z = Math.sin(t * 9) * 0.12; tr.userData.tail.rotation.y = Math.sin(t * 16) * 0.5;
       tr.userData.stars.forEach(s => { const d = s.userData, a = d.a + t * d.sp; s.position.set(Math.cos(a) * d.r, d.y + Math.sin(t * 3 + d.a) * 0.1, Math.sin(a) * d.r * 0.4); s.scale.setScalar((0.16 + Math.sin(t * 8 + d.a * 3) * 0.06) * Math.min(1, k * 2)); });
     } else { if (fx.trophy) fx.trophy.visible = false; P.armL.rotation.z = P.armR.rotation.z = 0; P.head.rotation.x = 0; }
+    // 左手（armR）でロッドを持ち、釣り中は右手（armL）がリールのハンドルのノブを追って巻く（腕をノブの方へ向ける）
+    if (!so && P.rod.visible && !game.riding) {
+      P.armR.rotation.z = -0.18;
+      if (fishing) { P.root.updateMatrixWorld(true); const k = P.body.worldToLocal(P.knob.getWorldPosition(knobPos)).sub(P.armL.position).normalize();
+        P.armL.rotation.z = Math.asin(k.x); P.armL.rotation.x = Math.atan2(-k.z, -k.y); }
+    }
     P.root.updateMatrixWorld(true); P.tip.getWorldPosition(tipPos);
 
     { const bt = root.GameData.BAITS.find(b => b.id === state.bait); if (bt && bt.hex && fx.lureHex !== bt.hex) { fx.lureHex = bt.hex; fx.lure.children[0].children[0].material.color.set(bt.hex); } }
@@ -1094,7 +1101,10 @@
     // 泳いでいる魚影は、今の場所・時間・天気・餌で釣れる魚から選ぶ
     const GC = root.GameCore;
     if (fx.shoalKey !== state.location && GC.fishWeights(state).length) { fx.shoalKey = state.location; fx.shoal.forEach(m => { const f = GC.rollFish(state); setShadow(m, f, GC.rollSize(f)); }); }
-    fx.shoal.forEach(m => { const u2 = m.userData; u2.a += u2.sp * dt * 0.5; const x = px + Math.cos(u2.a) * u2.d, z = pz + Math.sin(u2.a * 1.3 + u2.ph) * u2.d;
+    fx.shoal.forEach(m => { const u2 = m.userData;
+      // 魚は自分の場所を泳ぐ（人について来ない）。遠く離れたら、人の近くの別の場所に移す
+      if (u2.cx == null || Math.hypot(u2.cx - px, u2.cz - pz) > 18) { u2.cx = px + (Math.random() - 0.5) * 24; u2.cz = pz + (Math.random() - 0.5) * 24; }
+      u2.a += u2.sp * dt * 0.5; const x = u2.cx + Math.cos(u2.a) * u2.d, z = u2.cz + Math.sin(u2.a * 1.3 + u2.ph) * u2.d;
       const wet = area.isWaterPx(x * T, z * T); m.visible = wet && !onBoat === wet; if (!wet) { m.visible = false; return; }
       m.visible = !!u2.ready; m.position.set(x, WATER_Y + 0.01, z); m.scale.setScalar(u2.len * (1 + 0.05 * Math.sin(t * 3 + u2.ph)));
       m.rotation.y = Math.atan2(1.3 * Math.cos(u2.a * 1.3 + u2.ph), Math.sin(u2.a)); });   // 頭(-X)を進む向きへ
