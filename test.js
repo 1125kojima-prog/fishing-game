@@ -515,3 +515,20 @@ console.log('ALL OK');
   const o = Q.onCatch(s, nf, 100, n.loc); assert(o.nushi === n && s.nushi.harbor.size === 100 && Q.titles(s).includes(n.title), '釣ると記録と称号');
   assert(count(s) === 0 && !Q.nushiRumors(s).some(r => r.nushi === n), '1回釣ったらもう出ない・うわさも消える');
   console.log('ok 主', hit); }
+
+// ---- 泳ぐ魚影（#33）: 近くに投げると、その影が食いつきやすい ----
+{ const Sh = require('./js/shoal.js'), K = C.SHOAL, s = C.newState(); let seed = 11; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647, wet = () => true;
+  const list = Sh.create(rng); Sh.update(list, s, 0, 0, 0.1, wet, rng);
+  assert(list.length === K.count && list.every(x => x.fish && x.size >= x.fish.size[0] && x.wet), '魚影は魚種と大きさを持つ');
+  const sh = list[0], c0 = sh.cx; Sh.update(list, s, 3, 3, 1, wet, rng); assert(sh.cx === c0, '魚影は人について来ない');
+  Sh.update(list, s, 100, 100, 0.1, wet, rng); assert(Math.hypot(sh.cx - 100, sh.cz - 100) <= K.spread, '遠く離れたら人の近くへ移る');
+  assert(Sh.near(list, sh.x, sh.z) && Sh.near(list, sh.x + K.radius * 10, sh.z + K.radius * 10) === null, '近くの影だけ見つかる');
+  sh.wet = false; assert(Sh.near([sh], sh.x, sh.z) === null, '見えていない影は数えない');
+  const bites = shoal => { let n = 0; for (let k = 0; k < 400; k++) { const fs = F.create(); F.begin(fs, s, 20); fs.shoal = shoal && { fish: sh.fish, size: sh.size }; let sd = k * 7919 + 99991; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 3 && !fs.nibble; i++) F.update(fs, s, 0, 1 / 30, r); if (fs.nibble) n++; } return n; };
+  const b0 = bites(false), b1 = bites(true); assert(b1 > b0 * 1.8 && b1 < 400, '影の近くでは食いつきやすい（必ずではない） ' + b0 + ' → ' + b1);
+  const fs = F.create(); F.begin(fs, s, 20); const mine = list[1]; mine.taken = false; fs.shoal = mine;
+  for (let i = 0; i < 5000 && !fs.nibble; i++) F.update(fs, s, 0.6, 0.02, rng);
+  assert(fs.nibble.fish === mine.fish && mine.taken && !fs.shoal, '食いつくのはその影の魚。影は別の場所へ移る');
+  const cx = mine.cx; Sh.update(list, s, 0, 0, 0.1, wet, rng); assert(!mine.taken && mine.cx !== cx, '食いついた影は移動する');
+  console.log('ok 魚影', b0, '→', b1); }
