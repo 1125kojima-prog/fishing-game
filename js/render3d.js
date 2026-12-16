@@ -1135,7 +1135,10 @@
     // 泳いでいる魚影は、今の場所・時間・天気・餌で釣れる魚から選ぶ
     const GC = root.GameCore;
     if (fx.shoalKey !== state.location && GC.fishWeights(state).length) { fx.shoalKey = state.location; fx.shoal.forEach(m => { const f = GC.rollFish(state); setShadow(m, f, GC.rollSize(f)); }); }
-    fx.shoal.forEach(m => { const u2 = m.userData; u2.a += u2.sp * dt * 0.5; const x = px + Math.cos(u2.a) * u2.d, z = pz + Math.sin(u2.a * 1.3 + u2.ph) * u2.d;
+    fx.shoal.forEach(m => { const u2 = m.userData;
+      // 魚は自分の場所を泳ぐ（人について来ない）。遠く離れたら、人の近くの別の場所に移す
+      if (u2.cx == null || Math.hypot(u2.cx - px, u2.cz - pz) > 18) { u2.cx = px + (Math.random() - 0.5) * 24; u2.cz = pz + (Math.random() - 0.5) * 24; }
+      u2.a += u2.sp * dt * 0.5; const x = u2.cx + Math.cos(u2.a) * u2.d, z = u2.cz + Math.sin(u2.a * 1.3 + u2.ph) * u2.d;
       const wet = area.isWaterPx(x * T, z * T); m.visible = wet && !onBoat === wet; if (!wet) { m.visible = false; return; }
       m.visible = !!u2.ready; m.position.set(x, WATER_Y + 0.01, z); m.scale.setScalar(u2.len * (1 + 0.05 * Math.sin(t * 3 + u2.ph)));
       m.rotation.y = Math.atan2(1.3 * Math.cos(u2.a * 1.3 + u2.ph), Math.sin(u2.a)); });   // 頭(-X)を進む向きへ
