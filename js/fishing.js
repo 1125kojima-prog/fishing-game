@@ -15,7 +15,7 @@
   // ---- 難しさ: 「魚のレア度 − 道具のレア度」の差で決める（issue #6）----
   // 魚が道具より上（差が大きい）ほど、暴れる引きが強く・長く、テンションが上がりやすく、切れやすい。道具が魚と同じか上なら、これまでどおり優しい。
   // 釣り上げるまでの時間は、魚のレア度が高いほど長くなる（道具がよいほど短くできる）。数字は simulator（tests / 作業メモ）で合わせた出発点
-  const TUNE = { runPull: 0.2, runTension: 0.8, runLen: 0.2, calmCut: 0.1, weight: 0.2, burst: 1, escape: 0.9, slip: 5, slipTh: 0.1 };   // burst: 暴れるたびの引きの強さのばらつき（手ごわい魚ほど大きい。これで「ときどき釣れる」になる）
+  const TUNE = { runPull: 0.2, runTension: 0.8, runLen: 0.2, calmCut: 0.1, weight: 0.2, burst: 1, escape: 0.9, slip: 5, slipTh: 0.1, calmTension: 1.2 };   // burst: 暴れるたびの引きの強さのばらつき（手ごわい魚ほど大きい。これで「ときどき釣れる」になる）
   const fishLv = fs => RAR_LV[fs.fish && fs.fish.rarity] || 0;
   const gearLv = fs => ((RAR_LV[fs.rod && fs.rod.rarity] || 0) + (RAR_LV[fs.reel && fs.reel.rarity] || 0)) / 2;   // 0〜4
   const hardness = fs => Math.max(0, Math.min(1, (fishLv(fs) - gearLv(fs)) / 4));                                  // 0〜1
@@ -87,7 +87,7 @@
                                      : 0.05 * fish.difficulty) * (1 - ez * (0.12 + 0.3 * big));   // レアな道具ほど、大物の引きに負けない
       fs.fishDist = Math.max(0, fs.fishDist + (pull - v * FIGHT_TILES * reel.gear / weight(fs)) * dt);
       // tension: 0=たるみすぎ(青) / 0.5=ちょうどいい / 1=巻きすぎ(赤)。どちらの端でもラインが切れる
-      const target = fs.mode === 'run' ? (0.3 + 0.45 * ratio * (1 + TUNE.runTension * hard * sizeK)) * (1 + 0.03 * fish.difficulty) * (1 - 0.15 * ez) : 0.62 * ratio;
+      const target = fs.mode === 'run' ? (0.3 + 0.45 * ratio * (1 + TUNE.runTension * hard * sizeK)) * (1 + 0.03 * fish.difficulty) * (1 - 0.15 * ez) : 0.62 * ratio * (1 + TUNE.calmTension * hard);   // 手ごわい魚ほど、落ち着いている間も速巻きでテンションが上がる（#13）
       fs.tension += (target - fs.tension) * Math.min(1, 1.6 * dt); // ゲージはゆっくり動く
       // 端に触れても少しの間は猶予がある（約0.8秒続いたら切れる）
       const inDanger = fs.tension > 0.95 || fs.tension < 0.05;
