@@ -227,6 +227,22 @@ assert(!W.areas.shop_in.props.some(p => p.type === 'bikestand'), '釣具屋に�
   st.book[D.FISH[0].id] = { count: 5, maxSize: 20 }; const r1 = C.anglerRank(st); assert(r1.exp > 0 && r1.caught === 5 && r1.kinds === 1 && r1.cur < r1.next, 'ランクの経験値');
   D.FISH.forEach(f => st.book[f.id] = { count: 999, maxSize: 1 }); const rm = C.anglerRank(st); assert(rm.rank === 60 && rm.next === 0, 'ランク上限60'); }
 
+// ---- 手ごたえの演出: ヒットの振動と画面のゆれ。大物・手ごわい魚ほど強く、ゆれはだんだん小さくなって止まる ----
+{ const Fe = require('./js/feel.js');
+  const small = D.FISH.find(f => f.difficulty === 1), hard = D.FISH.find(f => f.difficulty === 5);
+  const kS = Fe.hitStrength(small, small.size[0]), kB = Fe.hitStrength(hard, hard.size[1]);
+  assert(kS > 0 && kS < kB && kB <= 1, '強さ 0〜1、大物ほど強い');
+  assert(Fe.hitStrength(small, small.size[1]) > kS, '同じ魚でも大きいほど強い');
+  const pS = Fe.vibePattern(kS), pB = Fe.vibePattern(kB);
+  assert(pS.length === 3 && pS.every(n => Number.isInteger(n) && n > 0), '振動の配列');
+  assert(pB[0] + pB[2] > pS[0] + pS[2], '大物ほど長く振動');
+  const sh = Fe.createShake(); assert(!Fe.shaking(sh)); assert.deepStrictEqual(Fe.stepShake(sh, 1 / 60), { x: 0, y: 0 }, 'ゆれていないときはずれなし');
+  Fe.startShake(sh, kB); assert(Fe.shaking(sh));
+  let maxA = 0, firstA = 0, lastA = 0, n = 0;
+  while (Fe.shaking(sh) && n < 600) { const o = Fe.stepShake(sh, 1 / 60, () => 1); const a = Math.hypot(o.x, o.y); if (!n) firstA = a; lastA = a; maxA = Math.max(maxA, a); n++; }
+  assert(!Fe.shaking(sh) && n > 10 && n < 60, 'ゆれは1秒以内に止まる');
+  assert(maxA <= Fe.SHAKE_PX_BIG * Math.SQRT2 + 1e-9 && lastA < firstA, 'ゆれは大きすぎず、だんだん小さくなる'); }
+
 // ---- 明朝体フォント: ソースの文字がすべて同梱フォント（必要な文字だけに絞ったもの）に入っている ----
 // 落ちたら文字を足したということ → python3 tools/subset-font.py を実行し直す
 { const fs = require('fs'), path = require('path');

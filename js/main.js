@@ -173,7 +173,7 @@ GameFont.ready(function () {
 
   // ---------- UI モジュールをつなぐ ----------
   Object.assign(app, { switchArea, pressAction, aimDir, nearestBoat, nearBike, nearSpot, toggleBoat, baseAreaId });
-  ['hud', 'input', 'sale', 'bulletin', 'map', 'menu', 'vending'].forEach(k => Object.assign(app, GameUI[k](app)));
+  ['hud', 'input', 'sale', 'bulletin', 'map', 'menu', 'vending', 'feel'].forEach(k => Object.assign(app, GameUI[k](app)));
   { const h = Wd.areas.sand.home; switchArea('sand', h.x, h.y); game.face = { x: 0, y: -1 }; } // 砂浜のホテル前から始まる
 
   // ---------- ループ ----------
@@ -188,6 +188,7 @@ GameFont.ready(function () {
   function frame(now) {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
     if (!app.paused()) update(dt);
+    app.tickShake(dt);
     try { if (use3d) R3.render(game, state, (now - t0) / 1000, dt); else R.draw(ctx, cv.width, cv.height, devicePixelRatio || 1, game, state, (now - t0) / 1000); }
     catch (e) { if (!frame.err) { frame.err = true; console.error(e); document.title = 'ERR ' + e.message; } }
     miniT -= dt; if (miniT <= 0) { app.drawMinimap(); miniT = 0.1; }
@@ -211,7 +212,7 @@ GameFont.ready(function () {
     if (game.showoff) { game.showoff.t += dt; if (game.showoff.t > 4.5) app.endShowoff(); }
     else if (game.fs.phase !== 'idle') {
       const v = app.reelSpeed(dt); game.reelV = v; F.update(game.fs, state, v, dt);
-      if (game.fs.phase === 'fight' && sfxPhase === 'retrieve') Sfx.hit();
+      if (game.fs.phase === 'fight' && sfxPhase === 'retrieve') { Sfx.hit(); app.hitFeel(game.fs.fish, game.fs.size); }   // ヒット: 音・振動・画面のゆれ
       game.reelAcc = (game.reelAcc || 0) + v * dt * 6; if (game.reelAcc > 1) { game.reelAcc = 0; Sfx.reel(v); }
       if (game.fs.phase === 'done') finishFishing();
     }

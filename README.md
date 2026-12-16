@@ -28,7 +28,7 @@ https://1125kojima-prog.github.io/fishing-game/
 - 魚図鑑（40種）をコンプリートするのが目標
 
 ## 開発
-- `js/data.js` データ / `js/core.js` ロジック / `js/world.js` マップ / `js/fishing.js` 釣り / `js/tournament.js` 大会 / `js/player.js` プレイヤーの状態（乗り物・行動・歩きモーション） / `js/flow.js` 1日の流れ（夜の予告・猶予・自動保存） / `js/render3d.js` 3D描画（Three.js, js/vendor/） / `js/render.js` 地図の描画と2Dフォールバック / `js/main.js` ゲームの進行とループ / `js/ui/` 画面（`hud` 上部表示・ボタン・見せびらかし・結果、`input` 操作、`sale` 売却、`bulletin` 掲示板、`map` 地図・ミニマップ、`menu` メニュー（プロフィール・タイル・装備・図鑑・記録・遊び方）・ショップ・バッグ、`menuicons` メニューのアイコン、`vending` 駐輪場の自販機（バイク）。共通部品は `common`）
+- `js/data.js` データ / `js/core.js` ロジック / `js/world.js` マップ / `js/fishing.js` 釣り / `js/tournament.js` 大会 / `js/player.js` プレイヤーの状態（乗り物・行動・歩きモーション） / `js/flow.js` 1日の流れ（夜の予告・猶予・自動保存） / `js/feel.js` ヒットの手ごたえ（振動・画面のゆれの強さ） / `js/render3d.js` 3D描画（Three.js, js/vendor/） / `js/render.js` 地図の描画と2Dフォールバック / `js/main.js` ゲームの進行とループ / `js/ui/` 画面（`hud` 上部表示・ボタン・見せびらかし・結果、`input` 操作、`sale` 売却、`bulletin` 掲示板、`map` 地図・ミニマップ、`menu` メニュー（プロフィール・タイル・装備・図鑑・記録・遊び方）・ショップ・バッグ、`menuicons` メニューのアイコン、`vending` 駐輪場の自販機（バイク）、`feel` ヒットの振動と画面のゆれ。共通部品は `common`）
 - テスト: `npm test`（ロジックの `node test.js` と、ブラウザで操作する画面テスト `tests/e2e/`）。**続きを書く人は先に `HANDOFF.md` を読む**
 - 文字は明朝体（しっぽり明朝 B1、SIL OFL 1.1、`assets/fonts/`）。ゲームで使う文字だけに絞って同梱している（約460KB）。**画面の文字に新しい漢字などを足したら** `pip install fonttools brotli && python3 tools/subset-font.py` で作り直す（足りないと `node test.js` が教えてくれる）。フォント名は `GameFont.family`（`js/font.js`）、CSS は `var(--font)`
 - ブランチ: `develop` = 仕組み、`design` = 見た目（`DESIGN.md` 参照）
