@@ -39,8 +39,8 @@ GameFont.ready(function () {
   }
 
   // ---------- 行動 ----------
-  // あわせる（アタリの「食う」の間に押すと魚が掛かる）
-  const strike = () => { const r = F.strike(game.fs); if (r === 'hit') { Sfx.hit(); app.hitFeel(game.fs.fish, game.fs.size); } else if (r === 'early') Sfx.splash(false); return r; };
+  // あわせる（アタリの「食う」の間に押すと魚が掛かる）。ヒットの音と振動は、フェーズが変わった次のフレームの update() が1回だけ出す
+  const strike = () => { const r = F.strike(game.fs); if (r === 'early') Sfx.splash(false); return r; };
   const pressAction = () => { if (game.fs.phase === 'idle' && !$('btn-action').hidden) cast(); };
   // 狙う向き: 3Dではカメラの正面（キャラはキャスト時にそちらを向く）
   const aimDir = () => { if (!use3d) return game.face; const f = R3.camForward(); return { x: f.x, y: f.y }; };

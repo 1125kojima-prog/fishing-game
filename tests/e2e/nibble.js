@@ -20,8 +20,11 @@ module.exports = () => run('アタリとあわせる', async (p, { ev, assert })
   await ev(() => { window.__game.game.fs.nibble.t = 30; });   // 画面側の確認中に時間切れにならないよう延ばす
   await p.waitForFunction(() => document.getElementById('btn-strike').classList.contains('bite'), null, { timeout: 5000 });
   assert((await ev(() => window.__vib.length)) >= 1, 'アタリで振動');
+  const vibBefore = await ev(() => window.__vib.length);
   await p.click('#btn-strike', { force: true });
   await p.waitForFunction(() => window.__game.game.fs.phase === 'fight', null, { timeout: 5000 });
+  await p.waitForTimeout(500);   // 次のフレームの update が出す分まで待つ
+  assert((await ev(() => window.__vib.length)) - vibBefore === 1, 'ヒットの振動は1回だけ: ' + ((await ev(() => window.__vib.length)) - vibBefore));
   assert(await ev(() => window.__game.game.fs.fish && window.__game.game.fs.size > 0), '食う間にあわせると掛かる');
   await p.waitForFunction(() => document.getElementById('btn-strike').hidden, null, { timeout: 5000 });
 }, { width: 1100, height: 700 });
