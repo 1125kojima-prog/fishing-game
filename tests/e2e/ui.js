@@ -22,9 +22,9 @@ module.exports = () => run('バッグ・図鑑・ショップ・地図・掲示�
   const before = await ev(() => window.__game.state().bait); await click('btn-kind'); assert.notStrictEqual(await ev(() => window.__game.state().bait), before, '餌⇄ルアー');
   const c0 = await ev(() => window.__game.state().coins);
   await ev(() => window.__game.app.openSale(null)); assert(await vis('sell-overlay'), '売却画面');
-  for (let i = 0; i < 4; i++) { await click('btn-sell-next'); await p.waitForTimeout(550); }
+  for (let i = 0; i < 12 && await vis('sell-overlay'); i++) { await click('btn-sell-next'); await p.waitForTimeout(600); }   // 閉じるまで（遅い環境でもカードが動き終わるのを待つ）
   assert(!(await vis('sell-overlay')), '売却画面を閉じた'); assert(await ev(() => window.__game.state().coins) > c0, '売ってコインが増えた');
   await ev(() => { window.__game.switchArea('room', 0, 0); const c = GameWorld.areas.room.spots.find(s => s.act === 'closet'); const g = window.__game.game; g.x = c.x; g.y = c.y; });
-  await p.waitForTimeout(200); await click('btn-interact');
+  await p.waitForFunction(() => !document.getElementById('btn-interact').hidden, null, { timeout: 15000 }); await click('btn-interact');
   assert.strictEqual(await ev(() => document.querySelector('#bag-tabs button.active').textContent), '服', 'クローゼットで服のタブ');
 });

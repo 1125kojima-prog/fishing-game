@@ -16,7 +16,8 @@ module.exports = () => run('メニュー・売却の早送り・自販機と駐�
   assert.strictEqual(await ev(() => document.getElementById('sell-price').textContent), '+828 コイン', '一気に売る'); await click('btn-sell-next');
   // 自販機: 足りないと買えない → 買うと駐輪場に出る
   await ev(() => { const s = window.__game.state(); s.coins = 100; window.__game.switchArea('sand', 0, 0); const v = GameWorld.areas.sand.spots.find(x => x.act === 'vending'), g = window.__game.game; g.x = v.x; g.y = v.y; });
-  await p.waitForTimeout(300); assert.strictEqual(await ev(() => document.getElementById('btn-interact').textContent), 'じはんき（バイク）', '自販機のボタン');
+  await p.waitForFunction(() => document.getElementById('btn-interact').textContent === 'じはんき（バイク）' && !document.getElementById('btn-interact').hidden, null, { timeout: 15000 }).catch(() => {});
+  assert.strictEqual(await ev(() => document.getElementById('btn-interact').textContent), 'じはんき（バイク）', '自販機のボタン');
   await click('btn-interact'); assert(await ev(() => document.getElementById('btn-vend-buy').disabled), 'コインが足りないと買えない'); await click('btn-vend-close');
   await ev(() => { window.__game.state().coins = 800; }); await click('btn-interact'); await click('btn-vend-buy');
   assert.deepStrictEqual(await ev(() => [window.__game.state().ownedBike, window.__game.state().coins]), [true, 300], 'バイクを買った');
