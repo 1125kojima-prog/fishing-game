@@ -113,7 +113,7 @@
     const tg = game.area.findCastTarget(game.x, game.y, dir, 3 + rod.power, game.big);
     if (!tg) { say('水の方を向いてキャストしよう'); return; }
     state.location = tg.zone;
-    if (!C.canFish(state)) { say(`この竿では${C.locOf(state).name}は厳しい…もっと強い竿が必要。`); return; }
+    if (!C.canFish(state)) { say(`このロッドでは${C.locOf(state).name}は厳しい…もっと強いロッドが必要。`); return; }
     game.castDir = { x: dir.x, y: dir.y }; game.face = { x: dir.x, y: dir.y };
     F.begin(game.fs, state, tg.dist);
     say(C.locOf(state).name + 'にキャスト！ 右のボタンをぐるぐる回して巻こう', 4);
@@ -324,8 +324,8 @@
     if (!ad) { body.innerHTML = html + '<p>いまは新しい広告がありません。時間がたつと貼られるかも？</p>'; return; }
     if (ad.type === 'bigboat') {
       const b = bigBoatState();
-      html += posterHtml('⚓ 大型ボート釣りツアー ⚓', ['沖合の大物を狙おう！<br>マダイ・ヒラメ・ブリ・カツオ・クロマグロ', `参加費 ${b.fee}コイン ／ 竿はどれでもOK（強い竿ほど大物に強い）<br>※この時間帯だけの募集`])
-        + (b.noRod ? note('いまの竿では参加できません（パワーの強い竿を買おう）') : b.noCoin ? note('コインが足りません') : '');
+      html += posterHtml('⚓ 大型ボート釣りツアー ⚓', ['沖合の大物を狙おう！<br>マダイ・ヒラメ・ブリ・カツオ・クロマグロ', `参加費 ${b.fee}コイン ／ ロッドはどれでもOK（強いロッドほど大物に強い）<br>※この時間帯だけの募集`])
+        + (b.noRod ? note('いまのロッドでは参加できません（パワーの強いロッドを買おう）') : b.noCoin ? note('コインが足りません') : '');
       go.hidden = false; go.textContent = '出発する'; go.disabled = !b.ok; go.onclick = () => {
         const s = bigBoatState(); if (!s.ok) return;
         state.coins -= s.fee; state.ad = null; const bb = Wd.areas.sand.bigBoat; switchArea('sand', bb.x, bb.y); game.big = true;
@@ -470,7 +470,7 @@
       const d = document.createElement('div'); d.className = 'card shop-item' + (it.rarity ? ' r-' + it.rarity : '');
       const icon = kind === 'rod' ? Ic.rod(it) : kind === 'reel' ? Ic.reel(it) : Ic.bait(it.id);
       const stat = kind === 'rod' ? `パワー ${'▮'.repeat(it.power)}${it.rarity !== 'common' ? '・大物ファイト ' + '★'.repeat({ uncommon: 1, rare: 2, epic: 3, legendary: 4 }[it.rarity]) : ''}` : kind === 'reel' ? `巻き ${Math.round(it.gear * 100)}%${it.drag ? '・切れにくさ +' + Math.round(it.drag * 100) + '%' : ''}` : '対応サイズ ' + it.size;
-      d.innerHTML = `<div class="si-icon">${icon}</div><div class="si-text"><div class="si-name">[${kind === 'rod' ? '竿' : kind === 'reel' ? 'リール' : '餌'}] ${it.name} ${it.rarity ? rarBadge(it.rarity) : ''}</div><div class="si-desc">${stat} — ${it.desc}</div></div>`;
+      d.innerHTML = `<div class="si-icon">${icon}</div><div class="si-text"><div class="si-name">[${kind === 'rod' ? 'ロッド' : kind === 'reel' ? 'リール' : '餌'}] ${it.name} ${it.rarity ? rarBadge(it.rarity) : ''}</div><div class="si-desc">${stat} — ${it.desc}</div></div>`;
       const b = document.createElement('button'); b.textContent = owned ? '所持済み' : it.price + 'コイン';
       b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { if (kind === 'reel') state.reel = it.id; if (kind === 'rod') state.rod = it.id; Sfx.coin(); save(); renderAll(); renderHud(); } };
       d.appendChild(b); $('shop-list').appendChild(d);
@@ -482,7 +482,7 @@
   });
   // ---------- バッグ（所持品をカテゴリーごとに見る・装備する）----------
   let bagTab = 'rod';
-  const BAG_TABS = [['rod', '竿'], ['reel', 'リール'], ['bait', '餌'], ['lure', 'ルアー'], ['wear', '服'], ['fish', 'クーラーの魚']];
+  const BAG_TABS = [['rod', 'ロッド'], ['reel', 'リール'], ['bait', '餌'], ['lure', 'ルアー'], ['wear', '服'], ['fish', 'クーラーの魚']];
   function renderBag() {
     const tabs = $('bag-tabs'), body = $('bag-body'); tabs.innerHTML = ''; body.innerHTML = '';
     BAG_TABS.forEach(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.classList.toggle('active', id === bagTab); b.onclick = () => { bagTab = id; renderBag(); }; tabs.appendChild(b); });
