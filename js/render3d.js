@@ -868,7 +868,7 @@
     [fx.lure, fx.line, fx.splash, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
     // 水中を泳ぐ魚影（なんとなく見える程度に薄く）
     fx.shoal = [];
-    for (let i = 0; i < 14; i++) { const m = shadowMesh(SHADOW.shoalAlpha); m.visible = false; Object.assign(m.userData, { a: Math.random() * 6.28, d: 2 + Math.random() * 11, sp: 0.2 + Math.random() * 0.5, ph: Math.random() * 6 }); scene.add(m); fx.shoal.push(m); }
+    for (let i = 0; i < root.GameCore.SHOAL.count; i++) { const m = shadowMesh(SHADOW.shoalAlpha); m.visible = false; scene.add(m); fx.shoal.push(m); }
   }
   // 影の形を魚種 fish・大きさ size にする（シルエットを読み込むまでは見せない）
   const shadowTex = {};
@@ -1098,16 +1098,11 @@
         fx.fish.position.set(lurePos.x + cd.x * off, WATER_Y + 0.01, lurePos.z + cd.y * off); fx.fish.rotation.y = Math.atan2(-cd.y, cd.x) + Math.sin(t * 6) * 0.08; }
       fx.fish.scale.setScalar(fx.fish.userData.len);
     } else fx.splash.visible = false;
-    // 泳いでいる魚影は、今の場所・時間・天気・餌で釣れる魚から選ぶ
-    const GC = root.GameCore;
-    if (fx.shoalKey !== state.location && GC.fishWeights(state).length) { fx.shoalKey = state.location; fx.shoal.forEach(m => { const f = GC.rollFish(state); setShadow(m, f, GC.rollSize(f)); }); }
-    fx.shoal.forEach(m => { const u2 = m.userData;
-      // 魚は自分の場所を泳ぐ（人について来ない）。遠く離れたら、人の近くの別の場所に移す
-      if (u2.cx == null || Math.hypot(u2.cx - px, u2.cz - pz) > 18) { u2.cx = px + (Math.random() - 0.5) * 24; u2.cz = pz + (Math.random() - 0.5) * 24; }
-      u2.a += u2.sp * dt * 0.5; const x = u2.cx + Math.cos(u2.a) * u2.d, z = u2.cz + Math.sin(u2.a * 1.3 + u2.ph) * u2.d;
-      const wet = area.isWaterPx(x * T, z * T); m.visible = wet && !onBoat === wet; if (!wet) { m.visible = false; return; }
-      m.visible = !!u2.ready; m.position.set(x, WATER_Y + 0.01, z); m.scale.setScalar(u2.len * (1 + 0.05 * Math.sin(t * 3 + u2.ph)));
-      m.rotation.y = Math.atan2(1.3 * Math.cos(u2.a * 1.3 + u2.ph), Math.sin(u2.a)); });   // 頭(-X)を進む向きへ
+    // 泳いでいる魚影は釣りの側（game.shoal）が持っている。ここは描くだけ
+    fx.shoal.forEach((m, i) => { const sh = game.shoal[i], u2 = m.userData;
+      if (!sh || !sh.wet || onBoat || game.area.interior) { m.visible = false; return; }
+      setShadow(m, sh.fish, sh.size);
+      m.visible = !!u2.ready; m.position.set(sh.x, WATER_Y + 0.01, sh.z); m.scale.setScalar(u2.len * (1 + 0.05 * Math.sin(t * 3 + sh.ph))); m.rotation.y = sh.rot; });
     fx.aim.visible = phase === 'idle' && !!game.aim;
     if (fx.aim.visible) { fx.aim.position.set(game.aim.x * U, WATER_Y + 0.04, game.aim.y * U); fx.aim.scale.setScalar(1 + Math.sin(t * 5) * 0.12); }
 
