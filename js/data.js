@@ -509,6 +509,10 @@ manbou|マンボウ|Mola mola|offshore|legendary|150-330|ikagire|5|3000|N|S
     add.forEach(x => { if (!fi.baits.includes(x)) fi.baits.push(x); }); });
   FISH.forEach(fi => { fi.times = HABITS[fi.id].times; fi.weather = HABITS[fi.id].weather; });
 
-  root.GameData = { REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
+  // お金の桁（2026-12: 船の1000万コインに合わせて、船以外の値段・売値をまとめて20倍にした）。ここで一度だけ掛ける
+  const PRICE_SCALE = 20;
+  [RODS, REELS, BAITS, CLOTHES, FISH].forEach(list => list.forEach(x => { if (x.price) x.price *= PRICE_SCALE; }));
+
+  root.GameData = { PRICE_SCALE, REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
   if (typeof module !== 'undefined') module.exports = root.GameData;
 })(typeof window !== 'undefined' ? window : globalThis);

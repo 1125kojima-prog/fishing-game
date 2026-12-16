@@ -19,8 +19,8 @@ module.exports = () => run('メニュー・売却の早送り・自販機と駐�
   await p.waitForFunction(() => document.getElementById('btn-interact').textContent === 'じはんき（バイク）' && !document.getElementById('btn-interact').hidden, null, { timeout: 15000 }).catch(() => {});
   assert.strictEqual(await ev(() => document.getElementById('btn-interact').textContent), 'じはんき（バイク）', '自販機のボタン');
   await click('btn-interact'); assert(await ev(() => document.getElementById('btn-vend-buy').disabled), 'コインが足りないと買えない'); await click('btn-vend-close');
-  await ev(() => { window.__game.state().coins = 800; }); await click('btn-interact'); await click('btn-vend-buy');
-  assert.deepStrictEqual(await ev(() => [window.__game.state().ownedBike, window.__game.state().coins]), [true, 300], 'バイクを買った');
+  await ev(() => { window.__game.state().coins = 800 * GameData.PRICE_SCALE; }); await click('btn-interact'); await click('btn-vend-buy');
+  assert.deepStrictEqual(await ev(() => [window.__game.state().ownedBike, window.__game.state().coins]), [true, 300 * 20], 'バイクを買った');
   // 乗って、駐輪場の端の区画で降りる → その区画にきちんと止まる
   const r = await ev(() => { const g = window.__game.game, A = g.area, P = A.parking; g.x = A.bike.x; g.y = A.bike.y + 40; document.getElementById('btn-bike').click(); const on = g.riding;
     g.x = P.slots[0].x + 10; g.y = P.slots[0].y - 5; document.getElementById('btn-bike').click(); return { on, off: !g.riding, park: g.bikePark[A.id], slot: P.slots[0] }; });

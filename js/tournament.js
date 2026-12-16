@@ -4,7 +4,7 @@
 (function (root) {
   const D = root.GameData || require('./data.js'), C = root.GameCore || require('./core.js');
   const BOT_NAMES = ['ユキ', 'タクミ', 'ナナミ', 'カイト', 'リョウ', 'サクラ', 'ハルト', 'ミオ'];
-  const START = 6, END = 18, PRIZES = [1000, 500, 250], PARTICIPATION = 100;
+  const START = 6, END = 18, PRIZES = [1000, 500, 250].map(x => x * D.PRICE_SCALE), PARTICIPATION = 100 * D.PRICE_SCALE;
   const KIND_NAME = { size: 'サイズ勝負', count: '数釣り' };
   const KIND_RULE = { size: '釣った魚の「サイズ点」上位3匹の合計で勝負（サイズ点＝その魚の最大サイズに対する％）', count: '釣った匹数で勝負（同数ならサイズ点の合計）' };
 

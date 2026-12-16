@@ -31,7 +31,7 @@ s.location = 'offshore'; s.rod = 'keiryu'; assert(C.canFish(s));
 const fi = D.FISH[0]; const r = C.recordCatch(s, fi, 20); assert(r.isNew && s.coins === 0 && s.cooler.length === 1);
 const sold = C.sellAll(s); assert(sold.total === r.coins && s.coins === r.coins && s.cooler.length === 0 && sold.items.length === 1);
 assert(!C.recordCatch(s, fi, 10).isNew);
-s.coins = 300; assert(C.buy(s, 'rod', 'lure') && !C.buy(s, 'rod', 'lure') && !C.buy(s, 'rod', 'fune'));
+s.coins = 300 * D.PRICE_SCALE; assert(C.buy(s, 'rod', 'lure') && !C.buy(s, 'rod', 'lure') && !C.buy(s, 'rod', 'fune'));
 
 // ---- リール操作のシミュレーション ----
 function sim(botV, fish, rodId = 'lure', seed = 1) {
@@ -114,7 +114,7 @@ for (const kind of ['size', 'count']) {
 const fx = D.FISH.find(f => f.id === 'aji'); assert(Tn.sizeScore(fx, fx.size[1]) === 100);
 assert(Tn.scoreOf('count', [{ id: 'aji', size: 20 }, { id: 'aji', size: 21 }]) === 2);
 assert(Tn.scoreOf('size', [1, 2, 3, 4].map(() => ({ id: 'aji', size: fx.size[1] }))) === 300, 'サイズ点は上位3匹');
-assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 250 && Tn.prizeFor(5) === 100);
+const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn.prizeFor(2) === 500 * PS && Tn.prizeFor(3) === 250 * PS && Tn.prizeFor(5) === 100 * PS, '賞金は20倍');
 
 
 // レア度が高い道具ほど、同じ操作で大物を寄せやすい
@@ -157,8 +157,8 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   o = Q.onCatch(u, aji, 31, 'harbor'); assert(o.done.length === 2 && u.coins === 170 && u.bonusExp === 70 && C.anglerRank(u).exp === r0 + 70, '達成でコインと経験値');
   assert(Q.onCatch(u, aji, 40, 'harbor').done.length === 0 && u.coins === 170, '達成した依頼は二度もらえない');
   // ランクで買える道具
-  const kohaku = D.RODS.find(r => r.id === 'kohaku'), ryujin = D.RODS.find(r => r.id === 'ryujin'), v = C.newState(); v.coins = 99999;
-  assert(!C.buy(v, 'rod', 'kohaku') && v.coins === 99999, 'ランク不足ではエピックの竿が買えない'); v.bonusExp = 2400; v.worldRank = 12; assert(C.anglerRank(v).rank >= 10 && Q.rankReq(kohaku) === 10 && C.buy(v, 'rod', 'kohaku'), 'ランク10で買える');
+  const kohaku = D.RODS.find(r => r.id === 'kohaku'), ryujin = D.RODS.find(r => r.id === 'ryujin'), v = C.newState(); v.coins = 9999999;
+  assert(!C.buy(v, 'rod', 'kohaku') && v.coins === 9999999, 'ランク不足ではエピックの竿が買えない'); v.bonusExp = 2400; v.worldRank = 12; assert(C.anglerRank(v).rank >= 10 && Q.rankReq(kohaku) === 10 && C.buy(v, 'rod', 'kohaku'), 'ランク10で買える');
   assert(!C.buy(v, 'rod', 'ryujin') && Q.rankReq(ryujin) === 20, '伝説はランク20から'); v.bonusExp = 9000; v.worldRank = 12; assert(C.anglerRank(v).rank >= 20 && C.buy(v, 'rod', 'ryujin'), 'ランク20で買える');
   // 限定の服
   const w = C.newState(); assert(Q.grantRankRewards(w).length === 0 && !C.buyCloth(Object.assign(w, { coins: 9999 }), 'cap_gold'), 'ランク不足ではもらえず、買うこともできない');
@@ -202,9 +202,14 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   assert(Q.npcAvailable(s).map(n => n.id).join() === 'miyo', '最初は砂浜のミヨさんだけ'); assert(!Q.acceptNpc(s, 'gen'), '行けないエリアの人からは受けられない');
   assert(Q.acceptNpc(s, 'miyo') && !Q.acceptNpc(s, 'miyo'), '受ける（二重には受けない）'); const aji = D.FISH.find(f => f.id === 'aji'); s.quests = [{ type: 'count', fish: 'none', loc: 'none', n: 1, got: 0, done: true }]; s.questDay = s.day;
   Q.onCatch(s, aji, 20, 'harbor'); assert(s.npc.miyo.got === 0, '場所が違うと数えない'); Q.onCatch(s, aji, 20, 'sand'); Q.onCatch(s, aji, 20, 'sand'); assert(s.npc.miyo.got === 2 && s.coins === 0, '3匹未満では未達成');
-  const o = Q.onCatch(s, aji, 20, 'sand'); assert(o.npcDone.length === 1 && s.coins === 200 && s.bonusExp === 60 && C.baitLeft(s, 'okiami') === 20 && s.npc.miyo.status === 'done', '達成で報酬（コイン・経験値・餌）');
-  assert(Q.onCatch(s, aji, 20, 'sand').npcDone.length === 0 && s.coins === 200, '二度はもらえない');
+  const o = Q.onCatch(s, aji, 20, 'sand'); assert(o.npcDone.length === 1 && s.coins === 200 * D.PRICE_SCALE && s.bonusExp === 60 && C.baitLeft(s, 'okiami') === 20 && s.npc.miyo.status === 'done', '達成で報酬（コイン・経験値・餌）');
+  assert(Q.onCatch(s, aji, 20, 'sand').npcDone.length === 0 && s.coins === 200 * D.PRICE_SCALE, '二度はもらえない');
   const big = C.newState(); big.worldRank = 12; big.bonusExp = 2400; assert(['miyo', 'gen', 'yuki'].every((id, i) => i < 2 ? Q.npcAvailable(big).some(n => n.id === id) : true) && !Q.npcAvailable(big).some(n => n.id === 'touma'), 'ランクでエリアが開くと依頼人も増える'); }
+
+// お金の桁: 船以外は20倍（船は1000万のまま）
+{ assert(D.RODS.find(r => r.id === 'ryujin').price === 9800 * 20 && D.REELS.find(r => r.id === 'ginrei').price === 9200 * 20 && C.BIKE_PRICE === 10000 && C.BIGBOAT_FEE === 6000, '道具・バイク・大型ボートは20倍');
+  assert(D.FISH.find(f => f.id === 'kurokajiki').price === 6000 * 20 && D.CLOTHES.find(c => c.id === 'waders').price === 1200 * 20 && C.BOAT_PRICE === 10000000, '魚の売値・服も20倍、船は1000万');
+  assert(C.newState().priceScale === 20, '新しいセーブは今の桁'); }
 
 // 自家用の船（1000万コイン）。港の堤防の端に売主と船がいて、はじめからいる
 { const h = W.areas.harbor, T = W.T, s = C.newState();
@@ -216,9 +221,9 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   s.coins = C.BOAT_PRICE - 1; assert(!C.buyBoat(s) && !s.ownedBoat, '足りないと買えない'); s.coins = C.BOAT_PRICE + 5; assert(C.buyBoat(s) && s.ownedBoat && s.coins === 5, '買える'); assert(!C.buyBoat(s) && s.coins === 5, '二度は買えない'); }
 
 // 餌は有限（ミミズ・ルアー以外）。1種類999個まで、釣れるたびに1個減る
-{ const s = C.newState(); s.coins = 100000;
+{ const s = C.newState(); s.coins = 10000000;
   assert(C.baitLeft(s, 'mimizu') === Infinity && C.baitLeft(s, 'spoon') === Infinity && !C.finiteBait(D.BAITS.find(b => b.id === 'spoon')), 'ミミズとルアーは無限');
-  assert(!C.buy(s, 'bait', 'aoimushi') && C.buyBait(s, 'aoimushi', 10) && C.baitLeft(s, 'aoimushi') === 10 && s.coins === 100000 - C.baitPrice(D.BAITS.find(b => b.id === 'aoimushi'), 10), '10個買える');
+  assert(!C.buy(s, 'bait', 'aoimushi') && C.buyBait(s, 'aoimushi', 10) && C.baitLeft(s, 'aoimushi') === 10 && s.coins === 10000000 - C.baitPrice(D.BAITS.find(b => b.id === 'aoimushi'), 10), '10個買える');
   assert(C.buyBait(s, 'aoimushi', 980) && C.baitLeft(s, 'aoimushi') === 990 && !C.buyBait(s, 'aoimushi', 10) && C.baitLeft(s, 'aoimushi') === 990, '999個を超えて持てない');
   assert(C.buyBait(s, 'aoimushi', 9) && C.baitLeft(s, 'aoimushi') === 999, '999個ちょうどまで');
   const poor = C.newState(); poor.coins = 5; assert(!C.buyBait(poor, 'okiami', 10) && C.baitLeft(poor, 'okiami') === 0, 'お金が足りないと買えない');
