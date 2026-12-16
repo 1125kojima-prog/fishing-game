@@ -187,7 +187,10 @@
     A.shop = { c: c + 17, r: r + 2, w: 9, h: 7 };
     A.hotelDoor = { x: (c + 7) * T, y: (r + 9.8) * T }; A.shopDoor = { x: (c + 21.5) * T, y: (r + 9.8) * T };
     A.home = A.hotelDoor;   // 外に出たとき・大型ボートから戻ったときの場所
-    A.bike = { x: (c + 10.6) * T, y: (r + 9.75) * T, yaw: Math.PI / 2 };   // バイクの駐輪場所（ホテル正面、ドアの右の窓の前。壁に沿って止める）
+    // ホテル前の駐輪場（はじめからある。バイクを買っていなくても）。ドアの左手前、4m×3m に3台分
+    // バイクはまん中の区画に、前輪をホテル側に向けて止まっている。駐輪場の中で降りると近い区画にきちんと止まる
+    A.parking = { c: c + 1, r: r + 10, w: 4, h: 3, slots: [1, 2, 3].map(i => ({ x: (c + 1 + i * 4 / 3 - 2 / 3) * T, y: (r + 11.35) * T, yaw: Math.PI })) };
+    A.bike = A.parking.slots[1];
     A.spots = [{ act: 'door', to: 'hotel_in', label: 'ホテルに入る', x: A.hotelDoor.x, y: A.hotelDoor.y }, { act: 'door', to: 'shop_in', label: '釣具屋に入る', x: A.shopDoor.x, y: A.shopDoor.y }];
   });
   // ---- 建物の中（どのエリアのホテル・釣具屋も同じ間取り。出口から元のエリアへ戻る）----

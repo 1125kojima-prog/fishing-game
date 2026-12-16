@@ -55,12 +55,18 @@ GameFont.ready(function () {
   }
 
   const nearestBoat = () => game.big ? null : game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
-  // バイク（500コインで購入。どのエリアでも使える。ホテル正面のドアの横に止まっている）
+  // バイク（500コインで購入。どのエリアでも使える。ホテル前の駐輪場に止まっている）
   const bikeSpot = () => game.bikePark[game.area.id] || game.area.bike;
   const nearBike = () => { const b = bikeSpot(); return !!b && state.ownedBike && !game.boat && !game.big && Math.hypot(b.x - game.x, b.y - game.y) < T * 2.4; };
   function toggleBike() {
     if (app.paused() || game.fs.phase !== 'idle') return;
-    if (game.riding) { game.riding = false; game.bikePark[game.area.id] = { x: game.x, y: game.y, yaw: Math.atan2(game.face.x, game.face.y) }; app.say('バイクをおりた'); return; }
+    if (game.riding) {
+      game.riding = false; const pk = game.area.parking, inLot = pk && game.x >= pk.c * T && game.x <= (pk.c + pk.w) * T && game.y >= pk.r * T && game.y <= (pk.r + pk.h) * T;
+      // 駐輪場の中なら近い区画にきちんと止める（降りた人は区画の手前に立つ）
+      if (inLot) { const sl = pk.slots.reduce((a, b) => Math.abs(b.x - game.x) < Math.abs(a.x - game.x) ? b : a); game.bikePark[game.area.id] = { ...sl }; game.x = sl.x; game.y = (pk.r + pk.h + 0.4) * T; app.say('駐輪場にバイクを止めた'); }
+      else { game.bikePark[game.area.id] = { x: game.x, y: game.y, yaw: Math.atan2(game.face.x, game.face.y) }; app.say('バイクをおりた'); }
+      return;
+    }
     if (!nearBike()) return; game.riding = true; app.say('バイクにのった！ スティックで走る。釣るときはおりよう');
   }
   $('btn-bike').onclick = toggleBike;

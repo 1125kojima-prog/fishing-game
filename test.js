@@ -209,9 +209,11 @@ for (const id of W.order) { const A = W.areas[id];
   assert(A.hotel.w >= 12 && A.hotel.h >= 8 && A.shop.w >= 8 && A.shop.h >= 6, id + ' 建物が実物大');
   for (let dx = -2; dx <= 2; dx++) for (let dy = 0; dy <= 2; dy++) assert(A.canStand(A.hotelDoor.x + dx * 32, A.hotelDoor.y + dy * 32, 'foot') && A.canStand(A.shopDoor.x + dx * 32, A.shopDoor.y + dy * 32, 'foot'), id + ' 入口前の広場');
   assert(A.canStand(A.bike.x, A.bike.y, 'foot'), id + ' 駐輪場所');
-  // バイクはホテル正面（壁のすぐ前）、ドアの横（ドアの前はふさがない）
-  const H = A.hotel, bx = A.bike.x / 32, by = A.bike.y / 32, dx = Math.abs(A.bike.x - A.hotelDoor.x) / 32;
-  assert(bx > H.c && bx < H.c + H.w && by > H.r + H.h && by < H.r + H.h + 1.5 && dx >= 2 && dx <= 5, id + ' バイクはドアの横'); }
+  // 駐輪場: はじめからホテル前にあり、全体が歩ける。バイクはその区画に止まっていて、入口前の広場とは重ならない
+  const P = A.parking, H = A.hotel; assert(P && P.slots.length === 3 && P.r >= H.r + H.h && P.r <= H.r + H.h + 2, id + ' 駐輪場はホテル前');
+  for (let y = P.r; y < P.r + P.h; y++) for (let x = P.c; x < P.c + P.w; x++) assert(A.canStand(x * 32 + 16, y * 32 + 16, 'foot'), id + ' 駐輪場は歩ける');
+  assert(P.slots.includes(A.bike) && A.bike.x > P.c * 32 && A.bike.x < (P.c + P.w) * 32, id + ' バイクは駐輪場');
+  assert(A.hotelDoor.x / 32 > P.c + P.w + 1, id + ' ドアの前はふさがない'); }
 
 // ---- 釣り人ランク: 最初は1、釣るほど上がり、60で止まる ----
 { const st = C.newState(), r0 = C.anglerRank(st); assert(r0.rank === 1 && r0.cur === 0 && r0.next > 0, 'ランク1から');

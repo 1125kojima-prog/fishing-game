@@ -368,11 +368,41 @@
     const water = new THREE.Object3D(); water.userData.waves = [];
     return { group, board, wps: [], water, interior: true };
   }
+  // ホテル前の駐輪場: アスファルトに白線の区画、奥（ホテル側）に輪止めのラック、手前の角に「P 駐輪場」の看板
+  function buildParking(group, pk) {
+    const n = pk.slots.length, px = 64, tex = canvasTex(pk.w * px, pk.h * px, (x, w, h) => {
+      x.fillStyle = '#5d636e'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 2600; i++) { const v = 70 + Math.random() * 60 | 0; x.fillStyle = `rgba(${v},${v + 4},${v + 12},.55)`; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      x.strokeStyle = '#f4f1e8'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6);
+      for (let i = 1; i < n; i++) { const lx = Math.round(w * i / n); x.beginPath(); x.moveTo(lx, 0); x.lineTo(lx, h * 0.82); x.stroke(); }
+      x.fillStyle = 'rgba(244,241,232,.9)'; x.font = 'bold 30px ' + GameFont.family; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText('駐 輪 場', w / 2, h - 22);
+    });
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(pk.w, pk.h), new THREE.MeshLambertMaterial({ map: tex }));
+    ground.rotation.x = -Math.PI / 2; ground.position.set(pk.c + pk.w / 2, 0.025, pk.r + pk.h / 2); ground.receiveShadow = true; group.add(ground);
+    // 縁石（ホテル側）と、区画ごとの輪止め（U字のラック）
+    const curb = part(new THREE.BoxGeometry(pk.w, 0.12, 0.18), 0xd8d4c8); curb.position.set(pk.c + pk.w / 2, 0.06, pk.r + 0.09); group.add(curb);
+    pk.slots.forEach(sl => {
+      const hoop = part(new THREE.TorusGeometry(0.28, 0.035, 6, 16, Math.PI), 0x9aa3ad); hoop.position.set(sl.x / T, 0.02, pk.r + 0.45); group.add(hoop);
+    });
+    // 看板（青い P と「駐輪場」）
+    const sign = new THREE.Group(); sign.position.set(pk.c + 0.2, 0, pk.r + pk.h - 0.2);
+    const pole = part(new THREE.CylinderGeometry(0.04, 0.04, 2.0, 8), 0x9aa3ad); pole.position.y = 1.0; sign.add(pole);
+    const st = canvasTex(128, 192, (x, w, h) => {
+      x.fillStyle = '#2f6fc0'; x.beginPath(); x.roundRect ? x.roundRect(4, 4, w - 8, h - 8, 14) : x.rect(4, 4, w - 8, h - 8); x.fill();
+      x.strokeStyle = '#fff'; x.lineWidth = 5; x.stroke(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = 'bold 96px ' + GameFont.family; x.fillText('P', w / 2, 72); x.font = 'bold 26px ' + GameFont.family; x.fillText('駐輪場', w / 2, 158);
+    });
+    st.wrapS = st.wrapT = THREE.ClampToEdgeWrapping;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, 0.04), new THREE.MeshBasicMaterial({ map: st })); board.position.set(0, 2.05, 0.03); sign.add(board);
+    group.add(sign);
+  }
   // ===== 地形 =====
   // ===== エリアの小物（木の置きかえ・景観の目印・足元の散らし物）=====
   function buildProps(group, area, atm, swaps) {
     const W = area.W, H = area.H, G = area.grid, isW = ch => Wd.WATER.includes(ch), nearW = (c, r) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isW(area.tileAt(c + dx, r + dy)));
-    const rects = [area.hotel, area.shop].filter(Boolean), wps = area.waypoints || [];
+    const rects = [area.hotel, area.shop, area.parking].filter(Boolean), wps = area.waypoints || [];
     const far = (c, r, m) => rects.every(h => c < h.c - m || c > h.c + h.w + m || r < h.r - m || r > h.r + h.h + m) && wps.every(w => Math.hypot(w.x / T - c, w.y / T - r) > m) && (!area.bike || Math.hypot(area.bike.x / T - c, area.bike.y / T - r) > m);
     const put = (o, c, r, rot) => { o.position.set(c + 0.5, 0, r + 0.5); o.rotation.y = rot || 0; group.add(o); };
     // 木の代わりに置く物（通れない場所なので大きくてもよい）
@@ -517,7 +547,8 @@
       const wk = 1 - (atm.murk || 0) * 0.8; water.userData.waves = [mkWave(1, [0.02, 0.011], 0.22 * wk), mkWave(1.7, [-0.015, 0.02], 0.14 * wk)]; }
     // 草地の花と草むら（地面のさみしさを減らす）
     { const fl = [], tf = [], cols = atm.flowers || [0xff9ac0, 0xffe066, 0xffffff, 0xc9a7ff, 0xff8a65], fRate = atm.flowerRate != null ? atm.flowerRate : 0.05;
-      for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) { if (G[r][c] !== '.') continue; const h = hash(c, r, 21); if (h < fRate) fl.push([c + 0.2 + hash(c, r, 22) * 0.6, r + 0.2 + hash(c, r, 23) * 0.6, cols[Math.floor(hash(c, r, 24) * cols.length)]]); else if (h < fRate + 0.11) tf.push([c + hash(c, r, 25), r + hash(c, r, 26), hash(c, r, 27)]); }
+      const pk = area.parking, onLot = (c, r) => pk && c >= pk.c - 1 && c <= pk.c + pk.w && r >= pk.r - 1 && r <= pk.r + pk.h;   // 駐輪場の上には花・草を生やさない
+      for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) { if (G[r][c] !== '.' || onLot(c, r)) continue; const h = hash(c, r, 21); if (h < fRate) fl.push([c + 0.2 + hash(c, r, 22) * 0.6, r + 0.2 + hash(c, r, 23) * 0.6, cols[Math.floor(hash(c, r, 24) * cols.length)]]); else if (h < fRate + 0.11) tf.push([c + hash(c, r, 25), r + hash(c, r, 26), hash(c, r, 27)]); }
       const dm = new THREE.Object3D();
       if (fl.length) { const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 6, 4), toon(0xffffff), fl.length); fl.forEach(([x, z, col], i) => { dm.position.set(x, 0.09, z); dm.scale.setScalar(0.8 + hash(i, 1, 28) * 0.7); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); im.setColorAt(i, new THREE.Color(col)); }); group.add(im); }
       if (tf.length) { const g2 = new THREE.ConeGeometry(0.045, 0.2, 4); g2.translate(0, 0.1, 0); const im = new THREE.InstancedMesh(g2, toon(0xffffff), tf.length * 3); let k = 0;
@@ -559,6 +590,7 @@
     let board = null;
     if (area.hotel) buildHouse(group, area.hotel, { floors: 3, wall: '#fff3d6', baseC: 0xc98a4b, roof: 0xe8727a, awning: '#e8727a', signC: '#e8727a', label: 'HOTEL', planter: true, awningW: 4.2, signW: 8 });
     if (area.shop) buildHouse(group, area.shop, { floors: 1, wall: '#e6f4ff', baseC: 0x5a6a7a, roof: 0x4aa3df, awning: '#4aa3df', signC: '#2f7fd0', label: '釣具', awningW: 3.6, signW: 6 });
+    if (area.parking) buildParking(group, area.parking);
     if (area.bulletin) {
       const b = area.bulletin, g = new THREE.Group(); g.position.set(b.c + 0.5, 0, b.r + 0.5); g.scale.setScalar(1.5);
       [-0.38, 0.38].forEach(x => { const p = part(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), 0x8a5a2b); p.position.set(x, 0.65, 0); g.add(p); });
@@ -972,7 +1004,7 @@
     if (area.bigBoat && game.big) { let m = R3.boats.__big; if (!m) { m = R3.boats.__big = buildBigBoat(); scene.add(m); } m.visible = true; wantIds.add('__big'); m.position.set(area.bigBoat.x * U, WATER_Y + 0.3 + Math.sin(t * 1.1) * 0.05, area.bigBoat.y * U); m.rotation.y = Math.atan2(game.face.x, game.face.y); }
     else if (R3.boats.__big) R3.boats.__big.visible = false;
 
-    // --- バイク（乗っているときは一緒に動く。降りたらその場／ホテル正面のドアの横に止まる）---
+    // --- バイク（乗っているときは一緒に動く。降りたらその場／ホテル前の駐輪場に止まる）---
     if (!R3.bike) { R3.bike = buildBike(); scene.add(R3.bike); }
     const park = game.bikePark[area.id] || (area.bike && { x: area.bike.x, y: area.bike.y, yaw: area.bike.yaw != null ? area.bike.yaw : Math.PI }), bk = R3.bike;
     bk.visible = !!state.ownedBike && (game.riding || !!park);
