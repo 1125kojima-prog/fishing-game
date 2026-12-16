@@ -446,6 +446,13 @@ assert(!W.areas.shop_in.props.some(p => p.type === 'bikestand'), '釣具屋に�
   for (const f of files) for (const c of fs.readFileSync(f, 'utf8')) if (c >= ' ' && !have.has(c)) missing.add(c);
   assert.deepStrictEqual([...missing].join(''), '', 'フォントに無い文字（tools/subset-font.py を実行し直す）');
   for (const w of [400, 700]) assert(fs.statSync(__dirname + `/assets/fonts/mincho-${w}.woff2`).size > 50000, 'フォント ' + w); }
+// ---- 建物のまわりの物は通れず、入口・自販機・駐輪場・掲示板の前には立てる ----
+for (const A of Object.values(W.areas).filter(a => a.hotel)) {
+  assert(A.solids.length > 5, 'solids ' + A.id);
+  for (const [x0, y0, x1, y1] of A.solids) assert(!A.canStand((x0 + x1) / 2, (y0 + y1) / 2, 'foot'), 'solid ' + A.id);
+  const open = [...A.spots.filter(s => s.act !== 'boatseller'), ...A.parking.slots, ...A.waypoints, { x: A.bulletin.c * A.T + 16, y: (A.bulletin.r + 1) * A.T + 16 }];
+  for (const p of open) assert(A.canStand(p.x, p.y, 'foot'), 'blocked ' + A.id + ' ' + (p.label || p.id || Math.round(p.x) + ',' + Math.round(p.y)));
+}
 console.log('ALL OK');
 
 // 魚のイラスト: 全種類が壊れずに描け、個別指定の名前（id）がすべて実在する
