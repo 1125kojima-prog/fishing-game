@@ -13,6 +13,7 @@
     return {
       coins: 0,
       ownedRods: ['keiryu'], ownedReels: ['basic'], reel: 'basic', ownedBike: false, ownedClothes: ['nohat', 'cap', 'vest', 'jeans', 'boots'], outfit: { hat: 'cap', top: 'vest', bottom: 'jeans', shoes: 'boots' }, ownedBaits: ['mimizu', 'spoon'], lastBait: { bait: 'mimizu', lure: 'spoon' },
+      gender: 'm',   // 'm' | 'f'（クローゼットでいつでも変えられる。見た目は render3d.js の buildPlayer）
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
       clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
@@ -24,6 +25,7 @@
       today: newToday(), nextWeather: null, jiai: null, nushi: {},   // 今日のふり返り（眠ると0に戻る）・明日の朝の天気（予報。#21）
       book: {}, // fishId -> { count, maxSize }
       priceScale: D.PRICE_SCALE,   // お金の桁（古いセーブの所持金を、いまの桁に合わせるため）
+      ownedKayak: false,  // 北の湖のカヤック（桟橋の売主から買う。買えばいつでも乗れる）
       ownedBoat: false,   // 自家用の船（港の堤防の端の売主から買う。乗れるようになるのは今後）
       worldRank: 1,   // 世界ランク。昇格試験に合格すると+1。釣り人ランクは 5×世界ランク までしか上がれない
       exam: null, examNote: null,   // 受けている昇格試験（js/quest.js）／前回の結果のひとこと
@@ -132,6 +134,8 @@
   }
   const BOAT_PRICE = 10000000;
   function buyBoat(s) { if (s.ownedBoat || s.coins < BOAT_PRICE) return false; s.coins -= BOAT_PRICE; s.ownedBoat = true; return true; }
+  const KAYAK_PRICE = 100000;
+  function buyKayak(s) { if (s.ownedKayak || s.coins < KAYAK_PRICE) return false; s.coins -= KAYAK_PRICE; s.ownedKayak = true; return true; }
   function buy(s, kind, id) {
     const item = byId(kind === 'rod' ? D.RODS : kind === 'reel' ? D.REELS : D.BAITS, id);
     const owned = kind === 'rod' ? s.ownedRods : kind === 'reel' ? s.ownedReels : s.ownedBaits;
@@ -207,6 +211,6 @@
   }
 
   root.GameCore = { nushiHere, nushiFish, JIAI, jiaiTick, startJiai, inJiai, forecast, rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
-    BOAT_PRICE, buyBoat, BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
+    BOAT_PRICE, buyBoat, KAYAK_PRICE, buyKayak,BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);

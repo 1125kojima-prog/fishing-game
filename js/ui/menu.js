@@ -159,6 +159,8 @@
       else if (bagTab === 'bait') D.BAITS.filter(b => b.kind === 'bait' && C.baitUsable(state, b.id)).forEach(b => item(b.name + (C.finiteBait(b) ? '　<b>×' + C.baitLeft(state, b.id) + '</b>' : '') + '<br><small>対応サイズ ' + b.size + ' — ' + b.desc + '</small>', state.bait === b.id, null, () => { if (free) setBait(b.id); renderBag(); }, Ic.bait(b.id)));
       else if (bagTab === 'lure') D.BAITS.filter(b => b.kind === 'lure' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '<br><small>対応サイズ ' + b.size + '</small>', state.bait === b.id, b.hex, () => { if (free) setBait(b.id); renderBag(); }, Ic.lure(b.family, b.hex)));
       else if (bagTab === 'wear') {
+        const gh = document.createElement('h3'); gh.textContent = '性別'; gh.style.margin = '8px 0 2px'; body.appendChild(gh);
+        [['m', '男'], ['f', '女']].forEach(([g, label]) => item(label, state.gender === g, null, () => { state.gender = g; app.save(); renderBag(); }));
         ['hat', 'top', 'bottom', 'shoes'].forEach(slot => { const h = document.createElement('h3'); h.textContent = D.SLOT_NAME[slot]; h.style.margin = '8px 0 2px'; body.appendChild(h);
           D.CLOTHES.filter(c => c.slot === slot && state.ownedClothes.includes(c.id)).forEach(c => item(c.name, state.outfit[slot] === c.id, c.color != null ? '#' + c.color.toString(16).padStart(6, '0') : null, () => { if (C.wear(state, c.id)) { app.save(); renderBag(); } })); });
       }
