@@ -27,7 +27,7 @@
       const s = app.state, rod = C.byId(D.RODS, s.rod), reel = C.byId(D.REELS, s.reel), bait = C.byId(D.BAITS, s.bait), lure = bait.kind === 'lure';
       const wear = ['hat', 'top', 'bottom', 'shoes'].map(k => C.byId(D.CLOTHES, s.outfit[k])).filter(c => c && c.style !== 'none').map(c => c.name).join('・');
       const rows = [
-        ['竿', Ic.rod(rod), rod.name + (rod.rarity ? ' ' + rarBadge(rod.rarity) : ''), 'パワー ' + '▮'.repeat(rod.power) + ' — ' + rod.desc, 'rod'],
+        ['ロッド', Ic.rod(rod), rod.name + (rod.rarity ? ' ' + rarBadge(rod.rarity) : ''), 'パワー ' + '▮'.repeat(rod.power) + ' — ' + rod.desc, 'rod'],
         ['リール', Ic.reel(reel), reel.name, '巻き ' + Math.round(reel.gear * 100) + '%' + (reel.drag ? '・切れにくさ +' + Math.round(reel.drag * 100) + '%' : '') + ' — ' + reel.desc, 'reel'],
         [lure ? 'ルアー' : '餌', lure ? Ic.lure(bait.family, bait.hex) : Ic.bait(bait.id), bait.name, '対応サイズ ' + bait.size + (lure ? ' — 一定の速さで巻く' : ' — 止めて待つと食いつきやすい'), lure ? 'lure' : 'bait'],
         ['服', '', wear || 'なし', '着がえはバッグの「服」かホテルの部屋のクローゼットで', 'wear']];
@@ -130,7 +130,7 @@
         const d = document.createElement('div'); d.className = 'card shop-item' + (it.rarity ? ' r-' + it.rarity : '');
         const icon = kind === 'rod' ? Ic.rod(it) : kind === 'reel' ? Ic.reel(it) : Ic.bait(it.id);
         const stat = kind === 'rod' ? `パワー ${'▮'.repeat(it.power)}${it.rarity !== 'common' ? '・大物ファイト ' + '★'.repeat({ uncommon: 1, rare: 2, epic: 3, legendary: 4 }[it.rarity]) : ''}` : kind === 'reel' ? `巻き ${Math.round(it.gear * 100)}%${it.drag ? '・切れにくさ +' + Math.round(it.drag * 100) + '%' : ''}` : '対応サイズ ' + it.size;
-        d.innerHTML = `<div class="si-icon">${icon}</div><div class="si-text"><div class="si-name">[${kind === 'rod' ? '竿' : kind === 'reel' ? 'リール' : '餌'}] ${it.name} ${it.rarity ? rarBadge(it.rarity) : ''}</div><div class="si-desc">${stat} — ${it.desc}</div></div>`;
+        d.innerHTML = `<div class="si-icon">${icon}</div><div class="si-text"><div class="si-name">[${kind === 'rod' ? 'ロッド' : kind === 'reel' ? 'リール' : '餌'}] ${it.name} ${it.rarity ? rarBadge(it.rarity) : ''}</div><div class="si-desc">${stat} — ${it.desc}</div></div>`;
         const b = document.createElement('button'); b.textContent = owned ? '所持済み' : it.price + 'コイン';
         const need = kind === 'bait' ? 0 : C.rankReq(it), lock = !owned && C.anglerRank(state).rank < need; if (lock) b.textContent = `ランク${need}から`;
         b.disabled = owned || lock || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { if (kind === 'reel') state.reel = it.id; if (kind === 'rod') state.rod = it.id; Sfx.coin(); bought(); } };
@@ -145,7 +145,7 @@
 
     // ---------- バッグ（所持品をカテゴリーごとに見る・装備する）----------
     let bagTab = 'rod';
-    const BAG_TABS = [['rod', '竿'], ['reel', 'リール'], ['bait', '餌'], ['lure', 'ルアー'], ['wear', '服'], ['fish', 'クーラーの魚']];
+    const BAG_TABS = [['rod', 'ロッド'], ['reel', 'リール'], ['bait', '餌'], ['lure', 'ルアー'], ['wear', '服'], ['fish', 'クーラーの魚']];
     function renderBag() {
       const state = app.state, tabs = $('bag-tabs'), body = $('bag-body'); tabs.innerHTML = ''; body.innerHTML = '';
       BAG_TABS.forEach(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.classList.toggle('active', id === bagTab); b.onclick = () => { bagTab = id; renderBag(); }; tabs.appendChild(b); });

@@ -15,25 +15,25 @@
   ];
 
   const RODS = [
-    // rarity は魚と同じ5段階。color は3Dモデルの竿の色。名前は実在の製品名（各社の商標。性能はゲーム用の設定）
-    { id: 'keiryu',   name: 'ダイワ 渓流X',            power: 1, price: 0,    rarity: 'common',    color: 0x3a3a52, desc: '軽くて繊細な、渓流向けののべ竿。' },
-    { id: 'lure',     name: 'シマノ ゾディアス',        power: 2, price: 300,  rarity: 'common',    color: 0x2b4a6a, desc: '扱いやすいルアーロッド。' },
-    { id: 'iso',      name: 'ダイワ 銀狼',              power: 3, price: 900,  rarity: 'uncommon',  color: 0x6a3a2a, desc: 'しなやかで粘る、磯・堤防向けの竿。' },
-    { id: 'carbon',   name: 'シマノ エクスプライド',    power: 4, price: 1800, rarity: 'rare',      color: 0x22252e, desc: '軽くて強い、本格派のルアーロッド。' },
-    { id: 'fune',     name: 'ダイワ 極鋭',              power: 5, price: 2500, rarity: 'rare',      color: 0x8a6a2a, desc: '大物に耐える、船釣り用の竿。' },
-    { id: 'kohaku',   name: 'ダイワ スティーズ',        power: 5, price: 5200, rarity: 'epic',      color: 0xd89a3a, desc: 'あこがれの高級ロッド。どんな引きにも粘る。' },
-    { id: 'ryujin',   name: 'シマノ ワールドシャウラ',  power: 6, price: 9800, rarity: 'legendary', color: 0x2fb8a8, desc: '世界の大物を狙う最高峰のロッド。主（ぬし）も寄せる。' },
+    // rarity は魚と同じ5段階。color は3Dモデルの竿の色。名前はゲームオリジナル（id はセーブに入っているので変えない）
+    { id: 'keiryu',   name: 'フローネ', power: 1, price: 0,    rarity: 'common',    color: 0x3a3a52, desc: '軽くて繊細な、渓流向けののべ竿。' },
+    { id: 'lure',     name: 'ヴェリス', power: 2, price: 300,  rarity: 'common',    color: 0x2b4a6a, desc: '扱いやすいルアーロッド。' },
+    { id: 'iso',      name: 'ガルディオ', power: 3, price: 900,  rarity: 'uncommon',  color: 0x6a3a2a, desc: 'しなやかで粘る、磯・堤防向けの竿。' },
+    { id: 'carbon',   name: 'シエルヴァ', power: 4, price: 1800, rarity: 'rare',      color: 0x22252e, desc: '軽くて強い、本格派のルアーロッド。' },
+    { id: 'fune',     name: 'プロフォンダ', power: 5, price: 2500, rarity: 'rare',      color: 0x8a6a2a, desc: '大物に耐える、船釣り用の竿。' },
+    { id: 'kohaku',   name: 'アルヴェスタ', power: 5, price: 5200, rarity: 'epic',      color: 0xd89a3a, desc: 'あこがれの高級ロッド。どんな引きにも粘る。' },
+    { id: 'ryujin',   name: 'アステリオン', power: 6, price: 9800, rarity: 'legendary', color: 0x2fb8a8, desc: '世界の大物を狙う最高峰のロッド。主（ぬし）も寄せる。' },
   ];
 
   // リール: gear = 巻き取りの速さの倍率、drag = 糸が切れにくくなる度合い（0〜0.4）
   const REELS = [
-    // 名前は実在の製品名（各社の商標。性能はゲーム用の設定）
-    { id: 'basic',   name: 'シマノ セドナ',          gear: 1.0,  drag: 0,    price: 0,    rarity: 'common',    color: 0xd8dde6, desc: 'くせのない、はじめの1台。' },
-    { id: 'hispeed', name: 'ダイワ レブロス',        gear: 1.2,  drag: 0,    price: 450,  rarity: 'uncommon',  color: 0x3a7be0, desc: '1回転で多く巻ける。寄せるのが速い。' },
-    { id: 'smooth',  name: 'シマノ ツインパワー',    gear: 1.1,  drag: 0.15, price: 1300, rarity: 'rare',      color: 0x3ac08a, desc: '糸が出るのがなめらかで、切れにくい。' },
-    { id: 'gouriki', name: 'ダイワ セルテート',      gear: 1.0,  drag: 0.3,  price: 3600, rarity: 'epic',      color: 0x8a5ad0, desc: '大物の突っ込みにも耐える頑丈なリール。' },
-    { id: 'ginrei',  name: 'シマノ ステラ',          gear: 1.3,  drag: 0.35, price: 9200, rarity: 'legendary', color: 0xf0f4ff, desc: '最高峰のスピニングリール。速くて、切れない。' },
-    { id: 'exist',   name: 'ダイワ イグジスト',      gear: 1.35, drag: 0.3,  price: 9400, rarity: 'legendary', color: 0x2b2b3a, desc: '軽さと巻きの速さをきわめたフラッグシップ。' },
+    // 名前はゲームオリジナル（id はセーブに入っているので変えない）
+    { id: 'basic',   name: 'リプリア', gear: 1.0,  drag: 0,    price: 0,    rarity: 'common',    color: 0xd8dde6, desc: 'くせのない、はじめの1台。' },
+    { id: 'hispeed', name: 'スピラス', gear: 1.2,  drag: 0,    price: 450,  rarity: 'uncommon',  color: 0x3a7be0, desc: '1回転で多く巻ける。寄せるのが速い。' },
+    { id: 'smooth',  name: 'シルクレア', gear: 1.1,  drag: 0.15, price: 1300, rarity: 'rare',      color: 0x3ac08a, desc: '糸が出るのがなめらかで、切れにくい。' },
+    { id: 'gouriki', name: 'フォルティア', gear: 1.0,  drag: 0.3,  price: 3600, rarity: 'epic',      color: 0x8a5ad0, desc: '大物の突っ込みにも耐える頑丈なリール。' },
+    { id: 'ginrei',  name: 'ルナストラ', gear: 1.3,  drag: 0.35, price: 9200, rarity: 'legendary', color: 0xf0f4ff, desc: '最高峰のスピニングリール。速くて、切れない。' },
+    { id: 'exist',   name: 'ノッテ', gear: 1.35, drag: 0.3,  price: 9400, rarity: 'legendary', color: 0x2b2b3a, desc: '軽さと巻きの速さをきわめたフラッグシップ。' },
   ];
   const BAITS = [
     { id: 'mimizu',   name: 'ミミズ',         price: 0,   desc: '定番の生き餌。' },
