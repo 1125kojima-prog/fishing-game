@@ -158,8 +158,8 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
   assert(Q.onCatch(u, aji, 40, 'harbor').done.length === 0 && u.coins === 170, '達成した依頼は二度もらえない');
   // ランクで買える道具
   const kohaku = D.RODS.find(r => r.id === 'kohaku'), ryujin = D.RODS.find(r => r.id === 'ryujin'), v = C.newState(); v.coins = 9999999;
-  assert(!C.buy(v, 'rod', 'kohaku') && v.coins === 9999999, 'ランク不足ではエピックの竿が買えない'); v.bonusExp = 2400; v.worldRank = 12; assert(C.anglerRank(v).rank >= 10 && Q.rankReq(kohaku) === 10 && C.buy(v, 'rod', 'kohaku'), 'ランク10で買える');
-  assert(!C.buy(v, 'rod', 'ryujin') && Q.rankReq(ryujin) === 20, '伝説はランク20から'); v.bonusExp = 9000; v.worldRank = 12; assert(C.anglerRank(v).rank >= 20 && C.buy(v, 'rod', 'ryujin'), 'ランク20で買える');
+  assert(!C.buy(v, 'rod', 'kohaku') && v.coins === 9999999, 'ランク不足ではエピックの竿が買えない'); v.bonusExp = 2400; v.worldRank = 12; assert(C.anglerRank(v).rank >= 10 && C.rankReq(kohaku) === 10 && C.buy(v, 'rod', 'kohaku'), 'ランク10で買える');
+  assert(!C.buy(v, 'rod', 'ryujin') && C.rankReq(ryujin) === 20, '伝説はランク20から'); v.bonusExp = 9000; v.worldRank = 12; assert(C.anglerRank(v).rank >= 20 && C.buy(v, 'rod', 'ryujin'), 'ランク20で買える');
   // 限定の服
   const w = C.newState(); assert(Q.grantRankRewards(w).length === 0 && !C.buyCloth(Object.assign(w, { coins: 9999 }), 'cap_gold'), 'ランク不足ではもらえず、買うこともできない');
   w.bonusExp = 700; w.worldRank = 12; assert(C.anglerRank(w).rank >= 5 && Q.grantRankRewards(w).join() === 'cap_gold' && w.ownedClothes.includes('cap_gold') && Q.grantRankRewards(w).length === 0, 'ランク5でゴールドキャップ（一度だけ）');
@@ -192,7 +192,10 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
   o = Q.onCatch(s, fish, ex.minSize, ex.loc); assert(o.exam && s.worldRank === 2 && !s.exam && C.anglerRank(s).rank >= 6, '合格で世界ランク+1、釣り人ランクが先へ進む');
   assert(o.rankUp && o.rankUp.to >= 6, '合格のあとランクアップの知らせ');
   // 日がかわると時間切れ。経験値はそのままで、もう一度受けられる
-  const u = C.newState(); u.bonusExp = 5000; Q.ensure(u, rng); Q.startExam(u, rng); u.day++; Q.ensure(u, rng); assert(!u.exam && u.examNote && Q.examWaiting(u), '時間切れ→もう一度受けられる');
+  const u = C.newState(); u.bonusExp = 5000; Q.ensure(u, rng); Q.startExam(u, rng); u.day++; Q.ensure(u, rng); assert(u.exam && !u.examNote, '受けた次の日もまだ受験中'); u.day++; Q.ensure(u, rng); assert(!u.exam && u.examNote && Q.examWaiting(u), '時間切れ→もう一度受けられる');
+  // #16: 陸は夜に釣れないので、試験と依頼のヒントの時間は夜にならない
+  for (let w = 1; w <= 6; w++) for (let k = 0; k < 60; k++) { const t = C.newState(); t.worldRank = w; t.bonusExp = 40000; t.day = k + 1; const e = Q.startExam(t, rng); assert(!e || e.hint.time !== '夜', '試験のヒントが夜 ' + JSON.stringify(e));
+    Q.rollQuests(t, rng).forEach(q => assert(!q.hint || q.hint.time !== '夜', '依頼のヒントが夜 ' + JSON.stringify(q))); }
   // 古いセーブ（worldRank なし）は、いまのランクまで試験なしで
   assert(Math.ceil(C.anglerRank(Object.assign(C.newState(), { worldRank: 12, bonusExp: 2400 })).rank / 5) === 2, '古いセーブの世界ランクの計算（10→2）'); }
 
@@ -273,17 +276,20 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
 // 「暴れたら巻くのをやめる」だけでは、少し良い道具でも伝説は釣れない（#10）
 { const fishL = D.FISH.filter(f => f.rarity === 'legendary')[Math.floor(D.FISH.filter(f => f.rarity === 'legendary').length / 2)], fishE = D.FISH.filter(f => f.rarity === 'epic')[3];
   const GEAR = [['keiryu', 'basic'], ['iso', 'hispeed'], ['carbon', 'smooth'], ['kohaku', 'gouriki'], ['ryujin', 'exist']];
-  const stopper = (fish, g, n) => { let won = 0;   // 気づくのに0.47秒かかる人が、暴れたら離し、落ち着いたら巻く
+  const stopper = (fish, g, n, fast) => { let won = 0;   // 気づくのに0.47秒かかる人が、暴れたら離し（fast なら R=1.2回転/秒）、落ち着いたら巻く（fast なら Shift+R=2.4回転/秒）
     for (let k = 0; k < n; k++) { const rod = D.RODS.find(r => r.id === GEAR[g][0]), reel = D.REELS.find(r => r.id === GEAR[g][1]), hard = F.grip({ fish, rod, reel });
       const fs = { phase: 'fight', rod, reel, fish, size: fish.size[0] + (fish.size[1] - fish.size[0]) * 0.7, fishDist: 6, maxDist: 6 + 3 * (1 - F.TUNE.escape * hard), tension: 0.5, danger: 0, mode: 'calm', modeT: 2 }, hist = [];
       let seed = k * 977 + g + 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 3000 && fs.phase === 'fight'; i++) { hist.push(fs.mode); const seen = hist[Math.max(0, hist.length - 15)]; F.update(fs, {}, (seen === 'run' ? 0 : 0.8) * F.vmax(rod) * (1 + reel.drag), 1 / 30, rng); }
+      for (let i = 0; i < 3000 && fs.phase === 'fight'; i++) { hist.push(fs.mode); const seen = hist[Math.max(0, hist.length - 15)]; F.update(fs, {}, fast ? (seen === 'run' ? 1.2 : 2.4) : (seen === 'run' ? 0 : 0.8) * F.vmax(rod) * (1 + reel.drag), 1 / 30, rng); }
       if (fs.result && fs.result.type === 'caught') won++; } return won / n; };
   const L = GEAR.map((_, g) => stopper(fishL, g, 60)), E = GEAR.map((_, g) => stopper(fishE, g, 60));
   console.log('暴れたら止める（伝説）', L.join(' '), '（エピック）', E.join(' '));
   assert(L[0] <= 0.05, '最初の道具で伝説は釣れない ' + L[0]); assert(L[1] <= 0.3, 'アンコモンの道具で伝説は3割以下 ' + L[1]);
   assert(L[1] < L[2] && L[2] <= 0.85 && L[3] >= 0.9 && L[4] >= 0.9, '道具が良いほど釣れる ' + L);
-  assert(E[0] <= 0.4 && E[1] < 1, 'エピックも待つだけでは確実に釣れない ' + E); }
+  assert(E[0] <= 0.4 && E[1] < 1, 'エピックも待つだけでは確実に釣れない ' + E);
+  // #13: 落ち着いている間に Shift+R で速巻きしても、レア以下の道具で伝説は確実には釣れない
+  const FL = GEAR.map((_, g) => stopper(fishL, g, 60, true)); console.log('落ち着いたら速巻き（伝説）', FL.join(' '));
+  assert(FL[0] === 0 && FL[1] === 0 && FL[2] <= 0.6, 'Shift+R でもレア以下の道具で伝説は確実には釣れない ' + FL); }
 
 // ---- プレイヤーの状態（歩きモーションが釣り中に残らない）----
 {

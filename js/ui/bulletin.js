@@ -18,7 +18,7 @@
       html += posterHtml('📋 今日の依頼', state.quests.map(q => (q.done ? '✅ ' : '⬜ ') + Q.describe(q) + (q.n > 1 ? `（${q.got}/${q.n}）` : '') + `<br><small>${q.hint ? 'ヒント: ' + q.hint.bait + '／' + q.hint.time + 'がねらい目　' : ''}ごほうび ${q.coins}コイン・経験値+${q.exp}</small>`));
       const ar = C.anglerRank(state);
       if (state.exam) html += posterHtml('🎓 昇格試験（受験中）', [Q.describeExam(state.exam), `<small>ヒント: ${state.exam.hint.bait}／${state.exam.hint.time}がねらい目</small>`, '合格すると世界ランクが上がり、釣り人ランクが先へ進めます']);
-      else if (ar.waiting) { html += posterHtml('🎓 昇格試験', [`釣り人ランク${ar.rank}→${ar.rank + 1} に上がるには試験があります`, '指定の魚をその日のうちに釣れば合格！（時間切れでも、またすぐ受けられます）']) + `<p style="text-align:center"><button id="btn-exam">試験を受ける</button></p>`; }
+      else if (ar.waiting) { html += posterHtml('🎓 昇格試験', [`釣り人ランク${ar.rank}→${ar.rank + 1} に上がるには試験があります`, `指定の魚を、受けた日を入れて${Q.EXAM_DAYS}日のうちに釣れば合格！（時間切れでも、またすぐ受けられます）`]) + `<p style="text-align:center"><button id="btn-exam">試験を受ける</button></p>`; }
       else if (state.examNote) html += note(state.examNote);
       { const open = Q.npcAvailable(state), act = Q.NPCS.filter(n => (Q.npcStatus(state, n.id) || {}).status === 'active'), fin = Q.NPCS.filter(n => (Q.npcStatus(state, n.id) || {}).status === 'done');
         if (act.length || open.length || fin.length) html += '<div class="poster"><h3>💬 町の人からの依頼</h3>'
