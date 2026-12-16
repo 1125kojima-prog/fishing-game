@@ -65,6 +65,7 @@
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(big ? 320 : 700, t); o.frequency.exponentialRampToValueAtTime(big ? 120 : 260, t + 0.12); env(g, t, 0.005, 0.18, 0.12); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.3); },
     hit() { if (!ac()) return; const t = ctx.currentTime; noise(t, 0.4, 'lowpass', 2000, 200, 0.5, 0.8);   // 魚がかかった「バシャッ」＋緊張感のある和音
       tone(t + 0.02, 220, 0.5, 'sawtooth', 0.06, 12); tone(t + 0.02, 330, 0.5, 'sawtooth', 0.05, 9); tone(t + 0.02, 466, 0.45, 'square', 0.025, 5); },
+    peck(bite) { if (!ac()) return; const t = ctx.currentTime; noise(t, 0.08, 'bandpass', 900, 1400, 0.25, 3); tone(t, bite ? 520 : 380, 0.12, 'sine', bite ? 0.08 : 0.05, 6); },   // コツン／ググッ
     click() { if (!ac()) return; const t = ctx.currentTime; noise(t, 0.04, 'highpass', 3000, 5000, 0.15, 1); tone(t, 1320, 0.06, 'triangle', 0.05, 4); },
     reel(v) { if (!ac() || !v) return; const t = ctx.currentTime; noise(t, 0.03, 'bandpass', 2600 + v * 600, 2800, 0.04 + Math.min(0.06, v * 0.02), 6); },   // カリカリ（ギアの音）
     catch(rarity) { if (!ac()) return; const t = ctx.currentTime;   // 釣り上げのファンファーレ（レアほど華やか）

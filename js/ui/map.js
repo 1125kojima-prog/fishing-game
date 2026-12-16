@@ -1,14 +1,14 @@
 // 地図（全体マップとワープ）とミニマップ
 (function (root) {
   root.GameUI.map = app => {
-    const Wd = root.GameWorld, R = root.GameRender, T = Wd.T;
+    const C = root.GameCore, Wd = root.GameWorld, R = root.GameRender, T = Wd.T;
     const { $ } = root.GameUI.common;
     const game = app.game, DPR = app.DPR;
     let mapArea = 'sand', mapPx = 3, mapBase = null, selectedWp = null;
     const mini = { px: 3 * DPR, base: null, areaId: null };
     { const mc = $('minimap'); mc.width *= DPR; mc.height *= DPR; }   // 表示サイズは CSS（スマホでは小さく）
 
-    const areaUnlocked = id => Wd.areas[id].waypoints.some(w => app.state.waypoints.includes(w.id));
+    const areaUnlocked = id => C.areaUnlocked(app.state, id) && Wd.areas[id].waypoints.some(w => app.state.waypoints.includes(w.id));   // ランクで解放＋ワープポイントを見つけた
     function toggleMap() { if ($('map-overlay').hidden) openMap(); else $('map-overlay').hidden = true; }
     function openMap() { if (!$('menu').hidden) return; mapArea = app.baseAreaId(); selectedWp = null; $('map-overlay').hidden = false; buildMap(); }
     function buildMap() {
@@ -18,7 +18,7 @@
       const tabs = $('map-tabs'); tabs.innerHTML = '';
       Wd.order.forEach(id => {
         const b = document.createElement('button'); b.textContent = Wd.areas[id].name; b.className = (id === mapArea ? 'active ' : '') + (areaUnlocked(id) ? '' : 'locked');
-        b.onclick = () => { if (!areaUnlocked(id)) return; mapArea = id; selectedWp = null; buildMap(); }; tabs.appendChild(b);
+        b.onclick = () => { if (!areaUnlocked(id)) { if (!C.areaUnlocked(app.state, id)) app.say(`${Wd.areas[id].name}は釣り人ランク${C.areaRank(id)}で行けるようになる`, 4); return; } mapArea = id; selectedWp = null; buildMap(); }; tabs.appendChild(b);
       });
       renderWpList(); drawMap();
     }
@@ -40,6 +40,7 @@
     function warpTo(id) {
       const w = Wd.allWaypoints.find(x => x.id === id);
       if (!w || !app.state.waypoints.includes(id)) return;
+      if (!C.areaUnlocked(app.state, w.area)) { app.say(`${Wd.areas[w.area].name}は釣り人ランク${C.areaRank(w.area)}で行けるようになる`, 4); return; }
       if (game.fs.phase !== 'idle') { app.say('釣りの最中はワープできない'); return; }
       if (game.big) { app.say('大型ボートの上ではワープできない（「もどる」で港へ）'); return; }
       app.switchArea(w.area, w.x, w.y); $('map-overlay').hidden = true; app.say(`${Wd.areas[w.area].name}：${w.name}にワープ！`);

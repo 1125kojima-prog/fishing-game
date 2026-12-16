@@ -92,7 +92,7 @@ for (const A of Object.values(W.interiors)) { assert(A.canStand(A.spawn.x, A.spa
 // ---- 掲示板の広告 ----
 const sad = C.newState();
 C.rollAd(sad, () => 0.1); assert(sad.ad && sad.ad.type === 'bigboat'); C.rollAd(sad, () => 0.9); assert(sad.ad === null);
-const kinds = new Set(), areas = new Set(); let ads = 0;
+sad.bonusExp = 99999; sad.worldRank = 12; const kinds = new Set(), areas = new Set(); let ads = 0;
 for (let i = 0; i < 3000; i++) { C.rollAd(sad); if (sad.ad) { ads++; if (sad.ad.type === 'tourney') { kinds.add(sad.ad.kind); areas.add(sad.ad.area); assert(C.TOURNEY_AREAS.includes(sad.ad.area)); } } }
 assert(ads / 3000 > 0.33 && ads / 3000 < 0.47 && kinds.size === 2 && areas.size === 7, '広告の出方');
 
@@ -127,6 +127,153 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   const low = run('fune', 'basic'), high = run('ryujin', 'ginrei');
   assert(F.ease({ rod: D.RODS.find(r => r.id === 'ryujin'), reel: D.REELS.find(r => r.id === 'ginrei') }) === 1, 'ease max');
   console.log('rare gear catch', low, '->', high); assert(high > low, 'legendary gear lands big fish more often ' + low + ' -> ' + high); }
+
+// 毎日の依頼とランクのごほうび（#8）
+{ const Q = require('./js/quest.js'); let seed = 11; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const s = C.newState(); assert(Q.ensure(s, rng) && s.quests.length === 3 && s.quests.every(q => !q.done && q.coins > 0 && q.exp > 0), '依頼が3件出る');
+  const old = JSON.parse(JSON.stringify(C.newState())); delete old.quests; delete old.bonusExp; delete old.questDay; assert(Q.ensure(old, rng) && old.quests.length === 3 && old.bonusExp === 0, '古いセーブ（quests なし）でも動く');
+  assert(!Q.ensure(s, rng), '同じ日は出し直さない'); s.day++; assert(Q.ensure(s, rng), '朝（日が変わる）に出し直す');
+  // 1日（10〜15匹）で届く: 必要な釣果の見積もりが上限以内、場所はその魚が釣れる場所、文に場所が出る（#11）
+  const sim = (q0, t0, tries, rng) => { let ok = 0;   // 条件をそろえて15匹釣る日を、tries 回シミュレーションして、達成した割合
+    for (let i = 0; i < tries; i++) { const q = Object.assign({}, q0, { got: 0, done: false }), f = q.fish && D.FISH.find(x => x.id === q.fish);
+      const st = Object.assign({}, t0, { location: q.loc, bait: f ? (t0.ownedBaits.find(id => (D.BAITS.find(b => b.id === id) || {}).family && f.baits.includes(D.BAITS.find(b => b.id === id).family))) : 'mimizu', time: f ? f.times[0] : 'noon', weather: f ? f.weather[0] : 'sunny' });
+      for (let k = 0; k < 15 && !q.done; k++) { const fi = C.rollFish(st, rng), size = C.rollSize(fi, rng); const t1 = { quests: [q], questDay: 0, day: 0, bonusExp: 0, coins: 0, book: {}, ownedClothes: [], rankSeen: 99 }; Q.onCatch(t1, fi, size, q.loc); } if (q.done) ok++; } return ok / tries; };
+  const rate = { count: [], size: [], rarity: [] };
+  for (let k = 0; k < 120; k++) { const t = C.newState(); t.day = k + 1; t.bonusExp = [0, 700, 2400, 5100, 9000, 14000][k % 6]; t.worldRank = 12; Q.ensure(t, rng);
+    assert(t.quests.length === 3, '3件');
+    t.quests.forEach(q => { const txt = Q.describe(q), L = D.LOCATIONS.find(l => l.id === q.loc).name; assert(txt.includes(L), '依頼の文に場所が出る: ' + txt);
+      assert(C.areaUnlocked(t, q.loc), '行けない場所の依頼は出さない');
+      if (q.type !== 'rarity') { const f = D.FISH.find(x => x.id === q.fish); assert(f && f.locs.includes(q.loc), 'その場所で釣れる魚'); assert(q.hint && q.hint.bait && q.hint.time, 'ヒントがある');
+        if (q.type === 'size') assert(q.minSize >= f.size[0] && q.minSize < f.size[1], 'サイズの目標が範囲内'); }
+      assert(q.need > 0 && q.need <= 15, '必要な釣果の目安が1日で届く範囲: ' + txt + ' → ' + q.need + '匹');
+      if (k < 30) rate[q.type].push(sim(q, t, 30, rng)); }); }
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  console.log('1日15匹で達成できる割合（条件をそろえたとき）', Object.keys(rate).map(k => k + ' ' + Math.round(avg(rate[k]) * 100) + '%').join(' '));
+  Object.keys(rate).forEach(k => assert(avg(rate[k]) >= 0.5, k + ' の依頼が1日で届きにくい ' + avg(rate[k])));
+  // 達成するとコインと経験値
+  const u = C.newState(); u.quests = [{ id: 'a', type: 'count', loc: 'harbor', fish: 'aji', n: 2, got: 0, coins: 100, exp: 50, done: false }, { id: 'b', type: 'size', loc: 'harbor', fish: 'aji', n: 1, got: 0, minSize: 30, coins: 70, exp: 20, done: false }]; u.questDay = u.day; u.bonusExp = 0;
+  const aji = D.FISH.find(f => f.id === 'aji'), r0 = C.anglerRank(u).exp;
+  let o = Q.onCatch(u, aji, 25, 'harbor'); assert(o.done.length === 0 && u.quests[0].got === 1 && u.coins === 0, '1匹目では未達成');
+  o = Q.onCatch(u, aji, 31, 'harbor'); assert(o.done.length === 2 && u.coins === 170 && u.bonusExp === 70 && C.anglerRank(u).exp === r0 + 70, '達成でコインと経験値');
+  assert(Q.onCatch(u, aji, 40, 'harbor').done.length === 0 && u.coins === 170, '達成した依頼は二度もらえない');
+  // ランクで買える道具
+  const kohaku = D.RODS.find(r => r.id === 'kohaku'), ryujin = D.RODS.find(r => r.id === 'ryujin'), v = C.newState(); v.coins = 99999;
+  assert(!C.buy(v, 'rod', 'kohaku') && v.coins === 99999, 'ランク不足ではエピックの竿が買えない'); v.bonusExp = 2400; v.worldRank = 12; assert(C.anglerRank(v).rank >= 10 && Q.rankReq(kohaku) === 10 && C.buy(v, 'rod', 'kohaku'), 'ランク10で買える');
+  assert(!C.buy(v, 'rod', 'ryujin') && Q.rankReq(ryujin) === 20, '伝説はランク20から'); v.bonusExp = 9000; v.worldRank = 12; assert(C.anglerRank(v).rank >= 20 && C.buy(v, 'rod', 'ryujin'), 'ランク20で買える');
+  // 限定の服
+  const w = C.newState(); assert(Q.grantRankRewards(w).length === 0 && !C.buyCloth(Object.assign(w, { coins: 9999 }), 'cap_gold'), 'ランク不足ではもらえず、買うこともできない');
+  w.bonusExp = 700; w.worldRank = 12; assert(C.anglerRank(w).rank >= 5 && Q.grantRankRewards(w).join() === 'cap_gold' && w.ownedClothes.includes('cap_gold') && Q.grantRankRewards(w).length === 0, 'ランク5でゴールドキャップ（一度だけ）');
+  assert(Q.nextUnlock(C.newState()).rank === 5 && Q.titles(C.newState()).length === 0, '次のごほうび・称号');
+  const full = C.newState(); D.FISH.filter(f => f.locs.includes('stream')).forEach(f => { full.book[f.id] = { count: 1, maxSize: 1 }; }); assert(Q.titles(full).includes('渓流マスター'), 'エリアの図鑑を埋めると称号');
+  // 依頼と関係なく、釣った魚の経験値だけでランクが上がっても知らせとごほうびが出る（#8）
+  { const z = C.newState(); z.worldRank = 2; Q.ensure(z, rng); z.quests = []; z.questDay = z.day; assert(Q.checkRank(z) === null && z.rankSeen === 1, '最初は知らせない');
+    const lg = D.FISH.find(f => f.rarity === 'legendary' && f.locs.includes('sand')) || D.FISH.find(f => f.rarity === 'legendary'); const ups = [];
+    for (let k = 0; k < 5; k++) { C.recordCatch(z, lg, lg.size[1]); const o = Q.onCatch(z, lg, lg.size[1], 'sand'); if (o.rankUp) ups.push(o.rankUp); }
+    assert(C.anglerRank(z).rank >= 6 && ups.length >= 1 && ups[0].from === 1, 'ランク1→6に上がったら知らせが出る ' + JSON.stringify(ups.map(u => [u.from, u.to])));
+    assert(z.ownedClothes.includes('cap_gold') && ups.some(u => u.clothes.includes('cap_gold')) && ups.some(u => u.areas.includes('harbor')), 'ゴールドキャップと港が知らせに入る');
+    assert(Q.checkRank(z) === null, '同じランクの知らせは二度出ない');
+    const old = C.newState(); old.worldRank = 12; old.book.aji = { count: 400, maxSize: 20 }; assert(C.anglerRank(old).rank > 5 && Q.checkRank(old) === null && old.rankSeen === C.anglerRank(old).rank && old.ownedClothes.includes('cap_gold'), '古いセーブはいきなり知らせず、ごほうびは静かに入る'); }
+  // エリアはランク5ごとに1つ解放
+  const ar = C.newState(); assert(C.areaUnlocked(ar, 'sand') && !C.areaUnlocked(ar, 'harbor') && !C.areaUnlocked(ar, 'amazon'), '最初は砂浜だけ');
+  assert(new Set(Object.values(C.AREA_RANK)).size === 7 && Object.keys(C.AREA_RANK).length === 7 && Math.max(...Object.values(C.AREA_RANK)) === 30, '7エリアが別々のランクで解放');
+  ar.bonusExp = 700; ar.worldRank = 12; assert(C.anglerRank(ar).rank >= 5 && C.areaUnlocked(ar, 'harbor') && !C.areaUnlocked(ar, 'stream'), 'ランク5で港');
+  for (let k = 0; k < 200; k++) { const t = C.newState(); t.day = k + 1; Q.ensure(t, rng); t.quests.forEach(q => { const locs = q.type === 'rarity' ? [q.loc] : D.FISH.find(f => f.id === q.fish).locs; assert(locs.some(l => C.areaUnlocked(t, l) || l === 'sandfar'), '行けないエリアの依頼は出さない'); }); C.rollAd(t, rng); assert(!t.ad || t.ad.type !== 'tourney' || C.areaUnlocked(t, t.ad.area), '行けないエリアの大会は出さない'); }
+  console.log('依頼', Q.describe(Object.assign(C.newState(), { day: 1 }) && Q.rollQuests(C.newState(), rng)[0])); }
+
+// 昇格試験と世界ランク: 釣り人ランクは 5×世界ランク で止まり、試験に受かると先へ進める
+{ const Q = require('./js/quest.js'); let seed = 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const s = C.newState(); assert(s.worldRank === 1 && C.anglerRank(s).cap === 5, '最初は世界ランク1・上限5');
+  s.bonusExp = 5000; let r = C.anglerRank(s); assert(r.rank === 5 && r.waiting && r.cur === r.next, '経験値が足りていても5で止まり、試験待ち');
+  assert(Q.examWaiting(s) && Q.checkRank(s) === null, 'ランク5では上がらず、知らせも出ない');
+  for (let k = 0; k < 100; k++) { const t = JSON.parse(JSON.stringify(s)); t.day = k + 1; t.exam = null; const e = Q.startExam(t, rng); assert(e && e.rank === 6 && D.FISH.find(f => f.id === e.fish).locs.includes(e.loc) && C.areaUnlocked(t, e.loc) && e.need <= 20 && e.minSize >= D.FISH.find(f => f.id === e.fish).size[0], '試験の中身 ' + JSON.stringify(e)); }
+  assert(Q.startExam(s, rng) && !Q.startExam(s, rng), '受けている間は二度受けられない'); const ex = s.exam, fish = D.FISH.find(f => f.id === ex.fish);
+  let o = Q.onCatch(s, fish, ex.minSize - 1, ex.loc); assert(!o.exam && s.worldRank === 1, '基準より小さいと不合格のまま');
+  o = Q.onCatch(s, fish, ex.minSize, 'nowhere'); assert(!o.exam, '場所が違うと合格しない');
+  o = Q.onCatch(s, fish, ex.minSize, ex.loc); assert(o.exam && s.worldRank === 2 && !s.exam && C.anglerRank(s).rank >= 6, '合格で世界ランク+1、釣り人ランクが先へ進む');
+  assert(o.rankUp && o.rankUp.to >= 6, '合格のあとランクアップの知らせ');
+  // 日がかわると時間切れ。経験値はそのままで、もう一度受けられる
+  const u = C.newState(); u.bonusExp = 5000; Q.ensure(u, rng); Q.startExam(u, rng); u.day++; Q.ensure(u, rng); assert(!u.exam && u.examNote && Q.examWaiting(u), '時間切れ→もう一度受けられる');
+  // 古いセーブ（worldRank なし）は、いまのランクまで試験なしで
+  assert(Math.ceil(C.anglerRank(Object.assign(C.newState(), { worldRank: 12, bonusExp: 2400 })).rank / 5) === 2, '古いセーブの世界ランクの計算（10→2）'); }
+
+// 登場人物からの依頼（1人1回）
+{ const Q = require('./js/quest.js'); const s = C.newState();
+  Q.NPCS.forEach(n => { const f = D.FISH.find(x => x.id === n.fish); assert(f && f.locs.includes(n.loc) && C.areaRank(n.area) >= 1 && n.area === n.loc && D.BAITS.some(b => b.id === n.bait[0]) && (n.type === 'count' || (n.minSize > f.size[0] && n.minSize < f.size[1])), '依頼人のデータ ' + n.id); });
+  assert(Q.npcAvailable(s).map(n => n.id).join() === 'miyo', '最初は砂浜のミヨさんだけ'); assert(!Q.acceptNpc(s, 'gen'), '行けないエリアの人からは受けられない');
+  assert(Q.acceptNpc(s, 'miyo') && !Q.acceptNpc(s, 'miyo'), '受ける（二重には受けない）'); const aji = D.FISH.find(f => f.id === 'aji'); s.quests = [{ type: 'count', fish: 'none', loc: 'none', n: 1, got: 0, done: true }]; s.questDay = s.day;
+  Q.onCatch(s, aji, 20, 'harbor'); assert(s.npc.miyo.got === 0, '場所が違うと数えない'); Q.onCatch(s, aji, 20, 'sand'); Q.onCatch(s, aji, 20, 'sand'); assert(s.npc.miyo.got === 2 && s.coins === 0, '3匹未満では未達成');
+  const o = Q.onCatch(s, aji, 20, 'sand'); assert(o.npcDone.length === 1 && s.coins === 200 && s.bonusExp === 60 && C.baitLeft(s, 'okiami') === 20 && s.npc.miyo.status === 'done', '達成で報酬（コイン・経験値・餌）');
+  assert(Q.onCatch(s, aji, 20, 'sand').npcDone.length === 0 && s.coins === 200, '二度はもらえない');
+  const big = C.newState(); big.worldRank = 12; big.bonusExp = 2400; assert(['miyo', 'gen', 'yuki'].every((id, i) => i < 2 ? Q.npcAvailable(big).some(n => n.id === id) : true) && !Q.npcAvailable(big).some(n => n.id === 'touma'), 'ランクでエリアが開くと依頼人も増える'); }
+
+// 自家用の船（1000万コイン）。港の堤防の端に売主と船がいて、はじめからいる
+{ const h = W.areas.harbor, T = W.T, s = C.newState();
+  assert(C.BOAT_PRICE === 10000000 && s.ownedBoat === false, '1000万コイン');
+  assert(h.boatSale && h.boatSale.seller && h.boatSale.boat && h.spots.some(p => p.act === 'boatseller'), '売主と船がいる');
+  const sp = h.spots.find(p => p.act === 'boatseller'); assert(h.canStand(sp.x, sp.y), '話しかける場所に立てる');
+  assert([h.boatSale.seller, h.boatSale.boat].every(o => Math.hypot(o.x - sp.x, o.y - sp.y) < T * 4), '売主と船が近くにある');
+  assert(h.tileAt(Math.floor(sp.x / T), Math.floor(sp.y / T)) === 'c' && Math.floor(sp.y / T) >= 128, '堤防（防波堤）の端にある');
+  s.coins = C.BOAT_PRICE - 1; assert(!C.buyBoat(s) && !s.ownedBoat, '足りないと買えない'); s.coins = C.BOAT_PRICE + 5; assert(C.buyBoat(s) && s.ownedBoat && s.coins === 5, '買える'); assert(!C.buyBoat(s) && s.coins === 5, '二度は買えない'); }
+
+// 餌は有限（ミミズ・ルアー以外）。1種類999個まで、釣れるたびに1個減る
+{ const s = C.newState(); s.coins = 100000;
+  assert(C.baitLeft(s, 'mimizu') === Infinity && C.baitLeft(s, 'spoon') === Infinity && !C.finiteBait(D.BAITS.find(b => b.id === 'spoon')), 'ミミズとルアーは無限');
+  assert(!C.buy(s, 'bait', 'aoimushi') && C.buyBait(s, 'aoimushi', 10) && C.baitLeft(s, 'aoimushi') === 10 && s.coins === 100000 - C.baitPrice(D.BAITS.find(b => b.id === 'aoimushi'), 10), '10個買える');
+  assert(C.buyBait(s, 'aoimushi', 980) && C.baitLeft(s, 'aoimushi') === 990 && !C.buyBait(s, 'aoimushi', 10) && C.baitLeft(s, 'aoimushi') === 990, '999個を超えて持てない');
+  assert(C.buyBait(s, 'aoimushi', 9) && C.baitLeft(s, 'aoimushi') === 999, '999個ちょうどまで');
+  const poor = C.newState(); poor.coins = 5; assert(!C.buyBait(poor, 'okiami', 10) && C.baitLeft(poor, 'okiami') === 0, 'お金が足りないと買えない');
+  s.bait = 'aoimushi'; assert(C.useBait(s).left === 998 && C.baitLeft(s, 'aoimushi') === 998, '釣れたら1個減る');
+  s.bait = 'mimizu'; assert(C.useBait(s).left === Infinity, 'ミミズは減らない'); s.bait = 'spoon'; assert(!C.useBait(s).empty, 'ルアーは減らない');
+  s.bait = 'okiami'; s.baitCount.okiami = 1; s.ownedBaits.push('okiami'); const u = C.useBait(s); assert(u.empty && C.fixBait(s) === 'ミミズ' && s.bait === 'mimizu', 'なくなったらミミズに戻る');
+  assert(C.fixBait(s) === null && C.baitUsable(s, 'mimizu') && !C.baitUsable(s, 'okiami'), '使える餌ならそのまま'); }
+
+// アタリの駆け引き（#7）: 寄る → つつく → 食う。食う間にあわせると掛かる。早い・遅いと逃げる
+{ const st = C.newState(), mkfs = () => { const fs = F.create(); F.begin(fs, st, 20); return fs; };
+  let seed = 3; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const toKind = (fs, kind) => { for (let i = 0; i < 4000 && fs.peck !== kind; i++) F.update(fs, st, 0.0, 0.02, rng); };
+  const nib = () => { const fs = mkfs(); for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, st, 0.6, 0.02, rng); return fs; };
+  let fs = nib(); assert(fs.phase === 'retrieve' && fs.nibble && fs.peck === 'near', 'アタリはまず魚影が寄るだけ（まだ掛からない）');
+  assert(F.strike(fs, rng) === 'early' && !fs.nibble && fs.phase === 'retrieve', '寄っている最中のあわせは早すぎ');
+  const cool = fs.coolT; assert(cool > 0, '逃げた直後はしばらくアタリが来ない');
+  fs = nib(); toKind(fs, 'tap'); assert(fs.peck === 'tap' && F.strike(fs, rng) === 'early', 'つつきの最中のあわせも早すぎ');
+  fs = nib(); toKind(fs, 'bite'); assert(fs.peck === 'bite', '最後に食う'); assert(F.strike(fs, rng) === 'hit' && fs.phase === 'fight' && fs.fish && fs.size, '食う間にあわせると掛かる');
+  fs = nib(); toKind(fs, 'bite'); for (let i = 0; i < 200 && fs.nibble; i++) F.update(fs, st, 0, 0.02, rng);
+  assert(!fs.nibble && fs.phase === 'retrieve' && F.strike(fs, rng) === 'none', 'あわせ遅れは逃げる（何もいない時のあわせは何も起きない）');
+  const lo = D.FISH.find(f => f.rarity === 'common'), hi = D.FISH.find(f => f.rarity === 'legendary'), r0 = D.RODS.find(r => r.id === 'keiryu'), l0 = D.REELS.find(r => r.id === 'basic'), r4 = D.RODS.find(r => r.id === 'ryujin'), l4 = D.REELS.find(r => r.id === 'exist');
+  const w = (f, r, l) => F.biteWindow(f, r, l);
+  assert(w(lo, r0, l0) > w(hi, r0, l0) && w(lo, r0, l0) / w(hi, r0, l0) < 1.6, 'あわせの時間は魚で少し違う程度（レアほど短い）');
+  assert(w(hi, r4, l4) > w(hi, r0, l0) && w(hi, r4, l4) / w(hi, r0, l0) <= 1.31, '道具のレア度が高いほど少し長い');
+  assert(w(hi, r0, l0) >= 0.4 && w(lo, r4, l4) <= 1.0, 'あわせの時間は0.4〜1秒くらい'); }
+
+// 難しさ = 魚のレア度 − 道具のレア度（#6）
+{ const pickF = r => D.FISH.filter(f => f.rarity === r)[0];
+  const run = (fish, rodId, reelId, speed, n) => { let won = 0, brk = 0;
+    for (let k = 0; k < n; k++) { const fs = { phase: 'fight', rod: D.RODS.find(r => r.id === rodId), reel: D.REELS.find(r => r.id === reelId), fish, size: fish.size[1], fishDist: 6, maxDist: 9, tension: 0.5, danger: 0, mode: 'calm', modeT: 2 };
+      let seed = k + 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 6000 && fs.phase === 'fight'; i++) F.update(fs, {}, speed * F.vmax(fs.rod) * (1 + fs.reel.drag), 0.05, rng);
+      if (fs.result && fs.result.type === 'caught') won++; else brk++; } return won / n; };
+  const mk = (rodId, reelId, rar) => ({ rod: D.RODS.find(r => r.id === rodId), reel: D.REELS.find(r => r.id === reelId), fish: { rarity: rar } });
+  assert(F.hardness(mk('keiryu', 'basic', 'legendary')) > F.hardness(mk('ryujin', 'exist', 'legendary')), 'hardness falls with gear');
+  assert(F.hardness(mk('keiryu', 'basic', 'common')) === 0, 'common fish with starter gear is not hard');
+  const easy = run(pickF('common'), 'keiryu', 'basic', 0.9, 40), hard = run(pickF('legendary'), 'keiryu', 'basic', 0.9, 40), hardTop = run(pickF('legendary'), 'ryujin', 'exist', 0.9, 40);
+  console.log('difficulty steady', easy, hard, hardTop);
+  assert(easy >= 0.95, 'common fish stay easy: ' + easy);
+  assert(hard <= 0.1, 'legendary with starter gear needs more than steady reeling: ' + hard);
+  assert(hardTop > hard, 'top gear helps vs legendary: ' + hard + ' -> ' + hardTop); }
+// 「暴れたら巻くのをやめる」だけでは、少し良い道具でも伝説は釣れない（#10）
+{ const fishL = D.FISH.filter(f => f.rarity === 'legendary')[Math.floor(D.FISH.filter(f => f.rarity === 'legendary').length / 2)], fishE = D.FISH.filter(f => f.rarity === 'epic')[3];
+  const GEAR = [['keiryu', 'basic'], ['iso', 'hispeed'], ['carbon', 'smooth'], ['kohaku', 'gouriki'], ['ryujin', 'exist']];
+  const stopper = (fish, g, n) => { let won = 0;   // 気づくのに0.47秒かかる人が、暴れたら離し、落ち着いたら巻く
+    for (let k = 0; k < n; k++) { const rod = D.RODS.find(r => r.id === GEAR[g][0]), reel = D.REELS.find(r => r.id === GEAR[g][1]), hard = F.grip({ fish, rod, reel });
+      const fs = { phase: 'fight', rod, reel, fish, size: fish.size[0] + (fish.size[1] - fish.size[0]) * 0.7, fishDist: 6, maxDist: 6 + 3 * (1 - F.TUNE.escape * hard), tension: 0.5, danger: 0, mode: 'calm', modeT: 2 }, hist = [];
+      let seed = k * 977 + g + 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 3000 && fs.phase === 'fight'; i++) { hist.push(fs.mode); const seen = hist[Math.max(0, hist.length - 15)]; F.update(fs, {}, (seen === 'run' ? 0 : 0.8) * F.vmax(rod) * (1 + reel.drag), 1 / 30, rng); }
+      if (fs.result && fs.result.type === 'caught') won++; } return won / n; };
+  const L = GEAR.map((_, g) => stopper(fishL, g, 60)), E = GEAR.map((_, g) => stopper(fishE, g, 60));
+  console.log('暴れたら止める（伝説）', L.join(' '), '（エピック）', E.join(' '));
+  assert(L[0] <= 0.05, '最初の道具で伝説は釣れない ' + L[0]); assert(L[1] <= 0.3, 'アンコモンの道具で伝説は3割以下 ' + L[1]);
+  assert(L[1] < L[2] && L[2] <= 0.85 && L[3] >= 0.9 && L[4] >= 0.9, '道具が良いほど釣れる ' + L);
+  assert(E[0] <= 0.4 && E[1] < 1, 'エピックも待つだけでは確実に釣れない ' + E); }
 
 // ---- プレイヤーの状態（歩きモーションが釣り中に残らない）----
 {
@@ -197,9 +344,9 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
     assert(doors.length === 1 && exit, A.id + ' door');
     const d = doors[0]; assert(exit.x >= d.c * 32 && exit.x <= (d.c + d.w) * 32 && d.r === A.H - 1, A.id + ' 出口の前にドア');
     A.props.filter(p => p.type === 'carpet').forEach(p => { for (let r = p.r; r < p.r + p.h; r++) for (let c = p.c; c < p.c + p.w; c++) assert(A.canStand((c + 0.5) * 32, (r + 0.5) * 32, 'foot'), A.id + ' carpet walkable ' + c + ',' + r); });
-    assert(onCarpet(A, exit.x, exit.y - 32), A.id + ' ドアの前にカーペット');
+    if (A.id === 'shop_in') assert(!A.props.some(p => p.type === 'carpet') && A.theme.floor !== '#cfd6dd', '釣具屋はカーペットなしの木の床'); else assert(onCarpet(A, exit.x, exit.y - 32), A.id + ' ドアの前にカーペット');
     const goals = [A.counter, A.shopCounter, ...A.spots.filter(s => s.act !== 'exit' && !(A.id === 'room' && s.act === 'door'))].filter(Boolean);
-    goals.forEach(g => assert(onCarpet(A, g.x, g.y), A.id + ' カーペットが ' + (g.label || 'カウンター') + ' まで'));
+    if (A.id !== 'shop_in') goals.forEach(g => assert(onCarpet(A, g.x, g.y), A.id + ' カーペットが ' + (g.label || 'カウンター') + ' まで'));
   }
   assert(W.interiors.room.props.some(p => p.type === 'closet') && W.interiors.room.spots.some(s => s.act === 'closet'), '部屋にクローゼット');
 }
@@ -225,7 +372,7 @@ assert(!W.areas.shop_in.props.some(p => p.type === 'bikestand'), '釣具屋に�
 // ---- 釣り人ランク: 最初は1、釣るほど上がり、60で止まる ----
 { const st = C.newState(), r0 = C.anglerRank(st); assert(r0.rank === 1 && r0.cur === 0 && r0.next > 0, 'ランク1から');
   st.book[D.FISH[0].id] = { count: 5, maxSize: 20 }; const r1 = C.anglerRank(st); assert(r1.exp > 0 && r1.caught === 5 && r1.kinds === 1 && r1.cur < r1.next, 'ランクの経験値');
-  D.FISH.forEach(f => st.book[f.id] = { count: 999, maxSize: 1 }); const rm = C.anglerRank(st); assert(rm.rank === 60 && rm.next === 0, 'ランク上限60'); }
+  D.FISH.forEach(f => st.book[f.id] = { count: 999, maxSize: 1 }); assert(C.anglerRank(st).rank === 5 && C.anglerRank(st).waiting, '試験に受かるまで5で止まる'); st.worldRank = 12; const rm = C.anglerRank(st); assert(rm.rank === 60 && rm.next === 0, 'ランク上限60'); }
 
 // ---- 再読み込みで続きから: いた場所を保存し、大会中は会場から。立てない場所なら岸かホテル前（Duet の issue #4）----
 { const Fl = require('./js/flow.js'), A = W.areas;

@@ -214,6 +214,10 @@
     { id: 'shorts',  slot: 'bottom', name: 'ハーフパンツ',    price: 300,  style: 'shorts', color: 0xc9b48a },
     { id: 'cargo',   slot: 'bottom', name: 'カーゴパンツ',    price: 450,  style: 'cargo', color: 0x6b7a4a, color2: 0x5a6a3a },
     { id: 'waders',  slot: 'bottom', name: 'ウェーダー',      price: 1200, style: 'waders', color: 0x4a5a3a },
+    // 釣り人ランクで手に入る限定の服（rank: 必要ランク。店には並ばず、ランクが上がるともらえる）
+    { id: 'cap_gold',      slot: 'hat',    name: 'ゴールドキャップ',   price: 0, rank: 5,  style: 'cap', color: 0xd9a21b, color2: 0xfff1b8 },
+    { id: 'jacket_master', slot: 'top',    name: 'マスターのジャケット', price: 0, rank: 15, style: 'jacket', color: 0x1f2a44, color2: 0xd9a21b, sleeve: 'long' },
+    { id: 'cargo_black',   slot: 'bottom', name: 'ブラックカーゴ',     price: 0, rank: 25, style: 'cargo', color: 0x2a2a30, color2: 0x1c1c22 },
     { id: 'boots',   slot: 'shoes', name: 'ブーツ',           price: 0,    style: 'boots', color: 0x5a3b22 },
     { id: 'sneaker', slot: 'shoes', name: 'スニーカー',       price: 300,  style: 'sneaker', color: 0xffffff, color2: 0xe8727a },
     { id: 'sandals', slot: 'shoes', name: 'ビーチサンダル',   price: 200,  style: 'sandals', color: 0x7a5a3a, color2: 0x2fa7a0 },

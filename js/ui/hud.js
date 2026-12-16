@@ -52,6 +52,7 @@
       let water = game.big || !!game.boat;
       if (!water && !game.riding) { const rg = 3 + C.rodOf(state).power; for (let k = 0; k < 16 && !water; k++) { const a = k * Math.PI / 8; if (game.area.findCastTarget(game.x, game.y, { x: Math.cos(a), y: Math.sin(a) }, rg)) water = true; } }
       $('btn-action').hidden = !fishing && !water; game.farWater = !fishing && !water;
+      const nib = fs.phase === 'retrieve' && !!fs.nibble; $('btn-strike').hidden = !nib; $('btn-strike').classList.toggle('bite', nib && fs.peck === 'bite');
       $('pad-label').textContent = fishing ? 'まわす' : 'なげる';
       const b = app.nearestBoat(); $('btn-board').hidden = fishing || game.riding || !(game.boat || b || game.big);
       $('btn-bike').hidden = fishing || !state.ownedBike || !(game.riding || app.nearBike()); $('btn-bike').textContent = game.riding ? 'バイクをおりる' : 'バイクにのる';
@@ -61,7 +62,7 @@
       const sp = game.area.shopCounter; $('btn-shop').hidden = fishing || !sp || Math.hypot(sp.x - game.x, sp.y - game.y) > T * 1.8;
       const spot = app.nearSpot(); $('btn-interact').hidden = fishing || !spot || !$('banner').hidden; if (spot) $('btn-interact').textContent = spot.label;
       const bt = C.byId(D.BAITS, state.bait); $('bait-bar').hidden = fishing;
-      $('btn-kind').textContent = (bt.kind === 'lure' ? 'ルアー：' : '餌：') + bt.name; $('btn-kind').classList.toggle('lure', bt.kind === 'lure');
+      $('btn-kind').textContent = (bt.kind === 'lure' ? 'ルアー：' : '餌：') + bt.name + (C.finiteBait(bt) ? ` ×${C.baitLeft(state, bt.id)}` : ''); $('btn-kind').classList.toggle('lure', bt.kind === 'lure');
       $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';
       $('meters').hidden = fs.phase !== 'fight'; $('arch').hidden = fs.phase !== 'fight';
       if (fs.phase === 'fight') { drawArch(fs.tension); $('bar-dist').style.width = Math.max(0, 100 - (fs.fishDist / fs.maxDist) * 100) + '%'; }
@@ -81,7 +82,8 @@
       q('.so-line').textContent = `${RARITY_JA[fish.rarity]}　売値 ${rec.coins} コイン → クーラーへ`;
       document.body.classList.add('showing');
     }
-    function endShowoff() { if (!game.showoff) return; game.showoff = null; $('showoff').hidden = true; $('showoff').classList.remove('on'); document.body.classList.remove('showing'); Sfx.click(); }
+    function endShowoff() { if (!game.showoff) return; game.showoff = null; $('showoff').hidden = true; $('showoff').classList.remove('on'); document.body.classList.remove('showing'); Sfx.click();
+      const notes = game.notes && game.notes.splice(0); if (notes && notes.length) { Sfx.coin(); banner(notes.join('\n\n'), 4000); } }
     $('showoff').addEventListener('pointerdown', () => { if (game.showoff && game.showoff.t > 0.9) endShowoff(); });
 
     // ---------- 大会の結果発表 ----------

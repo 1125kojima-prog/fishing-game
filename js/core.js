@@ -21,6 +21,13 @@
       event: null, // 開催中の釣り大会
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
       book: {}, // fishId -> { count, maxSize }
+      ownedBoat: false,   // 自家用の船（港の堤防の端の売主から買う。乗れるようになるのは今後）
+      worldRank: 1,   // 世界ランク。昇格試験に合格すると+1。釣り人ランクは 5×世界ランク までしか上がれない
+      exam: null, examNote: null,   // 受けている昇格試験（js/quest.js）／前回の結果のひとこと
+      npc: {},   // 登場人物からの依頼 id -> { status: 'active'|'done', got }（js/quest.js）
+      baitCount: {},   // 餌の残り（ミミズ・ルアー以外は有限。1種類 BAIT_MAX 個まで）
+      quests: [], questDay: 0, bonusExp: 0, rankSeen: null,   // rankSeen: 最後に知らせたランク（null は未設定。js/quest.js の checkRank が今のランクを入れる）
+   // 今日の依頼（js/quest.js）／依頼でもらった経験値
     };
   }
 
@@ -79,14 +86,46 @@
     return { items, total };
   }
 
-  function buyCloth(s, id) { const c = byId(D.CLOTHES, id); if (!c || s.ownedClothes.includes(id) || s.coins < c.price) return false; s.coins -= c.price; s.ownedClothes.push(id); return true; }
+  function buyCloth(s, id) { const c = byId(D.CLOTHES, id); if (!c || c.rank || s.ownedClothes.includes(id) || s.coins < c.price) return false; s.coins -= c.price; s.ownedClothes.push(id); return true; }
   function wear(s, id) { const c = byId(D.CLOTHES, id); if (!c || !s.ownedClothes.includes(id)) return false; s.outfit = Object.assign({}, s.outfit, { [c.slot]: id }); return true; }
   const BIKE_PRICE = 500;
   function buyBike(s) { if (s.ownedBike || s.coins < BIKE_PRICE) return false; s.coins -= BIKE_PRICE; s.ownedBike = true; return true; }
+  const RANK_REQ = { epic: 10, legendary: 20 };
+  // エリアは釣り人ランクが上がるごとに1つずつ解放（5ランクにつき1つ）。最初は砂浜（ホテルのあるエリア）
+  const AREA_RANK = { sand: 1, harbor: 5, stream: 10, biglake: 15, rocks: 20, tropical: 25, amazon: 30 };
+  const areaRank = id => AREA_RANK[id] || 1;
+  const areaUnlocked = (s, id) => anglerRank(s).rank >= areaRank(id);
+  // ---- 餌は有限（ミミズとルアーは無限）。1種類999個まで。釣れるたびに1個減る ----
+  const BAIT_MAX = 999, BAIT_PACK = 10;
+  const finiteBait = b => !!b && b.kind === 'bait' && b.id !== 'mimizu';
+  const baitLeft = (s, id) => finiteBait(byId(D.BAITS, id)) ? ((s.baitCount || {})[id] || 0) : Infinity;
+  const baitUsable = (s, id) => (s.ownedBaits.includes(id) || id === 'mimizu') && baitLeft(s, id) > 0;
+  const baitPrice = (b, n) => Math.ceil(b.price * n / BAIT_PACK);   // price は10個の値段
+  function buyBait(s, id, n) {
+    const b = byId(D.BAITS, id); if (!finiteBait(b) || !(n > 0)) return false;
+    s.baitCount = s.baitCount || {}; const cur = s.baitCount[id] || 0, cost = baitPrice(b, n);
+    if (cur + n > BAIT_MAX || s.coins < cost) return false;
+    s.coins -= cost; s.baitCount[id] = cur + n; if (!s.ownedBaits.includes(id)) s.ownedBaits.push(id); return true;
+  }
+  // 魚が釣れたときに呼ぶ。使っている餌が1個減る。なくなったら { empty: true, name }
+  function useBait(s) {
+    const b = byId(D.BAITS, s.bait); if (!finiteBait(b)) return { left: Infinity, empty: false };
+    s.baitCount = s.baitCount || {}; s.baitCount[b.id] = Math.max(0, (s.baitCount[b.id] || 0) - 1);
+    return { left: s.baitCount[b.id], empty: s.baitCount[b.id] === 0, name: b.name };
+  }
+  // 使えない餌をつけたままなら、持っている別の餌（なければミミズ）に替える。替えたら名前を返す
+  function fixBait(s) {
+    if (baitUsable(s, s.bait)) return null;
+    const last = (s.lastBait || {}).bait, alt = D.BAITS.find(b => b.kind === 'bait' && b.id === last && baitUsable(s, b.id)) || D.BAITS.find(b => b.id === 'mimizu');
+    s.bait = alt.id; (s.lastBait = s.lastBait || {}).bait = alt.id; return alt.name;
+  }
+  const BOAT_PRICE = 10000000;
+  function buyBoat(s) { if (s.ownedBoat || s.coins < BOAT_PRICE) return false; s.coins -= BOAT_PRICE; s.ownedBoat = true; return true; }
   function buy(s, kind, id) {
     const item = byId(kind === 'rod' ? D.RODS : kind === 'reel' ? D.REELS : D.BAITS, id);
     const owned = kind === 'rod' ? s.ownedRods : kind === 'reel' ? s.ownedReels : s.ownedBaits;
-    if (!item || owned.includes(id)) return false;
+    if (!item || owned.includes(id) || finiteBait(item)) return false;   // 有限の餌は buyBait で買う
+    if (kind !== 'bait' && anglerRank(s).rank < (RANK_REQ[item.rarity] || 0)) return false;   // エピックはランク10、伝説はランク20から
     if (s.coins < item.price) return false;
     s.coins -= item.price; owned.push(id);
     return true;
@@ -112,9 +151,10 @@
   // ホテルの掲示板: 時間帯が変わるたびに、ときどき大型ボート釣りの広告が出る
   const AD_CHANCE = 0.4, BIGBOAT_FEE = 300, TOURNEY_AREAS = ['stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
   function rollAd(s, rng = Math.random) {
+    const open = TOURNEY_AREAS.filter(a => areaUnlocked(s, a));   // 行けないエリアの大会は出さない
     if (rng() >= AD_CHANCE) { s.ad = null; return; }
     s.ad = rng() < 0.4 ? { type: 'bigboat' }
-      : { type: 'tourney', kind: rng() < 0.5 ? 'size' : 'count', area: TOURNEY_AREAS[Math.floor(rng() * TOURNEY_AREAS.length)] };
+      : { type: 'tourney', kind: rng() < 0.5 ? 'size' : 'count', area: open[Math.floor(rng() * open.length)] };
   }
   function tick(s, dt, rng = Math.random) {
     s.clock += dt * 24 / DAY_SECONDS;
@@ -130,16 +170,19 @@
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
 
   // 釣り人ランク（メニューに出す）: 新しい種類 +30、1匹ごとにレア度に応じた経験値。最大60
+  const RANK_STEP = 5;   // 世界ランク1つにつき、釣り人ランクが5上がれる
   const RANK_EXP = { common: 10, uncommon: 25, rare: 60, epic: 120, legendary: 250 }, RANK_MAX = 60;
   const rankNeed = r => 100 + (r - 1) * 40;   // ランク r → r+1 に必要な経験値
   function anglerRank(state) {
-    let exp = 0, caught = 0, kinds = 0;
+    let exp = state.bonusExp || 0, caught = 0, kinds = 0;
     for (const id in state.book) { const f = byId(D.FISH, id); if (!f) continue; const n = state.book[id].count || 0; caught += n; kinds++; exp += 30 + n * (RANK_EXP[f.rarity] || 10); }
-    let rank = 1, base = 0; while (rank < RANK_MAX && exp >= base + rankNeed(rank)) { base += rankNeed(rank); rank++; }
-    return { rank, exp, cur: exp - base, next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX };
+    const cap = Math.min(RANK_MAX, RANK_STEP * Math.max(1, state.worldRank || 1));   // 試験に合格するまで、ここより上には上がれない
+    let rank = 1, base = 0; while (rank < cap && exp >= base + rankNeed(rank)) { base += rankNeed(rank); rank++; }
+    const waiting = rank < RANK_MAX && rank >= cap && exp >= base + rankNeed(rank);   // 経験値は足りているが、昇格試験待ち
+    return { rank, exp, cur: Math.min(exp - base, rankNeed(rank)), next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX, waiting, world: Math.max(1, state.worldRank || 1), cap };
   }
 
   root.GameCore = { anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
-    hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
+    BOAT_PRICE, buyBoat, BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);

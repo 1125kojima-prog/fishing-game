@@ -1,13 +1,13 @@
 // メニュー（装備・図鑑・ショップ）、バッグ、餌⇄ルアーの切り替えボタン
 (function (root) {
   root.GameUI.menu = app => {
-    const D = root.GameData, C = root.GameCore, Ic = root.GameIcons;
+    const D = root.GameData, C = root.GameCore, Q = root.GameQuest, Ic = root.GameIcons;
     const { $, rarBadge, names, fishSvg, Sfx } = root.GameUI.common;
     const game = app.game, idle = () => game.fs.phase === 'idle';
 
     // ---------- 餌 ⇄ ルアー の切り替え（持っている中から選ぶ）----------
     const baitKind = () => C.byId(D.BAITS, app.state.bait).kind;
-    const ownedOf = k => D.BAITS.filter(b => b.kind === k && app.state.ownedBaits.includes(b.id));
+    const ownedOf = k => D.BAITS.filter(b => b.kind === k && C.baitUsable(app.state, b.id));
     function setBait(id) { const state = app.state, k = C.byId(D.BAITS, id).kind; state.bait = id; (state.lastBait = state.lastBait || {})[k === 'lure' ? 'lure' : 'bait'] = id; app.save(); app.renderHud(); }
     $('btn-kind').onclick = () => {
       if (app.paused() || !idle()) return;
@@ -92,7 +92,15 @@
         });
         d.appendChild(row); $('shop-list').appendChild(d);
       });
-      [['rod', D.RODS], ['reel', D.REELS], ['bait', D.BAITS.filter(b => b.kind !== 'lure')]].forEach(([kind, list]) => list.forEach(it => {
+      D.BAITS.filter(b => C.finiteBait(b)).forEach(it => {   // 餌は10個・100個の単位で買う（1種類999個まで）
+        const d = document.createElement('div'), have = C.baitLeft(state, it.id); d.className = 'card shop-item';
+        d.innerHTML = `<div class="si-icon">${Ic.bait(it.id)}</div><div class="si-text"><div class="si-name">[餌] ${it.name}　<small>持っている ${have} / ${C.BAIT_MAX}</small></div><div class="si-desc">${it.desc} 釣れるたびに1個減る。</div></div>`;
+        const row = document.createElement('div'); row.className = 'colors';
+        [10, 100].forEach(n => { const b = document.createElement('button'), cost = C.baitPrice(it, n); b.textContent = `${n}個 ${cost}コイン`; b.disabled = state.coins < cost || have + n > C.BAIT_MAX;
+          b.onclick = () => { if (C.buyBait(state, it.id, n)) { Sfx.coin(); bought(); } }; row.appendChild(b); });
+        d.appendChild(row); $('shop-list').appendChild(d);
+      });
+      [['rod', D.RODS], ['reel', D.REELS]].forEach(([kind, list]) => list.forEach(it => {
         if (kind === 'reel' && !it.price) return;
         const owned = (kind === 'rod' ? state.ownedRods : kind === 'reel' ? state.ownedReels : state.ownedBaits).includes(it.id);
         const d = document.createElement('div'); d.className = 'card shop-item' + (it.rarity ? ' r-' + it.rarity : '');
@@ -100,7 +108,8 @@
         const stat = kind === 'rod' ? `パワー ${'▮'.repeat(it.power)}${it.rarity !== 'common' ? '・大物ファイト ' + '★'.repeat({ uncommon: 1, rare: 2, epic: 3, legendary: 4 }[it.rarity]) : ''}` : kind === 'reel' ? `巻き ${Math.round(it.gear * 100)}%${it.drag ? '・切れにくさ +' + Math.round(it.drag * 100) + '%' : ''}` : '対応サイズ ' + it.size;
         d.innerHTML = `<div class="si-icon">${icon}</div><div class="si-text"><div class="si-name">[${kind === 'rod' ? '竿' : kind === 'reel' ? 'リール' : '餌'}] ${it.name} ${it.rarity ? rarBadge(it.rarity) : ''}</div><div class="si-desc">${stat} — ${it.desc}</div></div>`;
         const b = document.createElement('button'); b.textContent = owned ? '所持済み' : it.price + 'コイン';
-        b.disabled = owned || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { if (kind === 'reel') state.reel = it.id; if (kind === 'rod') state.rod = it.id; Sfx.coin(); bought(); } };
+        const need = kind === 'bait' ? 0 : Q.rankReq(it), lock = !owned && C.anglerRank(state).rank < need; if (lock) b.textContent = `ランク${need}から`;
+        b.disabled = owned || lock || state.coins < it.price; b.onclick = () => { if (C.buy(state, kind, it.id)) { if (kind === 'reel') state.reel = it.id; if (kind === 'rod') state.rod = it.id; Sfx.coin(); bought(); } };
         d.appendChild(b); $('shop-list').appendChild(d);
       }));
     }
@@ -123,7 +132,7 @@
         const t = document.createElement('span'); t.className = 'bi-text'; t.innerHTML = (rar ? text.replace(/(<br>|$)/, ' ' + rarBadge(rar) + '$1') : text) + (equipped ? '　<b class="eq">装備中</b>' : ''); b.appendChild(t); b.onclick = onclick; body.appendChild(b); };
       if (bagTab === 'rod') D.RODS.filter(r => state.ownedRods.includes(r.id)).forEach(r => item(r.name + '<br><small>パワー ' + '▮'.repeat(r.power) + ' — ' + r.desc + '</small>', state.rod === r.id, null, () => { if (!free) return; state.rod = r.id; app.save(); renderBag(); }, Ic.rod(r), r.rarity));
       else if (bagTab === 'reel') D.REELS.filter(r => state.ownedReels.includes(r.id)).forEach(r => item(r.name + '<br><small>巻き ' + Math.round(r.gear * 100) + '%' + (r.drag ? '・切れにくさ +' + Math.round(r.drag * 100) + '%' : '') + ' — ' + r.desc + '</small>', state.reel === r.id, null, () => { if (!free) return; state.reel = r.id; app.save(); renderBag(); }, Ic.reel(r), r.rarity));
-      else if (bagTab === 'bait') D.BAITS.filter(b => b.kind === 'bait' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '<br><small>対応サイズ ' + b.size + ' — ' + b.desc + '</small>', state.bait === b.id, null, () => { if (free) setBait(b.id); renderBag(); }, Ic.bait(b.id)));
+      else if (bagTab === 'bait') D.BAITS.filter(b => b.kind === 'bait' && C.baitUsable(state, b.id)).forEach(b => item(b.name + (C.finiteBait(b) ? '　<b>×' + C.baitLeft(state, b.id) + '</b>' : '') + '<br><small>対応サイズ ' + b.size + ' — ' + b.desc + '</small>', state.bait === b.id, null, () => { if (free) setBait(b.id); renderBag(); }, Ic.bait(b.id)));
       else if (bagTab === 'lure') D.BAITS.filter(b => b.kind === 'lure' && state.ownedBaits.includes(b.id)).forEach(b => item(b.name + '<br><small>対応サイズ ' + b.size + '</small>', state.bait === b.id, b.hex, () => { if (free) setBait(b.id); renderBag(); }, Ic.lure(b.family, b.hex)));
       else if (bagTab === 'wear') {
         ['hat', 'top', 'bottom', 'shoes'].forEach(slot => { const h = document.createElement('h3'); h.textContent = D.SLOT_NAME[slot]; h.style.margin = '8px 0 2px'; body.appendChild(h);
@@ -147,15 +156,17 @@
     const hex = n => '#' + n.toString(16).padStart(6, '0');
     function renderProfile() {
       const s = app.state, r = C.anglerRank(s), p = C.progress(s), hat = C.byId(D.CLOTHES, s.outfit.hat);
-      const where = app.game.area ? app.game.area.name : '';
+      const where = app.game.area ? app.game.area.name : '', nu = Q.nextUnlock(s), ti = Q.titles(s);
       $('menu-profile').innerHTML = `
         <div class="mp-left"><div class="mp-avatar">${MI.avatar(hat && hat.color != null ? hex(hat.color) : null)}</div><div class="mp-day">Day ${s.day}</div></div>
         <div class="mp-right">
           <div class="mp-name"><b></b><button id="btn-rename" aria-label="名前を変える">✎</button></div>
           <div class="mp-status">${where}にいる・${C.clockText(s)}</div>
-          <div class="mp-row"><span>釣り人ランク</span><b class="mp-big">${r.rank}</b></div>
-          <div class="mp-exp"><span>経験</span><div class="mp-bar"><i style="width:${r.next ? Math.round(r.cur / r.next * 100) : 100}%"></i></div><small>${r.next ? r.cur + ' / ' + r.next : 'MAX'}</small></div>
+          <div class="mp-row"><span>釣り人ランク</span><b class="mp-big">${r.rank}</b><span>世界ランク</span><b class="mp-big">${r.world}</b></div>
+          <div class="mp-exp"><span>経験</span><div class="mp-bar"><i style="width:${r.next ? Math.round(r.cur / r.next * 100) : 100}%"></i></div><small>${r.waiting ? '昇格試験待ち（掲示板）' : r.next ? r.cur + ' / ' + r.next : 'MAX'}</small></div>
           <div class="mp-row"><span>魚図鑑</span><b>${p.caught} / ${p.total}</b></div>
+          <div class="mp-row"><span>次のごほうび</span><b class="mp-next">${nu ? 'ランク' + nu.rank + '：' + nu.text : 'すべて手に入れた'}</b></div>
+          ${ti.length ? `<div class="mp-row"><span>称号</span><b>${ti.join('・')}</b></div>` : ''}
           <div class="mp-row"><span>所持コイン</span><b>${s.coins.toLocaleString()}</b></div>
         </div>`;
       $('menu-profile').querySelector('.mp-name b').textContent = s.name || '釣り人';

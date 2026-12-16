@@ -12,12 +12,22 @@
   // 道具のレア度による「ファイトのラクさ」0〜1（竿とリールのレア度の合計で決まる）
   const RAR_LV = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
   const ease = fs => ((RAR_LV[fs.rod && fs.rod.rarity] || 0) + (RAR_LV[fs.reel && fs.reel.rarity] || 0)) / 8; // これ以上速く巻くとテンションが危険
+  // ---- 難しさ: 「魚のレア度 − 道具のレア度」の差で決める（issue #6）----
+  // 魚が道具より上（差が大きい）ほど、暴れる引きが強く・長く、テンションが上がりやすく、切れやすい。道具が魚と同じか上なら、これまでどおり優しい。
+  // 釣り上げるまでの時間は、魚のレア度が高いほど長くなる（道具がよいほど短くできる）。数字は simulator（tests / 作業メモ）で合わせた出発点
+  const TUNE = { runPull: 0.2, runTension: 0.8, runLen: 0.2, calmCut: 0.1, weight: 0.2, burst: 1, escape: 0.9, slip: 5, slipTh: 0.1 };   // burst: 暴れるたびの引きの強さのばらつき（手ごわい魚ほど大きい。これで「ときどき釣れる」になる）
+  const fishLv = fs => RAR_LV[fs.fish && fs.fish.rarity] || 0;
+  const gearLv = fs => ((RAR_LV[fs.rod && fs.rod.rarity] || 0) + (RAR_LV[fs.reel && fs.reel.rarity] || 0)) / 2;   // 0〜4
+  const hardness = fs => Math.max(0, Math.min(1, (fishLv(fs) - gearLv(fs)) / 4));                                  // 0〜1
+  // 巻くのをやめて待つ作戦への効き目（0〜1）。魚のレア度が高いほど、道具との差が同じでも強く効く
+  const grip = fs => hardness(fs) * (0.25 + 0.75 * fishLv(fs) / 4);
+  const weight = fs => 1 + TUNE.weight * fishLv(fs) / 4 * (1 - 0.5 * ease(fs));                                    // 巻いて寄せるときの重さ
   const create = () => ({ phase: 'idle' });
   const lureDist = fs => fs.phase === 'fight' ? fs.fishDist : fs.dist;
 
   function begin(fs, state, dist) {
     Object.assign(fs, { phase: 'retrieve', dist, rod: C.rodOf(state), reel: C.reelOf(state),
-      bait: C.byId(root.GameData.BAITS, state.bait), result: null, msg: 'リールをまわして誘おう', mode: 'calm' });
+      bait: C.byId(root.GameData.BAITS, state.bait), result: null, msg: 'リールをまわして誘おう', mode: 'calm', nibble: null, peck: null, peckSeq: 0, coolT: 0 });
   }
   function cancel(fs) { fs.phase = 'done'; fs.result = { type: 'cancel' }; }
 
@@ -27,33 +37,64 @@
     return v < 0.5 ? 1.4 : v <= 1.2 ? 0.8 : 0.3;
   }
 
+
+  // ---- アタリの駆け引き（#7）: 魚影が寄る → つつく（1〜2回）→ 食う。「食う」の間だけ あわせる と掛かる ----
+  const BITE_WIN = 0.6;   // あわせを受け付ける基準の秒数
+  // 魚ごとに ±2割くらい（レアほど短い）、道具のレア度が高いほど最大3割広い
+  const biteWindow = (fish, rod, reel) => BITE_WIN * (1.2 - 0.1 * fishLv({ fish })) * (1 + 0.075 * gearLv({ rod, reel }));
+  function startNibble(fs, fish, rng) {
+    const taps = 1 + Math.floor(rng() * 2), seq = [{ k: 'near', t: 1.0 + rng() }];
+    for (let i = 0; i < taps; i++) { seq.push({ k: 'tap', t: 0.25 }); seq.push({ k: 'gap', t: 0.5 + rng() * 0.7 }); }
+    seq.push({ k: 'bite', t: biteWindow(fish, fs.rod, fs.reel) });
+    fs.nibble = { fish, size: C.rollSize(fish, rng), seq, i: 0, t: seq[0].t };
+    fs.peck = 'near'; fs.msg = '魚影がルアーに寄ってきた…';
+  }
+  const PECK_MSG = { near: '魚影がルアーに寄ってきた…', tap: 'コツン！ まだ待て…', gap: '…', bite: 'いまだ！ あわせろ！' };
+  function nibbleStep(fs, dt) {
+    const n = fs.nibble; n.t -= dt;
+    while (n.t <= 0 && fs.nibble) {
+      n.i++;
+      if (n.i >= n.seq.length) { fs.nibble = null; fs.peck = null; fs.coolT = 2; fs.msg = 'あわせ遅れ…魚は逃げた。もう一度誘おう'; return; }
+      const e = n.seq[n.i]; n.t += e.t; fs.peck = e.k; fs.msg = PECK_MSG[e.k];
+      if (e.k === 'tap' || e.k === 'bite') fs.peckSeq++;
+    }
+  }
+  // あわせる。食う時間なら魚が掛かる。早すぎると逃げる。何もいない時は何も起きない。
+  function strike(fs, rng = Math.random) {
+    if (fs.phase !== 'retrieve' || !fs.nibble) return 'none';
+    if (fs.peck === 'bite') {
+      const { fish, size } = fs.nibble; fs.nibble = null; fs.peck = null;
+      Object.assign(fs, { phase: 'fight', fish, size, fishDist: fs.dist, maxDist: fs.dist + 3 * (1 - TUNE.escape * grip({ fish, rod: fs.rod, reel: fs.reel })), tension: 0.5, danger: 0, mode: 'calm', modeT: 2 + rng() * 2, burst: 0, msg: 'ヒット！ まわして寄せろ！' });
+      return 'hit';
+    }
+    fs.nibble = null; fs.peck = null; fs.coolT = 2; fs.msg = 'あわせが早すぎた！ 魚は逃げた。もう一度誘おう'; return 'early';
+  }
+
   function update(fs, state, v, dt, rng = Math.random) {
     if (fs.phase === 'retrieve') {
       fs.dist -= v * RETRIEVE_TILES * (fs.reel ? fs.reel.gear : 1) * dt;
-      if (fs.dist > 1.5 && rng() < BITE_RATE * biteFactor(fs.bait, v) * dt) {
-        const fish = C.rollFish(state, rng);
-        Object.assign(fs, { phase: 'fight', fish, size: C.rollSize(fish, rng), fishDist: fs.dist,
-          maxDist: fs.dist + 3, tension: 0.5, danger: 0, mode: 'calm', modeT: 2 + rng() * 2, msg: 'ヒット！ まわして寄せろ！' });
-      } else if (fs.dist <= 0.5) {
-        fs.phase = 'done'; fs.result = { type: 'none' };
-      }
+      if (fs.coolT > 0) fs.coolT -= dt;
+      if (fs.dist <= 0.5) { fs.nibble = null; fs.peck = null; fs.phase = 'done'; fs.result = { type: 'none' }; }
+      else if (fs.nibble) nibbleStep(fs, dt);
+      else if (fs.dist > 1.5 && fs.coolT <= 0 && rng() < BITE_RATE * biteFactor(fs.bait, v) * dt) startNibble(fs, C.rollFish(state, rng), rng);
     } else if (fs.phase === 'fight') {
       const { fish, rod } = fs, reel = fs.reel || { gear: 1, drag: 0 }, ratio = v / (vmax(rod) * (1 + reel.drag));
       const sizeK = 0.8 + 0.4 * (fs.size - fish.size[0]) / (fish.size[1] - fish.size[0]);
       const ez = ease(fs), big = Math.max(0, Math.min(1, (fs.size - fish.size[0]) / (fish.size[1] - fish.size[0] || 1)));
-      const pull = (fs.mode === 'run' ? Math.max(0.15, 0.35 + 0.18 * fish.difficulty - 0.04 * rod.power) * sizeK
+      const hard = hardness(fs), burst = 1 + TUNE.burst * hard * (fs.burst || 0);   // fs.burst: -1〜1（暴れが始まるたびに決まる）
+      const pull = (fs.mode === 'run' ? Math.max(0.15, 0.35 + 0.18 * fish.difficulty - 0.04 * rod.power) * sizeK * (1 + TUNE.runPull * hard) * burst * (1 + TUNE.slip * grip(fs) * (1 - Math.min(1, ratio / (0.25 + TUNE.slipTh * grip(fs)))))
                                      : 0.05 * fish.difficulty) * (1 - ez * (0.12 + 0.3 * big));   // レアな道具ほど、大物の引きに負けない
-      fs.fishDist = Math.max(0, fs.fishDist + (pull - v * FIGHT_TILES * reel.gear) * dt);
+      fs.fishDist = Math.max(0, fs.fishDist + (pull - v * FIGHT_TILES * reel.gear / weight(fs)) * dt);
       // tension: 0=たるみすぎ(青) / 0.5=ちょうどいい / 1=巻きすぎ(赤)。どちらの端でもラインが切れる
-      const target = fs.mode === 'run' ? (0.3 + 0.45 * ratio) * (1 + 0.03 * fish.difficulty) * (1 - 0.15 * ez) : 0.62 * ratio;
+      const target = fs.mode === 'run' ? (0.3 + 0.45 * ratio * (1 + TUNE.runTension * hard * sizeK)) * (1 + 0.03 * fish.difficulty) * (1 - 0.15 * ez) : 0.62 * ratio;
       fs.tension += (target - fs.tension) * Math.min(1, 1.6 * dt); // ゲージはゆっくり動く
       // 端に触れても少しの間は猶予がある（約0.8秒続いたら切れる）
       const inDanger = fs.tension > 0.95 || fs.tension < 0.05;
       fs.danger = Math.max(0, fs.danger + (inDanger ? dt : -dt * 0.5));
       fs.modeT -= dt;
       if (fs.modeT <= 0) {
-        fs.mode = fs.mode === 'calm' ? 'run' : 'calm';
-        fs.modeT = fs.mode === 'run' ? 1 + rng() : 2.5 + rng() * 2;
+        fs.mode = fs.mode === 'calm' ? 'run' : 'calm'; fs.burst = fs.mode === 'run' ? rng() * 2 - 1 : 0;
+        fs.modeT = fs.mode === 'run' ? (1 + rng()) * (1 + TUNE.runLen * hard) : (2.5 + rng() * 2) * (1 - TUNE.calmCut * hard);
       }
       fs.msg = fs.mode === 'run' ? '暴れてる！ ゆっくり！' : '今だ！ 巻け！';
       // レアな道具ほど、切れるまでの猶予が長い
@@ -63,6 +104,6 @@
     }
   }
 
-  root.GameFishing = { create, begin, cancel, update, vmax, lureDist, biteFactor, ease };
+  root.GameFishing = { grip, create, begin, cancel, update, strike, biteWindow, vmax, lureDist, biteFactor, ease, hardness, gearLv, fishLv, weight, TUNE };
   if (typeof module !== 'undefined') module.exports = root.GameFishing;
 })(typeof window !== 'undefined' ? window : globalThis);
