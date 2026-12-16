@@ -242,6 +242,7 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
   const toKind = (fs, kind) => { for (let i = 0; i < 4000 && fs.peck !== kind; i++) F.update(fs, st, 0.0, 0.02, rng); };
   const nib = () => { const fs = mkfs(); for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, st, 0.6, 0.02, rng); return fs; };
   let fs = nib(); assert(fs.phase === 'retrieve' && fs.nibble && fs.peck === 'near', 'アタリはまず魚影が寄るだけ（まだ掛からない）');
+  assert(fs.msg === '魚影が餌に寄ってきた…', '餌のときは「餌に寄ってきた」');
   assert(F.strike(fs, rng) === 'early' && !fs.nibble && fs.phase === 'retrieve', '寄っている最中のあわせは早すぎ');
   const cool = fs.coolT; assert(cool > 0, '逃げた直後はしばらくアタリが来ない');
   fs = nib(); toKind(fs, 'tap'); assert(fs.peck === 'tap' && F.strike(fs, rng) === 'early', 'つつきの最中のあわせも早すぎ');

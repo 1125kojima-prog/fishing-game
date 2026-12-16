@@ -792,6 +792,8 @@
   // 図鑑のイラスト（GameFishArt）から作る: イラストの「体の型」を縦に輪切りにして厚みのある胴体を作り、
   // 模様のテクスチャを側面に貼る。ひれ・尾はイラストを薄い板にして胴体に差し込む。尾に近いほど大きくくねって泳ぐ
   const fishU = { time: { value: 0 } }, fishArt = {}, Art = window.GameFishArt;
+  // 魚影の濃さ（釣り中／泳いでいる魚）・大物とみなす大きさ（種の最小〜最大の割合）・背びれの色・寄ってくる距離
+  const SHADOW = { alpha: 0.9, shoalAlpha: 0.65, bigFrac: 0.7, fin: 0x1b2433, nearDist: 1.5 };
   function swimShader(mat, amp, speed) {
     mat.onBeforeCompile = sh => {
       sh.uniforms.uTime = fishU.time; sh.uniforms.uAmp = { value: amp }; sh.uniforms.uSpd = { value: speed };
@@ -897,12 +899,26 @@
     const ringG = new THREE.RingGeometry(0.2, 0.28, 24); ringG.rotateX(-Math.PI / 2);
     fx.splash = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide }));
     fx.aim = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
-    const sg = new THREE.CircleGeometry(0.5, 16); sg.rotateX(-Math.PI / 2); sg.scale(1.6, 1, 0.7);
-    fx.fish = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x14305a, transparent: true, opacity: 0.5 }));
+    // 魚影: 魚種ごとのシルエット（頭が -X）。大物は背びれが水面から出る
+    const sg = new THREE.PlaneGeometry(1, Art.ASPECT); sg.rotateX(-Math.PI / 2);
+    const finG = new THREE.BufferGeometry(); finG.setAttribute('position', new THREE.Float32BufferAttribute([-0.1, 0, 0, 0.14, 0, 0, 0.1, 0.22, 0], 3));
+    const finM = new THREE.MeshBasicMaterial({ color: SHADOW.fin, side: THREE.DoubleSide });
+    const shadowMesh = alpha => { const m = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ transparent: true, opacity: alpha, depthWrite: false })); m.renderOrder = 2; m.userData.fin = new THREE.Mesh(finG, finM); m.add(m.userData.fin); return m; };
+    fx.fish = shadowMesh(SHADOW.alpha);
     [fx.lure, fx.line, fx.splash, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
     // 水中を泳ぐ魚影（なんとなく見える程度に薄く）
     fx.shoal = [];
-    for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x14305a, transparent: true, opacity: 0.22 })); m.visible = false; m.userData = { a: Math.random() * 6.28, d: 2 + Math.random() * 11, s: 0.25 + Math.random() * 0.45, sp: 0.2 + Math.random() * 0.5, ph: Math.random() * 6 }; scene.add(m); fx.shoal.push(m); }
+    for (let i = 0; i < 14; i++) { const m = shadowMesh(SHADOW.shoalAlpha); m.visible = false; Object.assign(m.userData, { a: Math.random() * 6.28, d: 2 + Math.random() * 11, sp: 0.2 + Math.random() * 0.5, ph: Math.random() * 6 }); scene.add(m); fx.shoal.push(m); }
+  }
+  // 影の形を魚種 fish・大きさ size にする（シルエットを読み込むまでは見せない）
+  const shadowTex = {};
+  function setShadow(m, fish, size) {
+    const u = m.userData; u.fin.visible = (size - fish.size[0]) / (fish.size[1] - fish.size[0] || 1) >= SHADOW.bigFrac; u.len = fishLen(size);
+    if (u.fid === fish.id) return; u.fid = fish.id; u.ready = false;
+    let e = shadowTex[fish.id];
+    const apply = () => { if (u.fid !== fish.id) return; m.material.map = e.tex; m.material.needsUpdate = true; u.ready = true; };
+    if (!e) { e = shadowTex[fish.id] = { wait: [] }; Art.toCanvas(fish, c => { e.tex = new THREE.CanvasTexture(c); e.wait.forEach(f => f()); e.wait = null; }, { w: 256, silhouette: true, alpha: 1 }); }
+    if (e.tex) apply(); else e.wait.push(apply);
   }
 
   // ===== 空・光（時刻と天気）=====
@@ -1079,7 +1095,9 @@
 
     { const bt = root.GameData.BAITS.find(b => b.id === state.bait); if (bt && bt.hex && fx.lureHex !== bt.hex) { fx.lureHex = bt.hex; fx.lure.children[0].children[0].material.color.set(bt.hex); } }
     fx.lure.visible = fx.line.visible = fishing;
-    fx.fish.visible = phase === 'fight'; if (fx.fightFish && phase !== 'fight') fx.fightFish.visible = false;
+    const nib = phase === 'retrieve' && fs.nibble, shadowFish = phase === 'fight' ? fs : nib;
+    if (shadowFish) setShadow(fx.fish, shadowFish.fish, shadowFish.size);
+    fx.fish.visible = !!shadowFish && fx.fish.userData.ready; if (fx.fightFish && phase !== 'fight') fx.fightFish.visible = false;
     if (fishing) {
       const dist = (phase === 'fight' ? fs.fishDist : fs.dist), cd = game.castDir;
       const land = tmp.set((game.x + cd.x * dist * T) * U, WATER_Y + 0.05 + Math.sin(t * 4) * 0.015, (game.y + cd.y * dist * T) * U);
@@ -1100,11 +1118,19 @@
         ff.visible = true; ff.position.set(lurePos.x, WATER_Y - 0.06 + jump * (0.5 + 0.3 * Math.min(1, fs.size / 100)), lurePos.z);
         ff.rotation.set(0, Math.atan2(cd.x, cd.y) + Math.PI / 2 + Math.sin(t * 5) * 0.6, jump ? (jumpT / 0.18 - 0.5) * -1.4 : Math.sin(t * 7) * 0.25, 'YXZ');
       }
-      if (phase === 'fight') { fx.fish.position.set(lurePos.x, WATER_Y + 0.02, lurePos.z); const r = 0.6 + 0.8 * (fs.size - fs.fish.size[0]) / (fs.fish.size[1] - fs.fish.size[0] || 1); fx.fish.scale.setScalar(r); fx.fish.rotation.y = Math.atan2(cd.x, cd.y) + Math.sin(t * 9) * 0.5; }
+      if (phase === 'fight') { fx.fish.position.set(lurePos.x, WATER_Y + 0.02, lurePos.z); fx.fish.rotation.y = fx.fightFish.rotation.y; }
+      // アタリ中: 沖側から仕掛けへ寄ってきて、つつく間は小さく揺れる（頭は仕掛けの方）
+      if (nib) { const n = fs.nibble, k = fs.peck === 'near' ? n.t / n.seq[0].t : 0, off = SHADOW.nearDist * k + fx.fish.userData.len * 0.5 + (fs.peck === 'tap' ? Math.sin(t * 40) * 0.04 : 0);
+        fx.fish.position.set(lurePos.x + cd.x * off, WATER_Y + 0.01, lurePos.z + cd.y * off); fx.fish.rotation.y = Math.atan2(-cd.y, cd.x) + Math.sin(t * 6) * 0.08; }
+      fx.fish.scale.setScalar(fx.fish.userData.len);
     } else fx.splash.visible = false;
+    // 泳いでいる魚影は、今の場所・時間・天気・餌で釣れる魚から選ぶ
+    const GC = root.GameCore;
+    if (fx.shoalKey !== state.location && GC.fishWeights(state).length) { fx.shoalKey = state.location; fx.shoal.forEach(m => { const f = GC.rollFish(state); setShadow(m, f, GC.rollSize(f)); }); }
     fx.shoal.forEach(m => { const u2 = m.userData; u2.a += u2.sp * dt * 0.5; const x = px + Math.cos(u2.a) * u2.d, z = pz + Math.sin(u2.a * 1.3 + u2.ph) * u2.d;
       const wet = area.isWaterPx(x * T, z * T); m.visible = wet && !onBoat === wet; if (!wet) { m.visible = false; return; }
-      m.visible = true; m.position.set(x, WATER_Y - 0.05, z); m.scale.setScalar(u2.s * (1 + 0.1 * Math.sin(t * 3 + u2.ph))); m.rotation.y = -u2.a * 1.3 - Math.PI / 2; });
+      m.visible = !!u2.ready; m.position.set(x, WATER_Y + 0.01, z); m.scale.setScalar(u2.len * (1 + 0.05 * Math.sin(t * 3 + u2.ph)));
+      m.rotation.y = Math.atan2(1.3 * Math.cos(u2.a * 1.3 + u2.ph), Math.sin(u2.a)); });   // 頭(-X)を進む向きへ
     fx.aim.visible = phase === 'idle' && !!game.aim;
     if (fx.aim.visible) { fx.aim.position.set(game.aim.x * U, WATER_Y + 0.04, game.aim.y * U); fx.aim.scale.setScalar(1 + Math.sin(t * 5) * 0.12); }
 

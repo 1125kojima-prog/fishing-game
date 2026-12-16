@@ -47,9 +47,10 @@
     for (let i = 0; i < taps; i++) { seq.push({ k: 'tap', t: 0.25 }); seq.push({ k: 'gap', t: 0.5 + rng() * 0.7 }); }
     seq.push({ k: 'bite', t: biteWindow(fish, fs.rod, fs.reel) });
     fs.nibble = { fish, size: C.rollSize(fish, rng), seq, i: 0, t: seq[0].t };
-    fs.peck = 'near'; fs.msg = '魚影がルアーに寄ってきた…';
+    fs.peck = 'near'; fs.msg = nearMsg(fs);
   }
-  const PECK_MSG = { near: '魚影がルアーに寄ってきた…', tap: 'コツン！ まだ待て…', gap: '…', bite: 'いまだ！ あわせろ！' };
+  const nearMsg = fs => `魚影が${fs.bait && fs.bait.kind === 'lure' ? 'ルアー' : '餌'}に寄ってきた…`;
+  const PECK_MSG = { tap: 'コツン！ まだ待て…', gap: '…', bite: 'いまだ！ あわせろ！' };
   function nibbleStep(fs, dt) {
     const n = fs.nibble; n.t -= dt;
     while (n.t <= 0 && fs.nibble) {
