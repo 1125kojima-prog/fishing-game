@@ -15,7 +15,7 @@
       go.hidden = true;
       let html = '';
       Q.ensure(state);
-      html += posterHtml('📋 今日の依頼', state.quests.map(q => (q.done ? '✅ ' : '⬜ ') + Q.describe(q) + (q.n > 1 ? `（${q.got}/${q.n}）` : '') + `<br><small>ごほうび ${q.coins}コイン・経験値+${q.exp}</small>`));
+      html += posterHtml('📋 今日の依頼', state.quests.map(q => (q.done ? '✅ ' : '⬜ ') + Q.describe(q) + (q.n > 1 ? `（${q.got}/${q.n}）` : '') + `<br><small>${q.hint ? 'ヒント: ' + q.hint.bait + '／' + q.hint.time + 'がねらい目　' : ''}ごほうび ${q.coins}コイン・経験値+${q.exp}</small>`));
       if (state.event) html += note('いま釣り大会の開催中です！');
       if (state.entry) html += posterHtml('🏆 参加登録ずみ', [`${Wd.areas[state.entry.area].name} ${Tn.KIND_NAME[state.entry.kind]}大会`, `開催: Day ${state.entry.day} の朝6:00〜18:00 に自動で会場へ向かいます（夜はホテルで眠ってね）`]);
       if (!ad) { body.innerHTML = html + '<p>いまは新しい広告がありません。時間がたつと貼られるかも？</p>'; return; }

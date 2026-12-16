@@ -15,19 +15,39 @@
   // ランクごとに出る依頼のレア度の上限
   const maxLv = rank => rank < 5 ? 1 : rank < 12 ? 2 : rank < 25 ? 3 : 4;
 
+  // ---- 出やすさ（無理な依頼を出さないための見積もり）----
+  const famOf = id => { const b = D.BAITS.find(x => x.id === id); return b ? b.family : id; };
+  // その魚にいちばん合う、持っている餌（なければ null）
+  const bestBait = (s, f) => (s.ownedBaits || []).find(id => f.baits.includes(famOf(id))) || (D.BAITS.find(b => b.family === f.baits[0]) || {}).id || null;   // 持っていなければ、店で買える合う餌
+  // その場所で、その魚の好きな餌・時間・天気にそろえたとき、釣れた魚のうちその魚になる割合
+  function shareOf(s, loc, f) {
+    const bait = bestBait(s, f); if (!bait) return 0;
+    const ws = C.fishWeights({ location: loc, bait, time: f.times[0], weather: f.weather[0] }), tot = ws.reduce((a, x) => a + x.w, 0), me = ws.find(x => x.fish === f);
+    return me ? me.w / tot : 0;
+  }
+  // 場所で、レア度が lv 以上の魚が釣れる割合（条件をそろえない、ふつうの状態）
+  const rarityShare = (loc, lv) => { const ws = C.fishWeights({ location: loc, bait: 'mimizu', time: 'noon', weather: 'sunny' }).filter(x => x.w > 0), tot = ws.reduce((a, x) => a + x.w, 0); return ws.filter(x => LV[x.fish.rarity] >= lv).reduce((a, x) => a + x.w, 0) / tot; };
+  // 大きさが、その魚の幅の frac（0〜1）以上になる確率。C.rollSize は rng()*rng() なので 1 - a + a ln a
+  const sizeShare = frac => frac <= 0 ? 1 : 1 - frac + frac * Math.log(frac);
+  const BUDGET = 9, MIN_SHARE = 0.1;   // 1日（10〜15匹）で届く目安: 必要な釣果が BUDGET 匹くらい
+
   function rollQuests(s, rng = Math.random) {
-    const rank = C.anglerRank(s).rank, top = maxLv(rank), qs = [], LAND = landOf(s), landFish = f => f.locs.some(l => LAND.includes(l));
-    // 1) 同じ魚を何匹か（出やすいコモン・アンコモン）
-    const easy = D.FISH.filter(f => landFish(f) && LV[f.rarity] <= 1);
-    const f1 = pick(easy, rng), n = 2 + Math.floor(rng() * 3);
-    qs.push({ type: 'count', fish: f1.id, n, got: 0, coins: Math.round(f1.price * n * 1.2) + 30, exp: 12 * n * (1 + LV[f1.rarity]) });
-    // 2) 大きいのを1匹（その魚のサイズ幅の半分より上）
-    const mid = D.FISH.filter(f => landFish(f) && LV[f.rarity] <= Math.min(top, 2) && f.id !== f1.id);
-    const f2 = pick(mid, rng), min = Math.round(f2.size[0] + (f2.size[1] - f2.size[0]) * 0.5);
-    qs.push({ type: 'size', fish: f2.id, n: 1, got: 0, minSize: min, coins: Math.round(f2.price * 1.6) + 50, exp: 40 * (1 + LV[f2.rarity]) });
-    // 3) 場所を指定して、一定以上のレア度を1匹
-    const rar = top >= 3 ? 'epic' : top >= 2 ? 'rare' : 'uncommon', loc = pick(LAND.filter(l => D.FISH.some(f => f.locs.includes(l) && LV[f.rarity] >= LV[rar])), rng);
-    qs.push({ type: 'rarity', rarity: rar, loc, n: 1, got: 0, coins: 120 + 130 * LV[rar], exp: 60 + 70 * LV[rar] });
+    const rank = C.anglerRank(s).rank, top = maxLv(rank), qs = [], LAND = landOf(s);
+    const cands = (maxLvl) => { const out = []; LAND.forEach(loc => D.FISH.forEach(f => { if (f.locs.includes(loc) && LV[f.rarity] <= maxLvl) { const p = shareOf(s, loc, f); if (p >= MIN_SHARE) out.push({ loc, f, p }); } })); return out; };
+    const common = cands(1); let pool = common.length ? common : cands(4);
+    if (!pool.length) pool = LAND.map(loc => ({ loc, f: D.FISH.filter(f => f.locs.includes(loc)).sort((a, b) => shareOf(s, loc, b) - shareOf(s, loc, a))[0] })).map(x => Object.assign(x, { p: Math.max(0.05, shareOf(s, x.loc, x.f)) }));
+    const hintOf = (f, loc) => ({ bait: (D.BAITS.find(b => b.id === (bestBait(s, f) || f.baits[0])) || D.BAITS.find(b => b.family === f.baits[0]) || {}).name || f.baits[0], time: D.TIMES.find(t => t.id === f.times[0]).name });
+    // 1) 場所を決めて、そこでよく釣れる魚を何匹か
+    const c1 = pick(pool, rng), n = Math.max(1, Math.min(3, Math.floor(BUDGET * c1.p)));
+    qs.push({ type: 'count', loc: c1.loc, fish: c1.f.id, n, got: 0, need: Math.round(n / c1.p * 10) / 10, hint: hintOf(c1.f, c1.loc), coins: Math.round(c1.f.price * n * 1.3) + 40, exp: 14 * n * (1 + LV[c1.f.rarity]) });
+    // 2) 大きいのを1匹。サイズの基準は、必要な釣果が BUDGET 匹くらいになるように決める（幅の1〜4割以上）
+    const pool1 = pool.filter(x => x.f.id !== c1.f.id), pool2 = pool1.filter(x => x.p * sizeShare(0.1) >= 1 / BUDGET), c2 = pick(pool2.length ? pool2 : pool1.length ? pool1 : pool, rng);
+    let frac = 0.4; while (frac > 0.1 && 1 / (c2.p * sizeShare(frac)) > BUDGET) frac -= 0.05; frac = Math.max(0.1, frac);
+    qs.push({ type: 'size', loc: c2.loc, fish: c2.f.id, n: 1, got: 0, minSize: Math.round(c2.f.size[0] + (c2.f.size[1] - c2.f.size[0]) * frac), need: Math.round(1 / (c2.p * sizeShare(frac)) * 10) / 10, hint: hintOf(c2.f, c2.loc), coins: Math.round(c2.f.price * 1.6) + 50, exp: 40 * (1 + LV[c2.f.rarity]) });
+    // 3) 場所を指定して、一定以上のレア度を1匹（出やすさに合わせて、高すぎるレア度は下げる）
+    const loc3 = pick(LAND, rng); let lv = Math.min(top, 3); while (lv > 1 && 1 / rarityShare(loc3, lv) > BUDGET) lv--;
+    const rar = Object.keys(LV).find(k => LV[k] === lv);
+    qs.push({ type: 'rarity', rarity: rar, loc: loc3, n: 1, got: 0, need: Math.round(10 / rarityShare(loc3, lv)) / 10, coins: 120 + 130 * LV[rar], exp: 60 + 70 * LV[rar] });
     qs.forEach((q, i) => { q.id = s.day + '-' + i; q.done = false; });
     return qs;
   }
@@ -40,12 +60,12 @@
 
   const fishOf = q => D.FISH.find(f => f.id === q.fish);
   function describe(q) {
-    if (q.type === 'count') return `${fishOf(q).name}を${q.n}匹釣る`;
-    if (q.type === 'size') return `${fishOf(q).name}を${q.minSize}cm以上で1匹釣る`;
+    if (q.type === 'count') return `${byLoc(q.loc).name}で${fishOf(q).name}を${q.n}匹釣る`;
+    if (q.type === 'size') return `${byLoc(q.loc).name}で${fishOf(q).name}を${q.minSize}cm以上で1匹釣る`;
     return `${byLoc(q.loc).name}で${RAR_JA[q.rarity]}以上の魚を1匹釣る`;
   }
-  const matches = (q, fish, size, loc) => q.type === 'count' ? fish.id === q.fish
-    : q.type === 'size' ? fish.id === q.fish && size >= q.minSize
+  const matches = (q, fish, size, loc) => q.type === 'count' ? fish.id === q.fish && loc === q.loc
+    : q.type === 'size' ? fish.id === q.fish && size >= q.minSize && loc === q.loc
     : LV[fish.rarity] >= LV[q.rarity] && loc === q.loc;
 
   // ランクのごほうび: 道具のレア度ごとの必要ランク / 限定の服
@@ -87,6 +107,6 @@
     return { done, rankUp: checkRank(s) };
   }
 
-  root.GameQuest = { rollQuests, ensure, checkRank, describe, onCatch, rankReq, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, RANK_REQ, COUNT };
+  root.GameQuest = { rollQuests, shareOf, rarityShare, sizeShare, BUDGET, ensure, checkRank, describe, onCatch, rankReq, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, RANK_REQ, COUNT };
   if (typeof module !== 'undefined') module.exports = root.GameQuest;
 })(typeof window !== 'undefined' ? window : globalThis);

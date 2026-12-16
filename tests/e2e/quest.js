@@ -9,7 +9,7 @@ module.exports = () => run('今日の依頼とランクのごほうび', async (
   await p.click('#btn-bulletin-close');
   // 依頼の魚を釣った → 達成してコインが入る（見せびらかしのあとに知らせが出る）
   const before = await ev(() => { const s = window.__game.state(), f = GameData.FISH.find(x => x.id === 'aji');
-    s.quests = [{ id: 't', type: 'count', fish: 'aji', n: 1, got: 0, coins: 123, exp: 45, done: false }]; s.questDay = s.day; s.location = 'sand';
+    s.quests = [{ id: 't', type: 'count', loc: 'sand', fish: 'aji', n: 1, got: 0, coins: 123, exp: 45, done: false }]; s.questDay = s.day; s.location = 'sand';
     const g = window.__game.game; Object.assign(g.fs, { phase: 'done', result: { type: 'caught', fish: f, size: f.size[1] } }); return s.coins; });
   await p.waitForFunction(b => window.__game.state().quests[0].done && window.__game.state().coins >= b + 123, before, { timeout: 8000 });
   assert(await ev(() => window.__game.state().bonusExp === 45), '経験値が入る');

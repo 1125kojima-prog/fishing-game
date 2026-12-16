@@ -133,10 +133,25 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   const s = C.newState(); assert(Q.ensure(s, rng) && s.quests.length === 3 && s.quests.every(q => !q.done && q.coins > 0 && q.exp > 0), '依頼が3件出る');
   const old = JSON.parse(JSON.stringify(C.newState())); delete old.quests; delete old.bonusExp; delete old.questDay; assert(Q.ensure(old, rng) && old.quests.length === 3 && old.bonusExp === 0, '古いセーブ（quests なし）でも動く');
   assert(!Q.ensure(s, rng), '同じ日は出し直さない'); s.day++; assert(Q.ensure(s, rng), '朝（日が変わる）に出し直す');
-  for (let k = 0; k < 300; k++) { const t = C.newState(); t.day = k + 1; Q.ensure(t, rng); t.quests.forEach(q => { Q.describe(q);
-      if (q.type !== 'rarity') { const f = D.FISH.find(x => x.id === q.fish); assert(f && f.locs.some(l => l !== 'offshore' && l !== 'sandfar'), '無理な依頼を出さない（歩いて行けない魚）'); if (q.type === 'size') assert(q.minSize > f.size[0] && q.minSize < f.size[1], 'サイズの目標が範囲内'); } else assert(D.FISH.some(f => f.locs.includes(q.loc))); }); }
+  // 1日（10〜15匹）で届く: 必要な釣果の見積もりが上限以内、場所はその魚が釣れる場所、文に場所が出る（#11）
+  const sim = (q0, t0, tries, rng) => { let ok = 0;   // 条件をそろえて15匹釣る日を、tries 回シミュレーションして、達成した割合
+    for (let i = 0; i < tries; i++) { const q = Object.assign({}, q0, { got: 0, done: false }), f = q.fish && D.FISH.find(x => x.id === q.fish);
+      const st = Object.assign({}, t0, { location: q.loc, bait: f ? (t0.ownedBaits.find(id => (D.BAITS.find(b => b.id === id) || {}).family && f.baits.includes(D.BAITS.find(b => b.id === id).family))) : 'mimizu', time: f ? f.times[0] : 'noon', weather: f ? f.weather[0] : 'sunny' });
+      for (let k = 0; k < 15 && !q.done; k++) { const fi = C.rollFish(st, rng), size = C.rollSize(fi, rng); const t1 = { quests: [q], questDay: 0, day: 0, bonusExp: 0, coins: 0, book: {}, ownedClothes: [], rankSeen: 99 }; Q.onCatch(t1, fi, size, q.loc); } if (q.done) ok++; } return ok / tries; };
+  const rate = { count: [], size: [], rarity: [] };
+  for (let k = 0; k < 120; k++) { const t = C.newState(); t.day = k + 1; t.bonusExp = [0, 700, 2400, 5100, 9000, 14000][k % 6]; Q.ensure(t, rng);
+    assert(t.quests.length === 3, '3件');
+    t.quests.forEach(q => { const txt = Q.describe(q), L = D.LOCATIONS.find(l => l.id === q.loc).name; assert(txt.includes(L), '依頼の文に場所が出る: ' + txt);
+      assert(C.areaUnlocked(t, q.loc), '行けない場所の依頼は出さない');
+      if (q.type !== 'rarity') { const f = D.FISH.find(x => x.id === q.fish); assert(f && f.locs.includes(q.loc), 'その場所で釣れる魚'); assert(q.hint && q.hint.bait && q.hint.time, 'ヒントがある');
+        if (q.type === 'size') assert(q.minSize >= f.size[0] && q.minSize < f.size[1], 'サイズの目標が範囲内'); }
+      assert(q.need > 0 && q.need <= 15, '必要な釣果の目安が1日で届く範囲: ' + txt + ' → ' + q.need + '匹');
+      if (k < 30) rate[q.type].push(sim(q, t, 30, rng)); }); }
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  console.log('1日15匹で達成できる割合（条件をそろえたとき）', Object.keys(rate).map(k => k + ' ' + Math.round(avg(rate[k]) * 100) + '%').join(' '));
+  Object.keys(rate).forEach(k => assert(avg(rate[k]) >= 0.5, k + ' の依頼が1日で届きにくい ' + avg(rate[k])));
   // 達成するとコインと経験値
-  const u = C.newState(); u.quests = [{ id: 'a', type: 'count', fish: 'aji', n: 2, got: 0, coins: 100, exp: 50, done: false }, { id: 'b', type: 'size', fish: 'aji', n: 1, got: 0, minSize: 30, coins: 70, exp: 20, done: false }]; u.questDay = u.day; u.bonusExp = 0;
+  const u = C.newState(); u.quests = [{ id: 'a', type: 'count', loc: 'harbor', fish: 'aji', n: 2, got: 0, coins: 100, exp: 50, done: false }, { id: 'b', type: 'size', loc: 'harbor', fish: 'aji', n: 1, got: 0, minSize: 30, coins: 70, exp: 20, done: false }]; u.questDay = u.day; u.bonusExp = 0;
   const aji = D.FISH.find(f => f.id === 'aji'), r0 = C.anglerRank(u).exp;
   let o = Q.onCatch(u, aji, 25, 'harbor'); assert(o.done.length === 0 && u.quests[0].got === 1 && u.coins === 0, '1匹目では未達成');
   o = Q.onCatch(u, aji, 31, 'harbor'); assert(o.done.length === 2 && u.coins === 170 && u.bonusExp === 70 && C.anglerRank(u).exp === r0 + 70, '達成でコインと経験値');
