@@ -1,0 +1,14 @@
+{
+  "name": "fishing-game",
+  "private": true,
+  "description": "釣りコレクション（ブラウザの3D釣りゲーム）",
+  "scripts": {
+    "test": "node test.js && node tests/e2e/run.js",
+    "test:unit": "node test.js",
+    "e2e": "node tests/e2e/run.js",
+    "font": "python3 tools/subset-font.py"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
