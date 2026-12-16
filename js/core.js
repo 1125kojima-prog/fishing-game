@@ -8,6 +8,7 @@
 
   const byId = (list, id) => list.find(x => x.id === id);
 
+  const newToday = () => ({ count: 0, coins: 0, newFish: [], records: [] });
   function newState() {
     return {
       coins: 0,
@@ -20,6 +21,7 @@
       entry: null, // 釣り大会の参加登録 { kind, area, day }（開催日の朝に始まる）
       event: null, // 開催中の釣り大会
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
+      today: newToday(), nextWeather: null,   // 今日のふり返り（眠ると0に戻る）・明日の朝の天気（予報。#21）
       book: {}, // fishId -> { count, maxSize }
       priceScale: D.PRICE_SCALE,   // お金の桁（古いセーブの所持金を、いまの桁に合わせるため）
       ownedBoat: false,   // 自家用の船（港の堤防の端の売主から買う。乗れるようになるのは今後）
@@ -77,13 +79,14 @@
     s.book[fi.id] = { count: (e ? e.count : 0) + 1, maxSize: isRecord ? size : e.maxSize };
     const coins = sellPrice(fi, size);
     s.cooler.push({ id: fi.id, size, coins }); // お金になるのはホテルのカウンターで売ったとき
+    const t = s.today || (s.today = newToday()); t.count++; if (isNew) t.newFish.push(fi.id); else if (isRecord) t.records.push({ id: fi.id, size });
     return { isNew, isRecord, coins };
   }
 
   // クーラーの魚をすべて売る。売った内容を返す（売却画面の演出用）
   function sellAll(s) {
     const items = s.cooler.splice(0), total = items.reduce((a, x) => a + x.coins, 0);
-    s.coins += total;
+    s.coins += total; (s.today || (s.today = newToday())).coins += total;
     return { items, total };
   }
 
@@ -150,6 +153,8 @@
     let r = rng() * D.WEATHERS.reduce((a, w) => a + w.weight, 0);
     for (const w of D.WEATHERS) { r -= w.weight; if (r <= 0) { s.weather = w.id; break; } }
   }
+  // 明日の朝の天気（予報）。まだ決まっていなければ決める。朝のあとは、これまでどおり時間帯ごとに変わることがある
+  const forecast = (s, rng = Math.random) => s.nextWeather || (s.nextWeather = (t => (rerollWeather(t, rng), t.weather))({}));
   // ホテルの掲示板: 時間帯が変わるたびに、ときどき大型ボート釣りの広告が出る
   const AD_CHANCE = 0.4, BIGBOAT_FEE = 300 * D.PRICE_SCALE, TOURNEY_AREAS = ['stream', 'biglake', 'amazon', 'sand', 'rocks', 'harbor', 'tropical'];
   function rollAd(s, rng = Math.random) {
@@ -166,7 +171,7 @@
     return { slotChanged };
   }
   const isNight = s => s.time === 'night';
-  function sleep(s, rng = Math.random) { s.day += 1; s.clock = 6; s.time = 'morning'; rerollWeather(s, rng); rollAd(s, rng); }
+  function sleep(s, rng = Math.random) { s.day += 1; s.clock = 6; s.time = 'morning'; s.weather = forecast(s, rng); s.nextWeather = null; forecast(s, rng); s.today = newToday(); rollAd(s, rng); }
   const clockText = s => { const h = Math.floor(s.clock) % 24, m = Math.floor((s.clock % 1) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
 
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
@@ -184,7 +189,7 @@
     return { rank, exp, cur: Math.min(exp - base, rankNeed(rank)), next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX, waiting, world: Math.max(1, state.worldRank || 1), cap };
   }
 
-  root.GameCore = { rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
+  root.GameCore = { forecast, rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
     BOAT_PRICE, buyBoat, BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);

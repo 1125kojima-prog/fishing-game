@@ -23,9 +23,10 @@
   const dayTime = f => f.times.find(t => t !== 'night') || 'noon';
   // その場所で、その魚の好きな餌・時間・天気にそろえたとき、釣れた魚のうちその魚になる割合
   // plain: ふつうの1日（ほとんどが昼で、天気はその日しだい）で見積もる。試験はこちら（#16）
+  const shareAt = (loc, f, bait, time, weather) => { const ws = C.fishWeights({ location: loc, bait, time, weather }), tot = ws.reduce((a, x) => a + x.w, 0), me = ws.find(x => x.fish === f); return me ? me.w / tot : 0; };
   function shareOf(s, loc, f, plain) {
     const bait = bestBait(s, f); if (!bait) return 0;
-    const one = (time, weather) => { const ws = C.fishWeights({ location: loc, bait, time, weather }), tot = ws.reduce((a, x) => a + x.w, 0), me = ws.find(x => x.fish === f); return me ? me.w / tot : 0; };
+    const one = (time, weather) => shareAt(loc, f, bait, time, weather);
     if (!plain) return one(dayTime(f), f.weather[0]);
     const wt = D.WEATHERS.reduce((a, w) => a + w.weight, 0);
     return D.WEATHERS.reduce((a, w) => a + one('noon', w.id) * w.weight, 0) / wt;
@@ -56,6 +57,15 @@
     qs.push({ type: 'rarity', rarity: rar, loc: loc3, n: 1, got: 0, need: Math.round(10 / rarityShare(loc3, lv)) / 10, coins: (120 + 130 * LV[rar]) * D.PRICE_SCALE, exp: 60 + 70 * LV[rar] });
     qs.forEach((q, i) => { q.id = s.day + '-' + i; q.done = false; });
     return qs;
+  }
+  // ---- 天気予報（#21）: 明日の朝、その天気で釣れやすい魚を n 匹（行ける場所から。まだ図鑑にない魚を先に、場所はばらばらに）----
+  function forecastFish(s, weather, n = 2) {
+    const all = [], out = [];
+    landOf(s).forEach(loc => D.FISH.forEach(f => { if (!f.locs.includes(loc) || !f.weather.includes(weather)) return;   // 時間の得意不得意は p（朝で計算）に入る
+      const bait = bestBait(s, f); if (bait) all.push({ loc, fish: f, p: shareAt(loc, f, bait, 'morning', weather), isNew: !s.book[f.id] }); }));
+    all.sort((a, b) => (b.isNew - a.isNew) || (b.p - a.p));
+    all.forEach(x => { if (out.length < n && !out.some(y => y.fish === x.fish || y.loc === x.loc)) out.push(x); });
+    return out;
   }
   // ---- 昇格試験: 釣り人ランクが 5×世界ランク に達して経験値がたまると受けられる。その日のうちに指定の魚を釣れば合格→世界ランク+1 ----
   const EXAM_BUDGET = 20, EXAM_DAYS = 2;   // 締め切りは、受けた日を入れて EXAM_DAYS 日目の終わり
@@ -152,6 +162,6 @@
     return { done, exam, npcDone, rankUp: checkRank(s) };
   }
 
-  root.GameQuest = { NPCS, npcAvailable, npcStatus, npcDescribe, acceptNpc, rollQuests, rollExam, startExam, examWaiting, describeExam, EXAM_DAYS, shareOf, rarityShare, sizeShare, BUDGET, ensure, checkRank, describe, onCatch, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, COUNT };
+  root.GameQuest = { NPCS, npcAvailable, npcStatus, npcDescribe, acceptNpc, rollQuests, rollExam, startExam, examWaiting, describeExam, EXAM_DAYS, forecastFish, shareOf, rarityShare, sizeShare, BUDGET, ensure, checkRank, describe, onCatch, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, COUNT };
   if (typeof module !== 'undefined') module.exports = root.GameQuest;
 })(typeof window !== 'undefined' ? window : globalThis);

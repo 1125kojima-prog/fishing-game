@@ -390,6 +390,7 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 #sell-stage.fast .sell-card { transition-duration: .18s; }
 /* 駐輪場の自販機 */
 #vend-panel { width: min(520px, 92vw); }
+#day-panel h3 { margin: 12px 0 4px; } #day-panel p { margin: 6px 0; }
 .vend-card { display: flex; gap: 16px; align-items: center; background: #fff; border: 2px solid var(--gold); border-radius: 14px; padding: 12px 16px; }
 .vend-art { flex: none; background: linear-gradient(#d8f0ff, #a8d8f0); border-radius: 10px; padding: 6px; }
 .vend-text b { font-size: 20px; } .vend-text p { margin: 4px 0 6px; font-size: 13px; line-height: 1.6; }

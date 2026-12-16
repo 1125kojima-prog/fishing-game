@@ -93,7 +93,7 @@ GameFont.ready(function () {
       // 出た直後は、あつ森のようにキャラを正面の斜め上から見る（カメラが建物にめりこまない）
       if (R3 && R3.viewNext) R3.viewNext(Math.PI, 0.72); switchArea(o.area, o.x, o.y); game.face = { x: 0, y: 1 };
     } else if (s.act === 'bed') {
-      if (state.cooler.length) app.openSale(() => sleepAndBanner(true)); else sleepAndBanner(true);
+      endDay(true);
     } else if (s.act === 'closet') app.openBag('wear');
     else if (s.act === 'vending') app.openVending();
     else if (s.act === 'boatseller') app.openBoatShop();
@@ -157,8 +157,10 @@ GameFont.ready(function () {
   }
   function goToHotel() {
     app.endShowoff(); goToRoom();
-    if (state.cooler.length) app.openSale(sleepAndBanner); else sleepAndBanner();
+    endDay();
   }
+  // 売る（魚があれば）→ 一日のふり返りと明日の天気予報 → 眠る
+  function endDay(byBed) { const rest = () => app.openDaySummary(() => sleepAndBanner(byBed)); if (state.cooler.length) app.openSale(rest); else rest(); }
   function sleepAndBanner(byBed) {
     // 大会の途中で眠ったら、その日の大会はそこで終了（ボットは終了時刻まで釣った扱い）。翌日に持ち越さない
     if (state.event) { Tn.tickBots(state.event, state.event.end); finishEvent(); }
@@ -188,7 +190,7 @@ GameFont.ready(function () {
 
   // ---------- UI モジュールをつなぐ ----------
   Object.assign(app, { switchArea, pressAction, strike, aimDir, nearestBoat, nearBike, nearSpot, toggleBoat, baseAreaId });
-  ['hud', 'input', 'sale', 'bulletin', 'map', 'menu', 'vending', 'boatshop', 'feel'].forEach(k => Object.assign(app, GameUI[k](app)));
+  ['hud', 'input', 'sale', 'bulletin', 'map', 'menu', 'vending', 'boatshop', 'day', 'feel'].forEach(k => Object.assign(app, GameUI[k](app)));
   { const r = Fl.resume(state, Wd.areas); switchArea(r.area, r.x, r.y); game.face = { x: 0, y: -1 }; } // 前にいた場所から（初めてなら砂浜のホテル前）。大会中は会場から
 
   // ---------- ループ ----------

@@ -451,3 +451,14 @@ console.log('ALL OK');
   assert.deepStrictEqual(unknown, [], 'SPEC ids exist');
   console.log('fish art', D.FISH.length, 'OK');
 }
+
+// #21: 一日のふり返りと明日の天気予報
+{ const Q = require('./js/quest.js'), s = C.newState(); let seed = 11; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const aji = D.FISH.find(f => f.id === 'aji');
+  C.recordCatch(s, aji, 20); C.recordCatch(s, aji, 25); C.recordCatch(s, aji, 22);
+  assert(s.today.count === 3 && s.today.newFish.join() === 'aji' && s.today.records.length === 1 && s.today.records[0].size === 25, '今日の数・新しい魚・自己ベスト');
+  const sold = C.sellAll(s).total; assert(s.today.coins === sold && sold > 0, '今日稼いだコイン');
+  for (let d = 0; d < 30; d++) { const w = C.forecast(s, rng); assert(C.forecast(s, rng) === w, '予報は一度決まったら変わらない'); C.sleep(s, rng); assert(s.weather === w && s.nextWeather, 'sleep のあとの朝の天気が予報どおり'); }
+  assert(s.today.count === 0 && s.today.coins === 0 && !s.today.newFish.length, '今日の数は sleep で0に戻る');
+  ['sunny', 'cloudy', 'rainy'].forEach(w => Q.forecastFish(s, w).forEach(x => assert(x.fish.weather.includes(w) && x.fish.locs.includes(x.loc) && C.areaUnlocked(s, x.loc), '予報の魚はその天気で行ける場所に ' + x.fish.id)));
+  console.log('ok 一日のふり返りと天気予報'); }

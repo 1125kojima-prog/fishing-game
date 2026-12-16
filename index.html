@@ -70,6 +70,14 @@
   </div>
 
   <!-- 駐輪場の自販機（バイクを買う） -->
+  <div id="day-overlay" class="overlay" hidden>
+    <div class="panel" id="day-panel">
+      <h2 id="day-title">今日のふり返り</h2>
+      <div id="day-body"></div>
+      <p style="text-align:center"><button id="btn-day-sleep">眠る</button></p>
+    </div>
+  </div>
+
   <div id="vend-overlay" class="overlay" hidden>
     <div class="panel" id="vend-panel">
       <button id="btn-vend-close" class="x-close" aria-label="とじる">×</button>
@@ -152,6 +160,7 @@
   <script src="js/ui/menu.js"></script>
   <script src="js/ui/vending.js"></script>
   <script src="js/ui/boatshop.js"></script>
+  <script src="js/ui/day.js"></script>
   <script src="js/ui/feel.js"></script>
   <script src="js/main.js"></script>
 </body>
