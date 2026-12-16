@@ -92,7 +92,7 @@ for (const A of Object.values(W.interiors)) { assert(A.canStand(A.spawn.x, A.spa
 // ---- 掲示板の広告 ----
 const sad = C.newState();
 C.rollAd(sad, () => 0.1); assert(sad.ad && sad.ad.type === 'bigboat'); C.rollAd(sad, () => 0.9); assert(sad.ad === null);
-sad.bonusExp = 99999; const kinds = new Set(), areas = new Set(); let ads = 0;
+sad.bonusExp = 99999; sad.worldRank = 12; const kinds = new Set(), areas = new Set(); let ads = 0;
 for (let i = 0; i < 3000; i++) { C.rollAd(sad); if (sad.ad) { ads++; if (sad.ad.type === 'tourney') { kinds.add(sad.ad.kind); areas.add(sad.ad.area); assert(C.TOURNEY_AREAS.includes(sad.ad.area)); } } }
 assert(ads / 3000 > 0.33 && ads / 3000 < 0.47 && kinds.size === 2 && areas.size === 7, '広告の出方');
 
@@ -139,7 +139,7 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
       const st = Object.assign({}, t0, { location: q.loc, bait: f ? (t0.ownedBaits.find(id => (D.BAITS.find(b => b.id === id) || {}).family && f.baits.includes(D.BAITS.find(b => b.id === id).family))) : 'mimizu', time: f ? f.times[0] : 'noon', weather: f ? f.weather[0] : 'sunny' });
       for (let k = 0; k < 15 && !q.done; k++) { const fi = C.rollFish(st, rng), size = C.rollSize(fi, rng); const t1 = { quests: [q], questDay: 0, day: 0, bonusExp: 0, coins: 0, book: {}, ownedClothes: [], rankSeen: 99 }; Q.onCatch(t1, fi, size, q.loc); } if (q.done) ok++; } return ok / tries; };
   const rate = { count: [], size: [], rarity: [] };
-  for (let k = 0; k < 120; k++) { const t = C.newState(); t.day = k + 1; t.bonusExp = [0, 700, 2400, 5100, 9000, 14000][k % 6]; Q.ensure(t, rng);
+  for (let k = 0; k < 120; k++) { const t = C.newState(); t.day = k + 1; t.bonusExp = [0, 700, 2400, 5100, 9000, 14000][k % 6]; t.worldRank = 12; Q.ensure(t, rng);
     assert(t.quests.length === 3, '3件');
     t.quests.forEach(q => { const txt = Q.describe(q), L = D.LOCATIONS.find(l => l.id === q.loc).name; assert(txt.includes(L), '依頼の文に場所が出る: ' + txt);
       assert(C.areaUnlocked(t, q.loc), '行けない場所の依頼は出さない');
@@ -158,27 +158,43 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   assert(Q.onCatch(u, aji, 40, 'harbor').done.length === 0 && u.coins === 170, '達成した依頼は二度もらえない');
   // ランクで買える道具
   const kohaku = D.RODS.find(r => r.id === 'kohaku'), ryujin = D.RODS.find(r => r.id === 'ryujin'), v = C.newState(); v.coins = 99999;
-  assert(!C.buy(v, 'rod', 'kohaku') && v.coins === 99999, 'ランク不足ではエピックの竿が買えない'); v.bonusExp = 2400; assert(C.anglerRank(v).rank >= 10 && Q.rankReq(kohaku) === 10 && C.buy(v, 'rod', 'kohaku'), 'ランク10で買える');
-  assert(!C.buy(v, 'rod', 'ryujin') && Q.rankReq(ryujin) === 20, '伝説はランク20から'); v.bonusExp = 9000; assert(C.anglerRank(v).rank >= 20 && C.buy(v, 'rod', 'ryujin'), 'ランク20で買える');
+  assert(!C.buy(v, 'rod', 'kohaku') && v.coins === 99999, 'ランク不足ではエピックの竿が買えない'); v.bonusExp = 2400; v.worldRank = 12; assert(C.anglerRank(v).rank >= 10 && Q.rankReq(kohaku) === 10 && C.buy(v, 'rod', 'kohaku'), 'ランク10で買える');
+  assert(!C.buy(v, 'rod', 'ryujin') && Q.rankReq(ryujin) === 20, '伝説はランク20から'); v.bonusExp = 9000; v.worldRank = 12; assert(C.anglerRank(v).rank >= 20 && C.buy(v, 'rod', 'ryujin'), 'ランク20で買える');
   // 限定の服
   const w = C.newState(); assert(Q.grantRankRewards(w).length === 0 && !C.buyCloth(Object.assign(w, { coins: 9999 }), 'cap_gold'), 'ランク不足ではもらえず、買うこともできない');
-  w.bonusExp = 700; assert(C.anglerRank(w).rank >= 5 && Q.grantRankRewards(w).join() === 'cap_gold' && w.ownedClothes.includes('cap_gold') && Q.grantRankRewards(w).length === 0, 'ランク5でゴールドキャップ（一度だけ）');
+  w.bonusExp = 700; w.worldRank = 12; assert(C.anglerRank(w).rank >= 5 && Q.grantRankRewards(w).join() === 'cap_gold' && w.ownedClothes.includes('cap_gold') && Q.grantRankRewards(w).length === 0, 'ランク5でゴールドキャップ（一度だけ）');
   assert(Q.nextUnlock(C.newState()).rank === 5 && Q.titles(C.newState()).length === 0, '次のごほうび・称号');
   const full = C.newState(); D.FISH.filter(f => f.locs.includes('stream')).forEach(f => { full.book[f.id] = { count: 1, maxSize: 1 }; }); assert(Q.titles(full).includes('渓流マスター'), 'エリアの図鑑を埋めると称号');
   // 依頼と関係なく、釣った魚の経験値だけでランクが上がっても知らせとごほうびが出る（#8）
-  { const z = C.newState(); Q.ensure(z, rng); z.quests = []; z.questDay = z.day; assert(Q.checkRank(z) === null && z.rankSeen === 1, '最初は知らせない');
+  { const z = C.newState(); z.worldRank = 2; Q.ensure(z, rng); z.quests = []; z.questDay = z.day; assert(Q.checkRank(z) === null && z.rankSeen === 1, '最初は知らせない');
     const lg = D.FISH.find(f => f.rarity === 'legendary' && f.locs.includes('sand')) || D.FISH.find(f => f.rarity === 'legendary'); const ups = [];
     for (let k = 0; k < 5; k++) { C.recordCatch(z, lg, lg.size[1]); const o = Q.onCatch(z, lg, lg.size[1], 'sand'); if (o.rankUp) ups.push(o.rankUp); }
     assert(C.anglerRank(z).rank >= 6 && ups.length >= 1 && ups[0].from === 1, 'ランク1→6に上がったら知らせが出る ' + JSON.stringify(ups.map(u => [u.from, u.to])));
     assert(z.ownedClothes.includes('cap_gold') && ups.some(u => u.clothes.includes('cap_gold')) && ups.some(u => u.areas.includes('harbor')), 'ゴールドキャップと港が知らせに入る');
     assert(Q.checkRank(z) === null, '同じランクの知らせは二度出ない');
-    const old = C.newState(); old.book.aji = { count: 400, maxSize: 20 }; assert(C.anglerRank(old).rank > 5 && Q.checkRank(old) === null && old.rankSeen === C.anglerRank(old).rank && old.ownedClothes.includes('cap_gold'), '古いセーブはいきなり知らせず、ごほうびは静かに入る'); }
+    const old = C.newState(); old.worldRank = 12; old.book.aji = { count: 400, maxSize: 20 }; assert(C.anglerRank(old).rank > 5 && Q.checkRank(old) === null && old.rankSeen === C.anglerRank(old).rank && old.ownedClothes.includes('cap_gold'), '古いセーブはいきなり知らせず、ごほうびは静かに入る'); }
   // エリアはランク5ごとに1つ解放
   const ar = C.newState(); assert(C.areaUnlocked(ar, 'sand') && !C.areaUnlocked(ar, 'harbor') && !C.areaUnlocked(ar, 'amazon'), '最初は砂浜だけ');
   assert(new Set(Object.values(C.AREA_RANK)).size === 7 && Object.keys(C.AREA_RANK).length === 7 && Math.max(...Object.values(C.AREA_RANK)) === 30, '7エリアが別々のランクで解放');
-  ar.bonusExp = 700; assert(C.anglerRank(ar).rank >= 5 && C.areaUnlocked(ar, 'harbor') && !C.areaUnlocked(ar, 'stream'), 'ランク5で港');
+  ar.bonusExp = 700; ar.worldRank = 12; assert(C.anglerRank(ar).rank >= 5 && C.areaUnlocked(ar, 'harbor') && !C.areaUnlocked(ar, 'stream'), 'ランク5で港');
   for (let k = 0; k < 200; k++) { const t = C.newState(); t.day = k + 1; Q.ensure(t, rng); t.quests.forEach(q => { const locs = q.type === 'rarity' ? [q.loc] : D.FISH.find(f => f.id === q.fish).locs; assert(locs.some(l => C.areaUnlocked(t, l) || l === 'sandfar'), '行けないエリアの依頼は出さない'); }); C.rollAd(t, rng); assert(!t.ad || t.ad.type !== 'tourney' || C.areaUnlocked(t, t.ad.area), '行けないエリアの大会は出さない'); }
   console.log('依頼', Q.describe(Object.assign(C.newState(), { day: 1 }) && Q.rollQuests(C.newState(), rng)[0])); }
+
+// 昇格試験と世界ランク: 釣り人ランクは 5×世界ランク で止まり、試験に受かると先へ進める
+{ const Q = require('./js/quest.js'); let seed = 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const s = C.newState(); assert(s.worldRank === 1 && C.anglerRank(s).cap === 5, '最初は世界ランク1・上限5');
+  s.bonusExp = 5000; let r = C.anglerRank(s); assert(r.rank === 5 && r.waiting && r.cur === r.next, '経験値が足りていても5で止まり、試験待ち');
+  assert(Q.examWaiting(s) && Q.checkRank(s) === null, 'ランク5では上がらず、知らせも出ない');
+  for (let k = 0; k < 100; k++) { const t = JSON.parse(JSON.stringify(s)); t.day = k + 1; t.exam = null; const e = Q.startExam(t, rng); assert(e && e.rank === 6 && D.FISH.find(f => f.id === e.fish).locs.includes(e.loc) && C.areaUnlocked(t, e.loc) && e.need <= 20 && e.minSize >= D.FISH.find(f => f.id === e.fish).size[0], '試験の中身 ' + JSON.stringify(e)); }
+  assert(Q.startExam(s, rng) && !Q.startExam(s, rng), '受けている間は二度受けられない'); const ex = s.exam, fish = D.FISH.find(f => f.id === ex.fish);
+  let o = Q.onCatch(s, fish, ex.minSize - 1, ex.loc); assert(!o.exam && s.worldRank === 1, '基準より小さいと不合格のまま');
+  o = Q.onCatch(s, fish, ex.minSize, 'nowhere'); assert(!o.exam, '場所が違うと合格しない');
+  o = Q.onCatch(s, fish, ex.minSize, ex.loc); assert(o.exam && s.worldRank === 2 && !s.exam && C.anglerRank(s).rank >= 6, '合格で世界ランク+1、釣り人ランクが先へ進む');
+  assert(o.rankUp && o.rankUp.to >= 6, '合格のあとランクアップの知らせ');
+  // 日がかわると時間切れ。経験値はそのままで、もう一度受けられる
+  const u = C.newState(); u.bonusExp = 5000; Q.ensure(u, rng); Q.startExam(u, rng); u.day++; Q.ensure(u, rng); assert(!u.exam && u.examNote && Q.examWaiting(u), '時間切れ→もう一度受けられる');
+  // 古いセーブ（worldRank なし）は、いまのランクまで試験なしで
+  assert(Math.ceil(C.anglerRank(Object.assign(C.newState(), { worldRank: 12, bonusExp: 2400 })).rank / 5) === 2, '古いセーブの世界ランクの計算（10→2）'); }
 
 // 餌は有限（ミミズ・ルアー以外）。1種類999個まで、釣れるたびに1個減る
 { const s = C.newState(); s.coins = 100000;
@@ -337,7 +353,7 @@ assert(!W.areas.shop_in.props.some(p => p.type === 'bikestand'), '釣具屋に�
 // ---- 釣り人ランク: 最初は1、釣るほど上がり、60で止まる ----
 { const st = C.newState(), r0 = C.anglerRank(st); assert(r0.rank === 1 && r0.cur === 0 && r0.next > 0, 'ランク1から');
   st.book[D.FISH[0].id] = { count: 5, maxSize: 20 }; const r1 = C.anglerRank(st); assert(r1.exp > 0 && r1.caught === 5 && r1.kinds === 1 && r1.cur < r1.next, 'ランクの経験値');
-  D.FISH.forEach(f => st.book[f.id] = { count: 999, maxSize: 1 }); const rm = C.anglerRank(st); assert(rm.rank === 60 && rm.next === 0, 'ランク上限60'); }
+  D.FISH.forEach(f => st.book[f.id] = { count: 999, maxSize: 1 }); assert(C.anglerRank(st).rank === 5 && C.anglerRank(st).waiting, '試験に受かるまで5で止まる'); st.worldRank = 12; const rm = C.anglerRank(st); assert(rm.rank === 60 && rm.next === 0, 'ランク上限60'); }
 
 // ---- 再読み込みで続きから: いた場所を保存し、大会中は会場から。立てない場所なら岸かホテル前（Duet の issue #4）----
 { const Fl = require('./js/flow.js'), A = W.areas;

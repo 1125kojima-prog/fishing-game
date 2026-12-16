@@ -21,6 +21,8 @@
       event: null, // 開催中の釣り大会
       cooler: [], // 釣ったまま未売却の魚 { id, size, coins }
       book: {}, // fishId -> { count, maxSize }
+      worldRank: 1,   // 世界ランク。昇格試験に合格すると+1。釣り人ランクは 5×世界ランク までしか上がれない
+      exam: null, examNote: null,   // 受けている昇格試験（js/quest.js）／前回の結果のひとこと
       baitCount: {},   // 餌の残り（ミミズ・ルアー以外は有限。1種類 BAIT_MAX 個まで）
       quests: [], questDay: 0, bonusExp: 0, rankSeen: null,   // rankSeen: 最後に知らせたランク（null は未設定。js/quest.js の checkRank が今のランクを入れる）
    // 今日の依頼（js/quest.js）／依頼でもらった経験値
@@ -164,13 +166,16 @@
   const progress = s => ({ caught: Object.keys(s.book).length, total: D.FISH.length });
 
   // 釣り人ランク（メニューに出す）: 新しい種類 +30、1匹ごとにレア度に応じた経験値。最大60
+  const RANK_STEP = 5;   // 世界ランク1つにつき、釣り人ランクが5上がれる
   const RANK_EXP = { common: 10, uncommon: 25, rare: 60, epic: 120, legendary: 250 }, RANK_MAX = 60;
   const rankNeed = r => 100 + (r - 1) * 40;   // ランク r → r+1 に必要な経験値
   function anglerRank(state) {
     let exp = state.bonusExp || 0, caught = 0, kinds = 0;
     for (const id in state.book) { const f = byId(D.FISH, id); if (!f) continue; const n = state.book[id].count || 0; caught += n; kinds++; exp += 30 + n * (RANK_EXP[f.rarity] || 10); }
-    let rank = 1, base = 0; while (rank < RANK_MAX && exp >= base + rankNeed(rank)) { base += rankNeed(rank); rank++; }
-    return { rank, exp, cur: exp - base, next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX };
+    const cap = Math.min(RANK_MAX, RANK_STEP * Math.max(1, state.worldRank || 1));   // 試験に合格するまで、ここより上には上がれない
+    let rank = 1, base = 0; while (rank < cap && exp >= base + rankNeed(rank)) { base += rankNeed(rank); rank++; }
+    const waiting = rank < RANK_MAX && rank >= cap && exp >= base + rankNeed(rank);   // 経験値は足りているが、昇格試験待ち
+    return { rank, exp, cur: Math.min(exp - base, rankNeed(rank)), next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX, waiting, world: Math.max(1, state.worldRank || 1), cap };
   }
 
   root.GameCore = { anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,

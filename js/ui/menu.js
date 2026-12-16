@@ -162,8 +162,8 @@
         <div class="mp-right">
           <div class="mp-name"><b></b><button id="btn-rename" aria-label="名前を変える">✎</button></div>
           <div class="mp-status">${where}にいる・${C.clockText(s)}</div>
-          <div class="mp-row"><span>釣り人ランク</span><b class="mp-big">${r.rank}</b></div>
-          <div class="mp-exp"><span>経験</span><div class="mp-bar"><i style="width:${r.next ? Math.round(r.cur / r.next * 100) : 100}%"></i></div><small>${r.next ? r.cur + ' / ' + r.next : 'MAX'}</small></div>
+          <div class="mp-row"><span>釣り人ランク</span><b class="mp-big">${r.rank}</b><span>世界ランク</span><b class="mp-big">${r.world}</b></div>
+          <div class="mp-exp"><span>経験</span><div class="mp-bar"><i style="width:${r.next ? Math.round(r.cur / r.next * 100) : 100}%"></i></div><small>${r.waiting ? '昇格試験待ち（掲示板）' : r.next ? r.cur + ' / ' + r.next : 'MAX'}</small></div>
           <div class="mp-row"><span>魚図鑑</span><b>${p.caught} / ${p.total}</b></div>
           <div class="mp-row"><span>次のごほうび</span><b class="mp-next">${nu ? 'ランク' + nu.rank + '：' + nu.text : 'すべて手に入れた'}</b></div>
           ${ti.length ? `<div class="mp-row"><span>称号</span><b>${ti.join('・')}</b></div>` : ''}

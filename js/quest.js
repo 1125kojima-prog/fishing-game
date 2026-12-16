@@ -51,8 +51,24 @@
     qs.forEach((q, i) => { q.id = s.day + '-' + i; q.done = false; });
     return qs;
   }
+  // ---- 昇格試験: 釣り人ランクが 5×世界ランク に達して経験値がたまると受けられる。その日のうちに指定の魚を釣れば合格→世界ランク+1 ----
+  const EXAM_BUDGET = 20;
+  function rollExam(s, rng = Math.random) {
+    const tier = Math.max(1, s.worldRank || 1), want = Math.min(3, Math.ceil(tier / 2)), LAND = landOf(s), out = [];
+    LAND.forEach(loc => D.FISH.forEach(f => { if (f.locs.includes(loc) && LV[f.rarity] <= want) { const p = shareOf(s, loc, f); if (p >= 0.06) out.push({ loc, f, p }); } }));
+    const ok = out.filter(x => x.p * sizeShare(0.1) >= 1 / EXAM_BUDGET), cand = ok.length ? ok : out;   // 1日で届く魚だけ
+    const best = Math.max(...cand.map(x => LV[x.f.rarity])), c = pick(cand.filter(x => LV[x.f.rarity] === best), rng);   // そのうちで、いちばんレアな魚
+    let frac = 0.5; while (frac > 0.1 && 1 / (c.p * sizeShare(frac)) > EXAM_BUDGET) frac -= 0.05; frac = Math.max(0.1, frac);
+    return { rank: C.anglerRank(s).rank + 1, loc: c.loc, fish: c.f.id, minSize: Math.round(c.f.size[0] + (c.f.size[1] - c.f.size[0]) * frac), day: s.day,
+      need: Math.round(1 / (c.p * sizeShare(frac)) * 10) / 10, hint: { bait: (D.BAITS.find(b => b.id === bestBait(s, c.f)) || {}).name, time: D.TIMES.find(t => t.id === c.f.times[0]).name } };
+  }
+  const examWaiting = s => C.anglerRank(s).waiting && !s.exam;
+  function startExam(s, rng = Math.random) { if (!examWaiting(s)) return null; s.exam = rollExam(s, rng); s.examNote = null; return s.exam; }
+  const describeExam = e => `${byLoc(e.loc).name}で${fishOf(e).name}を${e.minSize}cm以上で1匹釣る（今日のうちに）`;
+
   // 今日の依頼がなければ出す（古いセーブ・初回起動・朝）
   function ensure(s, rng = Math.random) {
+    if (s.exam && s.exam.day !== s.day) { s.exam = null; s.examNote = '昇格試験は時間切れでした。経験値はそのままなので、もう一度受けられます'; }
     if (typeof s.bonusExp !== 'number') s.bonusExp = 0;
     if (!Array.isArray(s.quests) || s.questDay !== s.day || !s.quests.length) { s.quests = rollQuests(s, rng); s.questDay = s.day; return true; }
     return false;
@@ -102,11 +118,12 @@
 
   // 釣れたあとに呼ぶ。達成した依頼とランクアップを返す
   function onCatch(s, fish, size, loc) {
-    ensure(s); const done = [];
+    ensure(s); const done = []; let exam = null;
+    if (s.exam && fish.id === s.exam.fish && size >= s.exam.minSize && loc === s.exam.loc) { exam = s.exam; s.exam = null; s.worldRank = (s.worldRank || 1) + 1; s.examNote = null; }   // 合格
     s.quests.forEach(q => { if (q.done || !matches(q, fish, size, loc)) return; q.got++; if (q.got >= q.n) { q.done = true; s.coins += q.coins; s.bonusExp += q.exp; done.push(q); } });
-    return { done, rankUp: checkRank(s) };
+    return { done, exam, rankUp: checkRank(s) };
   }
 
-  root.GameQuest = { rollQuests, shareOf, rarityShare, sizeShare, BUDGET, ensure, checkRank, describe, onCatch, rankReq, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, RANK_REQ, COUNT };
+  root.GameQuest = { rollQuests, rollExam, startExam, examWaiting, describeExam, shareOf, rarityShare, sizeShare, BUDGET, ensure, checkRank, describe, onCatch, rankReq, grantRankRewards, nextUnlock, titles, REWARD_CLOTHES, RANK_REQ, COUNT };
   if (typeof module !== 'undefined') module.exports = root.GameQuest;
 })(typeof window !== 'undefined' ? window : globalThis);
