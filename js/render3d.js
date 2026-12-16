@@ -263,11 +263,9 @@
   function buildInterior(area) {
     const W = area.W, H = area.H, group = new THREE.Group(), th2 = area.theme;
     // 床
-    const wood = th2.floor === '#cfd6dd';
     const floorTex = canvasTex(256, 256, (x, w, h) => {
       x.fillStyle = th2.floor; x.fillRect(0, 0, w, h);
-      if (wood) { x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = 3; for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64, h); x.stroke(); x.beginPath(); x.moveTo(0, i * 64); x.lineTo(w, i * 64); x.stroke(); } }
-      else for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? 'rgba(120,70,30,0.08)' : 'rgba(255,255,255,0.08)'; x.fillRect(0, i * 32, w, 32); x.strokeStyle = 'rgba(90,50,20,0.25)'; x.beginPath(); x.moveTo(0, i * 32); x.lineTo(w, i * 32); x.stroke(); x.beginPath(); x.moveTo(((i * 97) % 256), i * 32); x.lineTo(((i * 97) % 256), i * 32 + 32); x.stroke(); }
+      for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? 'rgba(120,70,30,0.08)' : 'rgba(255,255,255,0.08)'; x.fillRect(0, i * 32, w, 32); x.strokeStyle = 'rgba(90,50,20,0.25)'; x.beginPath(); x.moveTo(0, i * 32); x.lineTo(w, i * 32); x.stroke(); x.beginPath(); x.moveTo(((i * 97) % 256), i * 32); x.lineTo(((i * 97) % 256), i * 32 + 32); x.stroke(); }
     });
     floorTex.repeat.set((W - 2) / 2, (H - 2) / 2);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W - 2, H - 2), toon(0xffffff, { map: floorTex })); floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, 0, H / 2); group.add(floor);
