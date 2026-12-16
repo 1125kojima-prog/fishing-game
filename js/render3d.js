@@ -197,7 +197,7 @@
     // 看板（屋根の手前、遠くからでも読める大きさ）
     const sw = Math.min(h.w - 1, o.signW || 7), sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, sw / 4), new THREE.MeshBasicMaterial({ map: canvasTex(320, 80, (x, w, hh) => {
       x.fillStyle = o.signC; x.beginPath(); x.roundRect ? x.roundRect(0, 0, w, hh, 20) : x.rect(0, 0, w, hh); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 6; x.stroke();
-      x.fillStyle = '#fff'; x.font = 'bold 50px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.label, w / 2, hh / 2 + 2); }) }));
+      x.fillStyle = '#fff'; x.font = 'bold 50px ' + GameFont.family; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.label, w / 2, hh / 2 + 2); }) }));
     sign.position.set(cx, hgt + sw / 8 + 0.2, front + 0.6); g.add(sign);
     group.add(g);
   }
@@ -285,7 +285,7 @@
     const C = (c) => new THREE.Color(c);
     const add = (m, x, y, z) => { m.position.set(x, y, z); group.add(m); return m; };
     const signText = (text, col, w = 2.2) => new THREE.Mesh(new THREE.PlaneGeometry(w, 0.5), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(256, 64, (x, ww, hh) => {
-      x.fillStyle = col; x.beginPath(); x.roundRect ? x.roundRect(4, 4, ww - 8, hh - 8, 26) : x.rect(4, 4, ww - 8, hh - 8); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, ww / 2, hh / 2 + 2); }) }));
+      x.fillStyle = col; x.beginPath(); x.roundRect ? x.roundRect(4, 4, ww - 8, hh - 8, 26) : x.rect(4, 4, ww - 8, hh - 8); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 34px ' + GameFont.family; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, ww / 2, hh / 2 + 2); }) }));
     area.props.forEach(p => {
       const cx = p.c + p.w / 2, cz = p.r + p.h / 2;
       switch (p.type) {
@@ -298,9 +298,9 @@
         case 'stairs': for (let i = 0; i < 4; i++) { const hh = 0.3 + i * 0.32; add(part(new THREE.BoxGeometry(p.w, hh, p.h / 4), 0xc98a4b), cx, hh / 2, p.r + p.h - (i + 0.5) * p.h / 4); }
           add(part(new THREE.BoxGeometry(0.06, 0.06, p.h), 0x8a5a2b), p.c + p.w - 0.05, 1.5, cz).rotation.x = 0.55; break;
         case 'board': { const tNo = canvasTex(256, 128, (x, w, h) => { x.fillStyle = '#c98a4b'; x.fillRect(0, 0, w, h); x.fillStyle = '#f6efe0'; x.fillRect(16, 14, 90, 100); x.fillStyle = '#fff'; x.fillRect(130, 20, 100, 80); });
-          const tAd = canvasTex(256, 128, (x, w, h) => { x.fillStyle = '#c98a4b'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff176'; x.fillRect(16, 14, 90, 100); x.fillStyle = '#e8727a'; x.font = 'bold 28px sans-serif'; x.fillText('NEW', 24, 70); x.fillStyle = '#fff'; x.fillRect(130, 20, 100, 80); });
+          const tAd = canvasTex(256, 128, (x, w, h) => { x.fillStyle = '#c98a4b'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff176'; x.fillRect(16, 14, 90, 100); x.fillStyle = '#e8727a'; x.font = 'bold 28px ' + GameFont.family; x.fillText('NEW', 24, 70); x.fillStyle = '#fff'; x.fillRect(130, 20, 100, 80); });
           const face = add(new THREE.Mesh(new THREE.PlaneGeometry(p.w * 0.9, 1.0), new THREE.MeshBasicMaterial({ map: tNo })), cx, 1.45, 1.02);
-          const ec = canvasTex(64, 64, (x) => { x.fillStyle = '#ff3b3b'; x.font = 'bold 60px sans-serif'; x.textAlign = 'center'; x.fillText('!', 32, 54); });
+          const ec = canvasTex(64, 64, (x) => { x.fillStyle = '#ff3b3b'; x.font = 'bold 60px ' + GameFont.family; x.textAlign = 'center'; x.fillText('!', 32, 54); });
           const mark = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: ec })), cx, 2.3, 1.2); mark.scale.set(0.6, 0.6, 1);
           board = { face, texNo: tNo, texAd: tAd, mark, baseY: 2.3 }; const s = signText('けいじばん', '#c98a4b', 1.6); s.position.set(cx, 2.2, 1.03); group.add(s); break; }
         case 'sofa': add(part(new THREE.BoxGeometry(p.w, 0.4, 0.8), 0x5cc97a), cx, 0.2, cz); add(part(new THREE.BoxGeometry(p.w, 0.6, 0.25), 0x4ab36a), cx, 0.55, cz + 0.35);
@@ -564,9 +564,9 @@
       [-0.38, 0.38].forEach(x => { const p = part(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), 0x8a5a2b); p.position.set(x, 0.65, 0); g.add(p); });
       const mkTex = ad => { const c = document.createElement('canvas'); c.width = 256; c.height = 160; const x = c.getContext('2d');
         x.fillStyle = '#c98a4b'; x.fillRect(0, 0, 256, 160); x.fillStyle = ad ? '#fff176' : '#f6efe0'; x.fillRect(14, 16, 100, 128); x.fillStyle = '#fff'; x.fillRect(132, 16, 110, 128);
-        x.fillStyle = '#7a5a2b'; x.font = 'bold 20px sans-serif'; x.fillText(ad ? '大会!' : '', 22, 70); return new THREE.CanvasTexture(c); };
+        x.fillStyle = '#7a5a2b'; x.font = 'bold 20px ' + GameFont.family; x.fillText(ad ? '大会!' : '', 22, 70); return new THREE.CanvasTexture(c); };
       const texNo = mkTex(false), texAd = mkTex(true), face = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.08), new THREE.MeshBasicMaterial({ map: texNo })); face.position.set(0, 1.1, 0); g.add(face);
-      const ec = document.createElement('canvas'); ec.width = ec.height = 64; const ex = ec.getContext('2d'); ex.fillStyle = '#ff3b3b'; ex.font = 'bold 60px sans-serif'; ex.textAlign = 'center'; ex.fillText('!', 32, 54);
+      const ec = document.createElement('canvas'); ec.width = ec.height = 64; const ex = ec.getContext('2d'); ex.fillStyle = '#ff3b3b'; ex.font = 'bold 60px ' + GameFont.family; ex.textAlign = 'center'; ex.fillText('!', 32, 54);
       const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(ec) })); mark.scale.set(0.7, 0.7, 1); mark.position.set(0, 2.0, 0); g.add(mark);
       group.add(g); board = { face, texNo, texAd, mark, baseY: 2.0 };
     }

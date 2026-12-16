@@ -1,5 +1,10 @@
 /* 最低限のレイアウトのみ。世界観（アニメ調）のデザインは design ブランチで上書きする。 */
-html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; font-family: sans-serif;
+/* 明朝体（しっぽり明朝 B1・SIL OFL。assets/fonts/ はゲームで使う文字だけ。文字を増やしたら tools/subset-font.py） */
+@font-face { font-family: 'GameMincho'; src: url('../assets/fonts/mincho-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'GameMincho'; src: url('../assets/fonts/mincho-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+:root { --font: "GameMincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif; }
+button, input, select, textarea { font-family: inherit; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; font-family: var(--font);
   touch-action: none; user-select: none; -webkit-user-select: none; }
 #world { position: fixed; inset: 0; width: 100%; height: 100%; }
 #minimap { position: fixed; left: 8px; top: 8px; width: 132px; height: 92px; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 2px 6px #0007; cursor: pointer; }
@@ -96,10 +101,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; fon
 :root {
   --cream: #fff8e8; --cream2: #fdf0d2; --gold: #e3b45a; --gold-d: #b9853a; --ink: #4a3423;
   --sky: #47a8e8; --coral: #ff7a6b; --leaf: #5cc97a; --violet: #8a6bd0;
-  --round: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
 }
-html, body { font-family: var(--round); }
-button { font-family: var(--round); cursor: pointer; transition: transform .08s ease, filter .15s; }
+html, body { font-family: var(--font); }   /* 文字は明朝体（上の --font） */
+button { font-family: var(--font); cursor: pointer; transition: transform .08s ease, filter .15s; }
 button:active { transform: scale(.95); }
 button:hover { filter: brightness(1.06); }
 

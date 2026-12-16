@@ -1,7 +1,8 @@
 // ゲームの進行とループ。ロジックは GameCore / GameWorld / GameFishing / GameTournament / GamePlayer / GameFlow、
 // 画面（UI）は js/ui/*.js（GameUI.hud / input / sale / bulletin / map / menu）。
 // app: main と各 UI モジュールが共有するオブジェクト（game・state・save と各モジュールの関数）
-(function () {
+// 明朝体の読み込みを待ってから始める（3Dの看板などをキャンバスに明朝体で描くため）
+GameFont.ready(function () {
   'use strict';
   const C = GameCore, Wd = GameWorld, F = GameFishing, R = GameRender, Tn = GameTournament, Pl = GamePlayer, Fl = GameFlow, R3 = window.GameRender3D;
   const { $, Sfx } = GameUI.common;
@@ -218,4 +219,4 @@
   app.say('スティックで移動して、水辺でなげよう！ 左上の地図からエリアへワープできる', 7);
   requestAnimationFrame(frame);
   window.__game = { game, state: () => state, app, switchArea, startShowoff: (...a) => app.startShowoff(...a), finishEvent: () => finishEvent(), startEvent: () => startEvent() };
-})();
+});

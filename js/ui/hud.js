@@ -40,7 +40,7 @@
       if (red > 0.02) arc(1 - red * 0.5, 1, '#ff3b3b', 26);
       const nx = cx + Math.cos(a(T0)) * rad, ny = cy + Math.sin(a(T0)) * rad;
       g.fillStyle = '#fff'; g.strokeStyle = '#333'; g.lineWidth = 3; g.beginPath(); g.arc(nx, ny, 9, 0, 7); g.fill(); g.stroke();
-      g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.6)';
+      g.font = 'bold 15px ' + GameFont.family; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.6)';
       [['たるむ', 30, '#9cc3ff'], ['巻きすぎ', 310, '#ff9c9c']].forEach(([t, x, c]) => { g.strokeText(t, x, 195); g.fillStyle = c; g.fillText(t, x, 195); });
     }
 
