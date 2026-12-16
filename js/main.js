@@ -55,7 +55,7 @@ GameFont.ready(function () {
   }
 
   const nearestBoat = () => game.big ? null : game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
-  // バイク（500コインで購入。どのエリアでも使える。ホテル前の駐輪場に止まっている）
+  // バイク（駐輪場の自販機で500コイン。どのエリアでも使える。ホテル前の駐輪場に止まっている）
   const bikeSpot = () => game.bikePark[game.area.id] || game.area.bike;
   const nearBike = () => { const b = bikeSpot(); return !!b && state.ownedBike && !game.boat && !game.big && Math.hypot(b.x - game.x, b.y - game.y) < T * 2.4; };
   function toggleBike() {
@@ -88,6 +88,7 @@ GameFont.ready(function () {
     } else if (s.act === 'bed') {
       if (state.cooler.length) app.openSale(() => sleepAndBanner(true)); else sleepAndBanner(true);
     } else if (s.act === 'closet') app.openBag('wear');
+    else if (s.act === 'vending') app.openVending();
   }
   $('btn-interact').onclick = interact;
   function toggleBoat() {
@@ -172,7 +173,7 @@ GameFont.ready(function () {
 
   // ---------- UI モジュールをつなぐ ----------
   Object.assign(app, { switchArea, pressAction, aimDir, nearestBoat, nearBike, nearSpot, toggleBoat, baseAreaId });
-  ['hud', 'input', 'sale', 'bulletin', 'map', 'menu'].forEach(k => Object.assign(app, GameUI[k](app)));
+  ['hud', 'input', 'sale', 'bulletin', 'map', 'menu', 'vending'].forEach(k => Object.assign(app, GameUI[k](app)));
   { const h = Wd.areas.sand.home; switchArea('sand', h.x, h.y); game.face = { x: 0, y: -1 }; } // 砂浜のホテル前から始まる
 
   // ---------- ループ ----------

@@ -13,7 +13,7 @@
       if (k === ' ' || k === 'enter') { if (!app.paused()) app.pressAction(); }
       if (k === 'b') app.toggleBoat();
       if (k === 'm') app.toggleMap();
-      if (k === 'escape') ['bag-overlay', 'menu', 'map-overlay', 'bulletin-overlay'].forEach(id => { $(id).hidden = true; });
+      if (k === 'escape') ['bag-overlay', 'menu', 'map-overlay', 'bulletin-overlay', 'vend-overlay'].forEach(id => { $(id).hidden = true; });
     });
     addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 

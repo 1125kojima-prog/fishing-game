@@ -1,5 +1,5 @@
 // エリア（別マップ）と移動判定。DOM非依存。
-// タイル: '.'草地 '#'木 'r'川 'p'池 's'海 'o'沖 'w'浅い南国の海 'm'深い南国の海 'a'砂 'd'桟橋 'h'ホテル 'b'掲示板
+// タイル: '.'草地 '#'木 'r'川 'p'池 's'海 'o'沖 'w'浅い南国の海 'm'深い南国の海 'a'砂 'd'桟橋 'h'ホテル 'b'掲示板 'v'自販機
 (function (root) {
   const T = 32, WATER = 'rpsowmkxyf';   // k=北の湖 x=磯の海 y=港の海
 
@@ -191,7 +191,10 @@
     // バイクはまん中の区画に、前輪をホテル側に向けて止まっている。駐輪場の中で降りると近い区画にきちんと止まる
     A.parking = { c: c + 1, r: r + 10, w: 4, h: 3, slots: [1, 2, 3].map(i => ({ x: (c + 1 + i * 4 / 3 - 2 / 3) * T, y: (r + 11.35) * T, yaw: Math.PI })) };
     A.bike = A.parking.slots[1];
-    A.spots = [{ act: 'door', to: 'hotel_in', label: 'ホテルに入る', x: A.hotelDoor.x, y: A.hotelDoor.y }, { act: 'door', to: 'shop_in', label: '釣具屋に入る', x: A.shopDoor.x, y: A.shopDoor.y }];
+    // 駐輪場の左にバイクの自販機（ここでバイクを買う）。正面（南）に立つと「じはんき」ボタン
+    A.set(c, r + 10, 'v'); A.vending = { c, r: r + 10 };
+    A.spots = [{ act: 'door', to: 'hotel_in', label: 'ホテルに入る', x: A.hotelDoor.x, y: A.hotelDoor.y }, { act: 'door', to: 'shop_in', label: '釣具屋に入る', x: A.shopDoor.x, y: A.shopDoor.y },
+      { act: 'vending', label: 'じはんき（バイク）', x: (c + 0.5) * T, y: (r + 11.3) * T }];
   });
   // ---- 建物の中（どのエリアのホテル・釣具屋も同じ間取り。出口から元のエリアへ戻る）----
   // F=床 W=壁 X=家具など（通れない）。props は3D描画用の家具、spots は話しかけ・出入りできる場所
@@ -229,7 +232,7 @@
   shopIn.prop('rodrack', 1, 1, 5, 1); shopIn.prop('lurewall', 6, 1, 4, 1); shopIn.prop('fridge', 1, 4, 1, 3);
   shopIn.prop('counter', 11, 3, 3, 1); shopIn.prop('register', 12, 3, 1, 1, { walk: true }); shopIn.prop('clerk', 12, 2, 1, 1, { walk: true, color: 0x4aa3df, name: '店長' });
   shopIn.prop('table', 5, 5, 2, 1); shopIn.prop('table', 8, 5, 2, 1); shopIn.prop('mannequin', 12, 7, 1, 1, { color: 0xff8a5c }); shopIn.prop('mannequin', 13, 7, 1, 1, { color: 0x5cc97a });
-  shopIn.prop('clothrack', 11, 9, 3, 1); shopIn.prop('bikestand', 1, 8, 2, 2); shopIn.prop('window', 4, 0, 1, 1, { walk: true }); shopIn.prop('window', 11, 0, 2, 1, { walk: true });
+  shopIn.prop('clothrack', 11, 9, 3, 1); shopIn.prop('window', 4, 0, 1, 1, { walk: true }); shopIn.prop('window', 11, 0, 2, 1, { walk: true });
   // 出口のドアと、ドア→レジのカーペット
   shopIn.prop('door', 6.7, 10, 1.6, 1, { walk: true, label: 'でぐち' });
   shopIn.prop('carpet', 7, 4, 1, 6, { walk: true, color: 0x1f5a3a }); shopIn.prop('carpet', 8, 4, 5, 1, { walk: true, color: 0x1f5a3a });

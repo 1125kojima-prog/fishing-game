@@ -398,6 +398,27 @@
     const board = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, 0.04), new THREE.MeshBasicMaterial({ map: st })); board.position.set(0, 2.05, 0.03); sign.add(board);
     group.add(sign);
   }
+  // バイクの自販機（駐輪場の左。正面＝南を向く）: 赤い箱に、光る看板・バイクの見本の窓・ボタン・取り出し口
+  function buildVending(group, v) {
+    const g = new THREE.Group(); g.position.set(v.c + 0.5, 0, v.r + 0.55);
+    const body = part(new THREE.BoxGeometry(0.95, 1.85, 0.72), 0xd9473f); body.position.y = 0.925; g.add(body);
+    const top = part(new THREE.BoxGeometry(1.0, 0.08, 0.78), 0xb83a33); top.position.y = 1.89; g.add(top);
+    const face = canvasTex(192, 352, (x, w, h) => {
+      x.fillStyle = '#d9473f'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#fff8dc'; x.fillRect(12, 12, w - 24, 52); x.fillStyle = '#d9473f'; x.font = 'bold 34px ' + GameFont.family; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('バイク', w / 2, 40);
+      const gr = x.createLinearGradient(0, 76, 0, 212); gr.addColorStop(0, '#d8f0ff'); gr.addColorStop(1, '#8cc8e8'); x.fillStyle = gr; x.fillRect(16, 76, w - 32, 136);
+      x.strokeStyle = '#2a2433'; x.lineWidth = 5; x.fillStyle = '#3a3a52';   // 見本のバイク
+      [[56, 178], [136, 178]].forEach(([cx, cy]) => { x.beginPath(); x.arc(cx, cy, 20, 0, 7); x.fill(); x.stroke(); });
+      x.strokeStyle = '#e8727a'; x.lineWidth = 9; x.beginPath(); x.moveTo(56, 178); x.lineTo(80, 146); x.lineTo(116, 146); x.lineTo(136, 178); x.stroke();
+      x.fillStyle = '#f2b84b'; x.beginPath(); x.ellipse(98, 138, 20, 10, 0, 0, 7); x.fill();
+      x.fillStyle = '#fff'; x.font = 'bold 22px ' + GameFont.family; x.fillText('500コイン', w / 2, 236);
+      x.fillStyle = '#ffe14a'; x.beginPath(); x.arc(w / 2, 266, 12, 0, 7); x.fill(); x.fillStyle = '#2a2433'; x.fillRect(150, 252, 8, 28);   // ボタン・投入口
+      x.fillStyle = '#2a2433'; x.fillRect(24, 296, w - 48, 40); x.fillStyle = '#555'; x.fillRect(30, 302, w - 60, 10);   // 取り出し口
+    });
+    face.wrapS = face.wrapT = THREE.ClampToEdgeWrapping;
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.6), new THREE.MeshBasicMaterial({ map: face })); panel.position.set(0, 0.95, 0.365); g.add(panel);
+    group.add(g);
+  }
   // ===== 地形 =====
   // ===== エリアの小物（木の置きかえ・景観の目印・足元の散らし物）=====
   function buildProps(group, area, atm, swaps) {
@@ -591,6 +612,7 @@
     if (area.hotel) buildHouse(group, area.hotel, { floors: 3, wall: '#fff3d6', baseC: 0xc98a4b, roof: 0xe8727a, awning: '#e8727a', signC: '#e8727a', label: 'HOTEL', planter: true, awningW: 4.2, signW: 8 });
     if (area.shop) buildHouse(group, area.shop, { floors: 1, wall: '#e6f4ff', baseC: 0x5a6a7a, roof: 0x4aa3df, awning: '#4aa3df', signC: '#2f7fd0', label: '釣具', awningW: 3.6, signW: 6 });
     if (area.parking) buildParking(group, area.parking);
+    if (area.vending) buildVending(group, area.vending);
     if (area.bulletin) {
       const b = area.bulletin, g = new THREE.Group(); g.position.set(b.c + 0.5, 0, b.r + 0.5); g.scale.setScalar(1.5);
       [-0.38, 0.38].forEach(x => { const p = part(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), 0x8a5a2b); p.position.set(x, 0.65, 0); g.add(p); });

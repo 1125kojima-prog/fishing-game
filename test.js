@@ -213,7 +213,14 @@ for (const id of W.order) { const A = W.areas[id];
   const P = A.parking, H = A.hotel; assert(P && P.slots.length === 3 && P.r >= H.r + H.h && P.r <= H.r + H.h + 2, id + ' 駐輪場はホテル前');
   for (let y = P.r; y < P.r + P.h; y++) for (let x = P.c; x < P.c + P.w; x++) assert(A.canStand(x * 32 + 16, y * 32 + 16, 'foot'), id + ' 駐輪場は歩ける');
   assert(P.slots.includes(A.bike) && A.bike.x > P.c * 32 && A.bike.x < (P.c + P.w) * 32, id + ' バイクは駐輪場');
-  assert(A.hotelDoor.x / 32 > P.c + P.w + 1, id + ' ドアの前はふさがない'); }
+  assert(A.hotelDoor.x / 32 > P.c + P.w + 1, id + ' ドアの前はふさがない');
+  // バイクの自販機: 駐輪場の横にあり（通れない）、その前に立てて「じはんき」ボタンが出る
+  const V = A.vending, vs = A.spots.find(s => s.act === 'vending');
+  assert(V && A.tileAt(V.c, V.r) === 'v' && !A.canStand((V.c + 0.5) * 32, (V.r + 0.5) * 32, 'foot') && Math.abs(V.c - P.c) <= 1, id + ' 自販機は駐輪場の横');
+  assert(vs && A.canStand(vs.x, vs.y, 'foot'), id + ' 自販機の前に立てる'); }
+
+// 釣具屋の中にはもうバイクを置かない（自販機で買う）
+assert(!W.areas.shop_in.props.some(p => p.type === 'bikestand'), '釣具屋にバイクなし');
 
 // ---- 釣り人ランク: 最初は1、釣るほど上がり、60で止まる ----
 { const st = C.newState(), r0 = C.anglerRank(st); assert(r0.rank === 1 && r0.cur === 0 && r0.next > 0, 'ランク1から');

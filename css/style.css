@@ -376,3 +376,12 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .sell-sub { padding: 8px 14px; font-size: 14px; border-radius: 22px; border: 2px solid var(--gold); background: #fff8e8; color: var(--ink); font-weight: bold; }
 .sell-sub.on { background: linear-gradient(#ffcf7a, #f2a94a); color: #fff; border-color: #fff; box-shadow: 0 0 0 2px var(--gold); }
 #sell-stage.fast .sell-card { transition-duration: .18s; }
+/* 駐輪場の自販機 */
+#vend-panel { width: min(520px, 92vw); }
+.vend-card { display: flex; gap: 16px; align-items: center; background: #fff; border: 2px solid var(--gold); border-radius: 14px; padding: 12px 16px; }
+.vend-art { flex: none; background: linear-gradient(#d8f0ff, #a8d8f0); border-radius: 10px; padding: 6px; }
+.vend-text b { font-size: 20px; } .vend-text p { margin: 4px 0 6px; font-size: 13px; line-height: 1.6; }
+.vend-price { font-size: 18px; font-weight: bold; color: #d9534f; } .vend-price small { color: #777; font-weight: normal; font-size: 12px; }
+#btn-vend-buy { display: block; margin: 12px auto 0; padding: 10px 40px; font-size: 18px; border-radius: 22px; border: 0; background: #ff8a5c; color: #fff; font-weight: bold; }
+#btn-vend-buy:disabled { background: #c9c2b4; }
+@media (max-width: 480px) { .vend-card { flex-direction: column; text-align: center; } }
