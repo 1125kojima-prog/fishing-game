@@ -72,6 +72,7 @@
 - 見た目担当（design ブランチ）にお願い: ①港の防波堤の南端の **船の売主と船のモデル**（位置は `Wd.areas.harbor.boatSale.seller / .boat` の x・y・yaw）。いまは当たり判定と「話しかける」ボタンだけで、3D の姿はない。②あわせるボタン `#btn-strike`（css/style.css の末尾に最小のスタイルを足してある）と、竿を振りあげるモーション（#7）。
 - 持ち主の依頼で `js/render3d.js` の魚影を変えた: 魚種ごとのシルエット（`fishart.js` の silhouette）・濃さ・大物の背びれ。数値は render3d.js の `SHADOW`。アタリ中は仕掛けへ寄ってくる影も出る。design と合流するときはここがぶつかるかもしれない。
 - 見た目担当にお願い（#19 時合い）: 鳥が群れて飛ぶ様子と水面のしぶきを `js/render3d.js` に。場所は `state.jiai`（{ area, x, y, until }、x・y はピクセル）。効く範囲は `C.JIAI.radius` タイル。いまはミニマップと地図の印（js/ui/map.js）と知らせだけ。
+- 泳ぐ魚影（#33）: 位置と魚種は `js/shoal.js`（`game.shoal`）が持つようにした。`render3d.js` の魚影の描画は `game.shoal[i]`（x・z はタイル、rot、fish、size、wet）を描くだけに変えてある（動きの計算は消した）。design 側で魚影まわりを触っているなら、ここの差分に注意。数字は `C.SHOAL`。
 - エリアの主（#20）: データは `js/data.js` の `NUSHI`（出る確率・値段の倍率・7匹の条件）。主の魚は、もとの魚の id と絵のまま名前・大きさ・値段だけ変えたもの（`C.nushiFish`）。条件の「釣り座」は場所（例: 砂浜の近く `sand` と遠投 `sandfar`）で見ている。主の専用の絵・3Dはまだない。
 - 性別: `state.gender`（'m' | 'f'、はじめは 'm'）。クローゼット（バッグの「服」タブ）でいつでも変えられる。女性の見た目は `js/render3d.js` の buildPlayer に長い後ろ髪を足しただけの**仮モデル**。持ち主が男女のアバターを用意するので、見た目担当はそれに差し替える（作り直しの合図は `P.key` に gender が入っている）。
 - 北の湖のカヤック: 10万コイン（`C.KAYAK_PRICE`、`state.ownedKayak`）。南の桟橋の先の横に置いてあり（`boatSpots` の `kayak: true`）、桟橋の上の売主から買う。買うと、小型ボートと同じように「のる」でいつでも乗れる（湖は `boatWater: 'k'`）。カヤックの 3D は Blender の `boat_kayak`。売主は仮（`area.kayakSale.seller` の npc）で、見た目担当が作り直す。

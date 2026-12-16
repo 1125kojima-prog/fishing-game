@@ -4,7 +4,7 @@
 // 明朝体の読み込みを待ってから始める（3Dの看板などをキャンバスに明朝体で描くため）
 GameFont.ready(function () {
   'use strict';
-  const C = GameCore, Wd = GameWorld, F = GameFishing, R = GameRender, Tn = GameTournament, Pl = GamePlayer, Fl = GameFlow, Q = GameQuest, R3 = window.GameRender3D;
+  const C = GameCore, Wd = GameWorld, F = GameFishing, R = GameRender, Tn = GameTournament, Pl = GamePlayer, Fl = GameFlow, Q = GameQuest, Sh = GameShoal, R3 = window.GameRender3D;
   const { $, Sfx } = GameUI.common;
   const T = Wd.T, KEY = 'fishing-collection-v3';
   let use3d = false; // 3D描画が使えるか（使えなければ2D描画に切り替わる）
@@ -28,7 +28,7 @@ GameFont.ready(function () {
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
   const game = { area: Wd.areas.sand, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [], riding: false, bikePark: {}, outside: null,
-    fs: F.create(), castDir: { x: 0, y: 1 }, aim: null };
+    fs: F.create(), castDir: { x: 0, y: 1 }, aim: null, shoal: Sh.create() };
   const boatsOf = a => game.boatsByArea[a.id] || (game.boatsByArea[a.id] = a.createBoats());
   const DPR = Math.min(Math.max(devicePixelRatio || 1, 2), 3);   // 地図は高解像度で描く（画面が低解像度でも縮小してなめらかに）
 
@@ -231,6 +231,9 @@ GameFont.ready(function () {
     const jWas = state.jiai, jt = C.jiaiTick(state, dt);
     if (jt === 'start' && !game.area.interior && !game.big) { const p = jiaiSpot(); if (p) { C.startJiai(state, game.area.id, p.x, p.y); app.say('🐦 鳥が集まって魚がはねている！ 急いで投げよう（地図に印）', 6); } }
     else if (jt === 'end' && jWas.area === game.area.id) app.say('鳥がちっていった…', 3);
+    // 泳ぐ魚影（#33）: 動きは釣りの側で決める。仕掛けが見えている魚影の近くにあれば、その影が食いつきやすい
+    if (!game.area.interior) Sh.update(game.shoal, state, game.x / T, game.y / T, dt, (x, z) => game.area.isWaterPx(x * T, z * T));
+    { const d = F.lureDist(game.fs); game.fs.shoal = game.fs.phase === 'retrieve' && !game.boat && !game.area.interior ? Sh.near(game.shoal, game.x / T + game.castDir.x * d, game.y / T + game.castDir.y * d) : null; }
     { const d = F.lureDist(game.fs); game.fs.jiai = game.fs.phase === 'retrieve' && C.inJiai(state, game.area.id, game.x + game.castDir.x * d * T, game.y + game.castDir.y * d * T, T); }
     if (state.event) { Tn.tickBots(state.event, state.clock); if (state.clock >= state.event.end) finishEvent(); }
     const nt = Fl.night(flow, state, game.showoff ? 'showoff' : game.fs.phase === 'idle' ? null : game.fs.phase, dt);
