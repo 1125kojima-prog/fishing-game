@@ -1,7 +1,7 @@
 // 画面制御・入力・ゲームループ。ロジックは GameCore / GameWorld / GameFishing / GameTournament。
 (function () {
   'use strict';
-  const D = GameData, C = GameCore, Wd = GameWorld, F = GameFishing, R = GameRender, Tn = GameTournament, R3 = window.GameRender3D;
+  const D = GameData, C = GameCore, Wd = GameWorld, F = GameFishing, R = GameRender, Tn = GameTournament, Pl = GamePlayer, Fl = GameFlow, R3 = window.GameRender3D;
   let use3d = false; // 3D描画が使えるか（使えなければ2D描画に切り替わる）
   const T = Wd.T, KEY = 'fishing-collection-v3';
   const Sfx = window.GameSfx || new Proxy({}, { get: () => () => {} });
@@ -13,13 +13,16 @@
   const names = (ids, list) => ids.map(i => C.byId(list, i).name).join('・');
 
   let state = load();
+  const flow = Fl.create();
   function load() {
     try { const s = Object.assign(C.newState(), JSON.parse(localStorage.getItem(KEY)) || {}); if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
       ['nohat', 'cap', 'vest', 'jeans', 'boots'].forEach(id => { if (!s.ownedClothes.includes(id)) s.ownedClothes.push(id); });
       if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; return s; }
     catch (e) { return C.newState(); }
   }
-  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境（プライベートモード等）でも遊べるように */ } };
+  // 閉じる・別アプリに切り替えるときにも保存（スマホはタブが突然終了することがある）
+  addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
   const game = { area: Wd.areas.sand, x: 0, y: 0, face: { x: 0, y: 1 }, boat: null, big: false, boatsByArea: {}, boats: [], riding: false, bikePark: {}, outside: null,
     fs: F.create(), castDir: { x: 0, y: 1 }, aim: null };
@@ -29,7 +32,7 @@
   { const mc = $('minimap'); mc.width *= DPR; mc.height *= DPR; }   // 表示サイズは CSS（スマホでは小さく）
   function switchArea(id, x, y) {
     const a = Wd.areas[id]; game.area = a; game.boats = boatsOf(a); game.boat = null; game.big = false; game.riding = false; game.x = x; game.y = y;
-    game.fs.phase = 'idle'; game.fs.result = null; game.moving = false; mini.base = null;
+    game.fs.phase = 'idle'; game.fs.result = null; Pl.halt(game); mini.base = null;
     renderHud();
   }
   { const h = Wd.areas.sand.home; switchArea('sand', h.x, h.y); game.face = { x: 0, y: -1 }; } // 砂浜のホテル前から始まる
@@ -121,8 +124,7 @@
 
   const nearestBoat = () => game.big ? null : game.boats.find(b => Math.hypot(b.x - game.x, b.y - game.y) < T * 1.8) || null;
   // ---------- バイク（500コインで購入。どのエリアでも使える。ホテルの横に止まっている）----------
-  const BIKE_SPEED = 2.3;
-  const bikeSpot = () => game.bikePark[game.area.id] || game.area.bike;
+    const bikeSpot = () => game.bikePark[game.area.id] || game.area.bike;
   const nearBike = () => { const b = bikeSpot(); return !!b && state.ownedBike && !game.boat && !game.big && Math.hypot(b.x - game.x, b.y - game.y) < T * 2.4; };
   function toggleBike() {
     if (paused() || game.fs.phase !== 'idle') return;
@@ -163,21 +165,19 @@
     }
   }
 
+  // スティック入力 → ワールドの向き。実際の移動と歩きモーションは GamePlayer.step()
   function move(dt) {
-    game.moving = false;
-    const s = moveInput(), len = Math.hypot(s.x, s.y); if (len < 0.12) return;
-    let nx = s.x / len, ny = s.y / len;
-    if (use3d) { // 3D: スティックの「上」＝カメラの奥方向（カメラは自動では回らない）
-      const f = R3.camForward(); nx = f.x * -s.y + -f.y * s.x; ny = f.y * -s.y + f.x * s.x;
-      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+    const s = moveInput(), len = Math.hypot(s.x, s.y);
+    let dir = null;
+    if (len >= 0.12) {
+      let nx = s.x / len, ny = s.y / len;
+      if (use3d) { // 3D: スティックの「上」＝カメラの奥方向（カメラは自動では回らない）
+        const f = R3.camForward(); nx = f.x * -s.y + -f.y * s.x; ny = f.y * -s.y + f.x * s.x;
+        const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+      }
+      dir = { x: nx, y: ny };
     }
-    const sp = (game.boat ? 95 : 125) * (game.riding ? BIKE_SPEED : 1) * Math.min(1, len) * dt, mode = game.boat ? 'boat' : 'foot';
-    game.face = { x: nx, y: ny };
-    if (game.big) return; // 大型ボートの上では向きだけ変えられる
-    game.moving = true;
-    if (game.area.canStand(game.x + nx * sp, game.y, mode)) game.x += nx * sp;
-    if (game.area.canStand(game.x, game.y + ny * sp, mode)) game.y += ny * sp;
-    if (game.boat) { game.boat.x = game.x; game.boat.y = game.y; }
+    Pl.step(game, dir, len, dt);
   }
 
   function finishFishing() {
@@ -215,11 +215,13 @@
     const bed = Wd.areas.room.spots.find(s => s.act === 'bed'); switchArea('room', bed.x, bed.y + T * 0.6); game.face = { x: 0, y: -1 };
   }
   function goToHotel() {
-    goToRoom();
+    endShowoff(); goToRoom();
     if (state.cooler.length) openSale(sleepAndBanner); else sleepAndBanner();
   }
   function sleepAndBanner(byBed) {
-    C.sleep(state);
+    // 大会の途中で眠ったら、その日の大会はそこで終了（ボットは終了時刻まで釣った扱い）。翌日に持ち越さない
+    if (state.event) { Tn.tickBots(state.event, state.event.end); finishEvent(); }
+    C.sleep(state); Fl.reset(flow);
     let extra = '';
     if (state.entry && state.entry.day <= state.day) {
       if (state.entry.day === state.day) { startEvent(); extra = `\n\n釣り大会が始まります！（${Wd.areas[state.event.area].name} / ${Tn.KIND_NAME[state.event.kind]}）`; }
@@ -572,7 +574,7 @@
     $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';
     $('meters').hidden = fs.phase !== 'fight'; $('arch').hidden = fs.phase !== 'fight';
     if (fs.phase === 'fight') { drawArch(fs.tension); $('bar-dist').style.width = Math.max(0, 100 - (fs.fishDist / fs.maxDist) * 100) + '%'; }
-    if (fishing) say(fs.msg, 1); else if (msgTimer <= 0) $('message').textContent = '';
+    if (fishing) say(fs.msg + (C.isNight(state) ? '　🌙 夜：終わったらホテルへ' : ''), 1); else if (msgTimer <= 0) $('message').textContent = '';
     game.aim = null;
     if (!fishing) { const tg = game.area.findCastTarget(game.x, game.y, aimDir(), 3 + C.rodOf(state).power, game.big); if (tg) game.aim = tg; }
   }
@@ -616,11 +618,14 @@
     if (game.fs.phase === 'idle') game.reelV = 0;
     const ev = C.tick(state, dt); if (ev.slotChanged) { save(); if (state.ad) say('ホテルの掲示板に新しい広告が出た！', 5); }
     if (state.event) { Tn.tickBots(state.event, state.clock); if (state.clock >= state.event.end) finishEvent(); }
-    if (C.isNight(state)) { game.moving = false; goToHotel(); game.moving = false; return; }
-    if (game.showoff) { game.showoff.t += dt; if (game.showoff.t > 4.5) endShowoff(); game.moving = false; }
-    else if (game.fs.phase === 'idle') move(dt);
-    else {
-      game.moving = false; // 釣り中は歩きモーションを止める
+    const nt = Fl.night(flow, state, game.showoff ? 'showoff' : game.fs.phase === 'idle' ? null : game.fs.phase, dt);
+    if (nt === 'warn' && !game.area.interior) say('もうすぐ夜（19:00）。夜になるとホテルに戻るよ', 5);
+    else if (nt === 'grace') say(game.fs.phase === 'fight' ? '夜になった！ この魚を釣り上げたらホテルに戻ろう' : '夜になった！ ラインを巻き終えたらホテルに戻ろう', 5);
+    else if (nt === 'home') { const was = game.fs.phase; goToHotel(); if (was === 'retrieve') say('夜になったのでラインを巻き上げて戻った', 4); return; }
+    if (Fl.autosave(flow, dt)) save();
+    move(dt); // 釣り中・見せびらかし中は動かない（GamePlayer が歩きモーションも止める）
+    if (game.showoff) { game.showoff.t += dt; if (game.showoff.t > 4.5) endShowoff(); }
+    else if (game.fs.phase !== 'idle') {
       const v = reelSpeed(dt); game.reelV = v; F.update(game.fs, state, v, dt);
       if (game.fs.phase === 'fight' && sfxPhase === 'retrieve') Sfx.hit();
       game.reelAcc = (game.reelAcc || 0) + v * dt * 6; if (game.reelAcc > 1) { game.reelAcc = 0; Sfx.reel(v); }

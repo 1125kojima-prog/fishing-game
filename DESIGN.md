@@ -30,7 +30,7 @@ Three.js（`js/vendor/three.min.js`）。座標: 1タイル(32px)=3Dの1ユニ�
 | 地形（タイル→メッシュ。岸に段差）・水 | `buildTerrain()`。色はエリアの `theme`（`js/world.js`）で指定: `grass`/`r`/`p`/`s`/`o`/`w`/`m`/`a`/`d`/`tree`（`round`/`palm`/`jungle`） |
 | 木（インスタンス描画） | `buildTerrain()` 内 |
 | ホテル・掲示板・ワープ水晶 | `buildTerrain()` 内（掲示板は広告中に光って「!」） |
-| **プレイヤー**（トゥーン＋輪郭線） | `buildPlayer()`：帽子・髪・クーラーボックス・歩きモーション。**竿・リール**（`P.rod` `P.spin`）もここ |
+| **プレイヤー**（トゥーン＋輪郭線） | 歩きモーションは `game.moving` を見るだけでよい（`js/player.js` が毎フレーム更新。釣り中・見せびらかし中・大型ボートでは必ず false）。乗り物は `GamePlayer.mount(game)`、行動は `GamePlayer.activity(game)` でも取れる。`buildPlayer()`：帽子・髪・クーラーボックス・歩きモーション。**竿・リール**（`P.rod` `P.spin`）もここ |
 | 小型/大型ボート | `buildSmallBoat()` / `buildBigBoat()` |
 | ルアー・ライン・水しぶき・魚影・狙いマーク | `buildFx()` と `R3.render()` |
 | 空・光（時刻・天気）、雨 | `sky()`、`KEYS`（時刻ごとの空色・光） |

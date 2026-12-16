@@ -127,6 +127,66 @@ assert(Tn.prizeFor(1) === 1000 && Tn.prizeFor(2) === 500 && Tn.prizeFor(3) === 2
   const low = run('fune', 'basic'), high = run('ryujin', 'ginrei');
   assert(F.ease({ rod: D.RODS.find(r => r.id === 'ryujin'), reel: D.REELS.find(r => r.id === 'ginrei') }) === 1, 'ease max');
   console.log('rare gear catch', low, '->', high); assert(high > low, 'legendary gear lands big fish more often ' + low + ' -> ' + high); }
+
+// ---- プレイヤーの状態（歩きモーションが釣り中に残らない）----
+{
+  const Pl = require('./js/player.js'), a = W.areas.sand;
+  const g = { area: a, x: a.spawn.x, y: a.spawn.y, face: { x: 0, y: 1 }, boat: null, big: false, riding: false, fs: F.create() };
+  const right = { x: 1, y: 0 };
+  assert(Pl.mount(g) === 'foot' && Pl.activity(g) === 'free' && Pl.canMove(g));
+  Pl.step(g, right, 1, 0.1); assert(g.moving === true, '歩くと moving');
+  Pl.step(g, null, 0, 0.1); assert(g.moving === false, '止まると moving=false');
+  Pl.step(g, right, 1, 0.1); assert(g.moving);
+  g.fs.phase = 'retrieve'; const x0 = g.x;                       // 歩きながらキャスト
+  Pl.step(g, right, 1, 0.1); assert(g.moving === false && g.x === x0 && Pl.activity(g) === 'fishing', '釣り中は動かず moving=false');
+  g.fs.phase = 'fight'; Pl.step(g, right, 1, 0.1); assert(!g.moving, 'ファイト中も moving=false');
+  g.fs.phase = 'idle'; g.showoff = { t: 0 }; Pl.step(g, right, 1, 0.1); assert(!g.moving && Pl.activity(g) === 'showoff');
+  g.showoff = null; g.big = true; Pl.step(g, { x: 0, y: -1 }, 1, 0.1); assert(!g.moving && g.face.y === -1, '大型ボートは向きだけ');
+  g.big = false; g.riding = true; const xb = g.x; Pl.step(g, right, 1, 0.1); const bikeD = g.x - xb;
+  g.riding = false; const xf = g.x; Pl.step(g, right, 1, 0.1); const footD = g.x - xf;
+  assert(Math.abs(bikeD / footD - Pl.BIKE_SPEED) < 0.01, 'バイクは速い');
+  Pl.step(g, right, 1, 0.1); Pl.halt(g); assert(!g.moving, 'halt');
+}
+
+// ---- 1日の流れ: 夜の予告・猶予・自動保存 ----
+{
+  const Fl = require('./js/flow.js'), s = C.newState(), fl = Fl.create();
+  const at = (h) => { s.clock = h; s.time = C.slotOf(h); };
+  at(17); assert(Fl.night(fl, s, null, 0.1) === null);
+  at(18.3); assert(Fl.night(fl, s, null, 0.1) === 'warn' && Fl.night(fl, s, null, 0.1) === null, '予告は1回');
+  at(19.1); assert(Fl.night(fl, s, 'fight', 0.1) === 'grace' && Fl.night(fl, s, 'fight', 0.1) === 'wait', 'ファイト中は待つ');
+  for (let i = 0; i < 2000; i++) assert(Fl.night(fl, s, 'fight', 0.1) === 'wait', 'ファイトは終わるまで待つ');
+  assert(Fl.night(fl, s, 'showoff', 0.1) === 'wait', '見せびらかし中も待つ');
+  assert(Fl.night(fl, s, null, 0.1) === 'home', '終わったら帰る');
+  // 巻いている途中は RETRIEVE_GRACE 秒まで
+  const f2 = Fl.create(); let t = 0, r;
+  while ((r = Fl.night(f2, s, 'retrieve', 0.1)) !== 'home') { t += 0.1; assert(t < 60); }
+  assert(Math.abs(t - Fl.RETRIEVE_GRACE) < 0.25, '巻き中の猶予 ' + t);
+  // 眠ったら翌日にまた予告される
+  Fl.reset(f2); C.sleep(s); assert(Fl.night(f2, s, null, 0.1) === null); at(18.4); assert(Fl.night(f2, s, null, 0.1) === 'warn');
+  // 自動保存
+  const f3 = Fl.create(); let saves = 0; for (let i = 0; i < 605; i++) if (Fl.autosave(f3, 0.1)) saves++;
+  assert(saves === Math.floor(60 / Fl.AUTOSAVE_SEC), '自動保存 ' + saves);
+}
+
+// ---- 大会と夜・睡眠の組み合わせ ----
+{
+  // 大会は 18:00 に終わり、夜（19:00）より前。予告(18:15)よりも前
+  const Fl = require('./js/flow.js');
+  assert(Tn.END < Fl.WARN_CLOCK && Fl.WARN_CLOCK < 19 && C.slotOf(Tn.END) !== 'night');
+  // 1日を通して時計を進めると、大会終了 → 予告 → 夜 の順に来る
+  const s = C.newState(), ev = Tn.create({ kind: 'count', area: 'sand', zones: ['sand'], weather: 'sunny' }), fl = Fl.create();
+  const order = []; let ended = false;
+  for (let i = 0; i < 6000 && order.length < 3; i++) {
+    C.tick(s, 0.1, () => 0.99); Tn.tickBots(ev, s.clock);
+    if (!ended && s.clock >= ev.end) { ended = true; order.push('end'); }
+    const n = Fl.night(fl, s, null, 0.1); if (n === 'warn' || n === 'home') order.push(n);
+  }
+  assert.deepStrictEqual(order, ['end', 'warn', 'home']);
+  // 途中で眠った場合: 終了時刻まで進めて締める（main.js の sleepAndBanner と同じ手順）。翌朝に持ち越さない
+  const ev2 = Tn.create({ kind: 'size', area: 'sand', zones: ['sand'], weather: 'sunny' }); Tn.tickBots(ev2, 10);
+  Tn.tickBots(ev2, ev2.end); const fin = JSON.stringify(Tn.ranking(ev2)); Tn.tickBots(ev2, 30); assert(JSON.stringify(Tn.ranking(ev2)) === fin);
+}
 console.log('ALL OK');
 
 // 魚のイラスト: 全種類が壊れずに描け、個別指定の名前（id）がすべて実在する
