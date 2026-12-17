@@ -6,7 +6,7 @@
   let renderer, scene, camera, hemi, sun, rain, skyDome, skyU, sunSprite, clouds;
   const cam = { yaw: 0, pitch: 0.42, dist: 5.6, init: false, pivot: new THREE.Vector3() };   // 原神風のオービットカメラ
   const areaViews = {};      // area.id -> { group, hotel, board, waypoints }
-  let curArea = null, prevPhase = 'idle', castStart = -9, castDist0 = 0, splashT = -9;
+  let curArea = null, prevPhase = 'idle', strikeSeen = 0, strikeT = -9, strikeK = 1, castStart = -9, castDist0 = 0, splashT = -9;
   const WATER_Y = -0.35;
 
   const V3 = THREE.Vector3;
@@ -39,6 +39,8 @@
   // ---- 材質: なめらかな陰影（輪郭線なし）----
   // 太陽の影: キャラの周り（±range タイル）だけ。スマホ（指で触る画面）は軽くするため解像度を下げる
   const SUNSHADOW = { size: 1024, sizeCoarse: 512, range: 15, near: 1, far: 60, bias: -0.0005, normalBias: 0.03, exposure: 1 };
+  // あわせの竿のあおり（秒・角度）。early は早すぎたときの小さい動き
+  const STRIKE = { dur: 0.4, rod: 1.0, arm: 0.8, bend: 0.5, early: 0.6 };
   const MAT = { roughness: 0.8, metalness: 0 }, LIGHT = { sun: 0.7, amb: 0.65 };   // LIGHT: 昼夜の光の強さにかける倍率
   const toon = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color }, MAT, o));
   // 木の「見通し」: カメラのすぐ近くと、カメラ→キャラの線の周りにある部分を網点で消す。
@@ -1035,6 +1037,8 @@
       else { const k = (u - 0.5) / 0.25; rodX = lerp(0.15, -0.6, k); armX = -1.0; bend = lerp(0.7, 0.1, k); }
     } else if (phase === 'retrieve') { rodX = -0.55 + Math.sin(t * 3) * 0.02; bend = 0.1; }
     else if (phase === 'fight') { rodX = -0.95; bend = 0.25 + 0.75 * Math.min(1, Math.max(0, fs.tension)) + Math.sin(t * 25) * 0.03 * (fs.mode === 'run' ? 1 : 0.3); armX = -1.25; }
+    if ((fs.strikeSeq || 0) !== strikeSeen) { strikeSeen = fs.strikeSeq || 0; strikeT = t; strikeK = phase === 'fight' ? 1 : STRIKE.early; }   // あわせ: 竿を上へあおる
+    if (fishing && t - strikeT < STRIKE.dur) { const f = Math.sin((t - strikeT) / STRIKE.dur * Math.PI) * strikeK; rodX -= STRIKE.rod * f; armX -= STRIKE.arm * f; bend += STRIKE.bend * f; }
     P.rod.rotation.x += (rodX - P.rod.rotation.x) * Math.min(1, 18 * dt);
     P.armR.rotation.x += (armX - P.armR.rotation.x) * Math.min(1, 18 * dt);
     P.segs.forEach((s, i) => { s.rotation.x += ((bend / N) * (0.6 + i * 0.12) - s.rotation.x) * Math.min(1, 18 * dt); });
