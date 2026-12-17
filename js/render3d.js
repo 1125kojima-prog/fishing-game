@@ -37,6 +37,8 @@
   const th = (area, k) => { const a = ATMOS[area.id]; return (a && a.theme[k]) || (area.theme && area.theme[k]) || DEF[k]; };
 
   // ---- 材質: なめらかな陰影（輪郭線なし）----
+  // 太陽の影: キャラの周り（±range タイル）だけ。スマホ（指で触る画面）は軽くするため解像度を下げる
+  const SUNSHADOW = { size: 1024, sizeCoarse: 512, range: 15, near: 1, far: 60, bias: -0.0005, normalBias: 0.03, exposure: 1 };
   const MAT = { roughness: 0.8, metalness: 0 }, LIGHT = { sun: 0.7, amb: 0.65 };   // LIGHT: 昼夜の光の強さにかける倍率
   const toon = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color }, MAT, o));
   // 木の「見通し」: カメラのすぐ近くと、カメラ→キャラの線の周りにある部分を網点で消す。
@@ -173,6 +175,7 @@
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); geo.setIndex(index);
         g.add(new THREE.Mesh(geo, fade(glow ? new THREE.MeshBasicMaterial({ color }) : toon(color, { side: THREE.DoubleSide }))));
       });
+      g.traverse(m => { if (m.isMesh) m.castShadow = true; });
       data.labels.forEach(l => g.add(labelMesh(l)));
       modelCache[key] = g;
     }
@@ -538,7 +541,7 @@
       }
     }
     const mk = (P, C, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
-    group.add(mk(lp, lc, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })));
+    { const land = mk(lp, lc, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); land.receiveShadow = true; group.add(land); }
     const water = mk(wp, wc, waterMaterial()); addShore(area, water.geometry); water.material.uniforms = Object.assign(water.material.uniforms, waterU, { murk: { value: atm.murk || 0 } }); water.renderOrder = 1; group.add(water);
     // 水面の波模様（白い筋がゆっくり流れてきらきら見える）。UVはワールド座標
     { const g = water.geometry, p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) * 0.25; uv[i * 2 + 1] = p.getZ(i) * 0.25; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -562,7 +565,7 @@
       // 画面外の判定に使う球を、並べた木ぜんぶを包む大きさにする
       const center = new V3((list[0][0] >> 5) * 32 + 16, 11, (list[0][1] >> 5) * 32 + 16);
       geo.boundingSphere = new THREE.Sphere(center, 34);
-      group.userData.trees.push({ im, center, tree }); group.add(im); });
+      im.castShadow = true; group.userData.trees.push({ im, center, tree }); group.add(im); });
 
     if (swaps.length || atm.lighthouse || atm.reeds || atm.ferns || atm.shells || atm.parasols || atm.harborProps) buildProps(group, area, atm, swaps);
     // ホテル・掲示板（町）
@@ -702,7 +705,7 @@
     }
     P.tip = new THREE.Object3D(); P.tip.position.z = len; parent.add(P.tip);
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; root3.add(shadow); P.shadow = shadow;
-    P.body = body; P.root = root3; P.hip = HIP; return root3;
+    root3.traverse(m => { if (m.isMesh) m.castShadow = true; }); P.body = body; P.root = root3; P.hip = HIP; return root3;
   }
   // 服の柄（アロハ・ボーダー）
   const _clothTex = {};
@@ -889,10 +892,14 @@
     if (!THREE) return false;
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     renderer.setClearColor(0x8fd3f4);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = SUNSHADOW.exposure;   // sRGBEncoding は色が白っぽくなる（色の値を線形で持っていないため）。色の見直し（#41）のときに合わせて試す
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x8fd3f4, 22, 80);
     camera = new THREE.PerspectiveCamera(58, 1, 0.1, 200);
     hemi = new THREE.HemisphereLight(0xffffff, 0x88aa88, 0.85); scene.add(hemi);
-    sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(-8, 14, 6); scene.add(sun);
+    sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(-8, 14, 6); scene.add(sun, sun.target);
+    { const sc = sun.shadow, r = SUNSHADOW.range, px = matchMedia('(pointer: coarse)').matches ? SUNSHADOW.sizeCoarse : SUNSHADOW.size;
+      sun.castShadow = true; sc.mapSize.set(px, px); Object.assign(sc.camera, { left: -r, right: r, top: r, bottom: -r, near: SUNSHADOW.near, far: SUNSHADOW.far }); sc.camera.updateProjectionMatrix(); sc.bias = SUNSHADOW.bias; sc.normalBias = SUNSHADOW.normalBias; }
     // 空のドーム（上は濃い青、地平線は明るく）・太陽・ふわふわの雲
     skyU = { top: { value: new THREE.Color(0x4a9ee8) }, horizon: { value: new THREE.Color(0xbfe9ff) } };
     skyDome = new THREE.Mesh(new THREE.SphereGeometry(140, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
@@ -1000,6 +1007,7 @@
     if (bk.visible) { if (game.riding) { bk.position.set(game.x * U, 0, game.y * U); bk.rotation.y = P.root.rotation.y; } else { bk.position.set(park.x * U, 0, park.y * U); bk.rotation.y = park.yaw; } }
     // --- プレイヤー ---
     const fyaw = Math.atan2(game.face.x, game.face.y), px = game.x * U, pz = game.y * U;
+    sun.target.position.set(px, 0, pz); sun.position.set(px - 8, 14, pz + 6);   // 影の範囲がキャラについていく（光の向きは変えない）
     const onBoat = !!game.boat, groundY = game.big ? 1.0 : onBoat ? WATER_Y + 0.2 : (area.tileAtPx(game.x, game.y) === 'd' ? 0.06 : 0);
     // 船では、腰が座る場所（カヤックの座席・大型ボートのいす）に来る高さに立たせる
     const seatY = game.big ? CRUISER_Y + CRUISER_SEAT + 0.08 : onBoat ? WATER_Y + 0.25 : null;
