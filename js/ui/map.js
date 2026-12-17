@@ -28,7 +28,8 @@
     function buildTabs() {
       const tabs = $('map-tabs'); tabs.innerHTML = '';
       Wd.order.forEach(id => {
-        const b = document.createElement('button'); b.textContent = Wd.areas[id].name; b.dataset.id = id; b.className = areaUnlocked(id) ? '' : 'locked';
+        const b = document.createElement('button'); b.textContent = C.areaUnlocked(app.state, id) ? Wd.areas[id].name : '？？？'; b.dataset.id = id;   // ランクが足りないエリアは名前も隠す
+         b.className = areaUnlocked(id) ? '' : 'locked';
         b.onclick = () => slideTo(b, true); tabs.appendChild(b);
       });
     }
@@ -43,7 +44,7 @@
       const b = [...$('map-tabs').children].reduce((best, x) => !best || Math.abs(gap(x)) < Math.abs(gap(best)) ? x : best, null);
       if (!b || b.dataset.id === mapArea) return;
       const id = b.dataset.id;
-      if (!areaUnlocked(id)) { if (!C.areaUnlocked(app.state, id)) app.say(`${Wd.areas[id].name}は釣り人ランク${C.areaRank(id)}で行けるようになる`, 4); centerTab(true); return; }
+      if (!areaUnlocked(id)) { if (!C.areaUnlocked(app.state, id)) app.say(`？？？は釣り人ランク${C.areaRank(id)}で行けるようになる`, 4); centerTab(true); return; }
       mapArea = id; selectedWp = null; buildMap();
     }
     function drawMap() {
