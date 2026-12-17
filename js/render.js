@@ -82,11 +82,11 @@
     return cv;
   }
 
-  function drawMarkers(ctx, area, px, game, state, showPlayer) {
+  function drawMarkers(ctx, area, px, game, state, showPlayer, m = 1) {   // m: 印の大きさの倍率（全体マップは大きく、ミニマップは 1）
     const k = px / T;
     area.waypoints.forEach(w => {
-      const on = state.waypoints.includes(w.id), x = w.x * k, y = w.y * k, s = Math.max(11, px * 2);
-      ctx.fillStyle = on ? '#31e0ff' : '#9aa4ad'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, px * 0.45);
+      const on = state.waypoints.includes(w.id), x = w.x * k, y = w.y * k, s = Math.max(11, px * 2) * m;
+      ctx.fillStyle = on ? '#31e0ff' : '#9aa4ad'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, px * 0.45) * Math.sqrt(m);
       ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * .7, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * .7, y); ctx.closePath(); ctx.fill(); ctx.stroke();
     });
     if (state.event && state.event.area === area.id && area.spawn) { // 大会の会場マーク
@@ -100,10 +100,10 @@
     });
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
     if (!showPlayer) return;
-    game.boats.forEach(b => { ctx.fillStyle = '#a0652b'; ctx.fillRect(b.x * k - px * .7, b.y * k - px * .5, px * 1.4, px); });
-    const x = game.x * k, y = game.y * k, a = Math.atan2(game.face.y, game.face.x), s = Math.max(10, px * 2.4);
+    game.boats.forEach(b => { const w = px * 1.4 * m, h = px * m; ctx.fillStyle = '#a0652b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, px * 0.3) * Math.sqrt(m); ctx.beginPath(); ctx.ellipse(b.x * k, b.y * k, w * 0.75, h * 0.6, 0, 0, 7); ctx.fill(); ctx.stroke(); });
+    const x = game.x * k, y = game.y * k, a = Math.atan2(game.face.y, game.face.x), s = Math.max(10, px * 2.4) * m;
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    ctx.fillStyle = '#ff4d5e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.2, px * 0.4);
+    ctx.fillStyle = '#ff4d5e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.2, px * 0.4) * Math.sqrt(m);
     ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .7, s * .7); ctx.lineTo(-s * .4, 0); ctx.lineTo(-s * .7, -s * .7); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
