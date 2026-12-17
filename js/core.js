@@ -192,7 +192,7 @@
   }
   const startJiai = (s, area, x, y) => { s.jiai = { area, x, y, until: s.clock + JIAI.hours }; return s.jiai; };
   // 泳ぐ魚影（#33）: 仕掛けが魚影の radius タイル以内にあると、その魚影が bite 倍で食いつく
-  const SHOAL = { count: 14, bite: 3, radius: 2.5, far: 18, spread: 24, dMin: 2, dSpan: 11, spMin: 0.2, spSpan: 0.5, wave: 0.5 };
+  const SHOAL = { count: 14, bite: 3, radius: 2.5, far: 18, spread: 24, dMin: 2, dSpan: 11, spMin: 0.2, spSpan: 0.5, wave: 0.5, shore: 6, offUp: 0.3 };   // shore: 岸からこのタイル数より遠い沖では、影のない所の魚が大きめ（offUp）
   const inJiai = (s, area, x, y, tile) => !!s.jiai && s.jiai.area === area && Math.hypot(x - s.jiai.x, y - s.jiai.y) <= JIAI.radius * tile;   // tile: 1タイルの長さ（world.js の T）
   function sleep(s, rng = Math.random) { s.jiai = null; s.day += 1; s.clock = 6; s.time = 'morning'; s.weather = forecast(s, rng); s.nextWeather = null; forecast(s, rng); s.today = newToday(); rollAd(s, rng); }
   const clockText = s => { const h = Math.floor(s.clock) % 24, m = Math.floor((s.clock % 1) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };

@@ -46,7 +46,7 @@
     const taps = 1 + Math.floor(rng() * 2), seq = [{ k: 'near', t: 1.0 + rng() }];
     for (let i = 0; i < taps; i++) { seq.push({ k: 'tap', t: 0.25 }); seq.push({ k: 'gap', t: 0.5 + rng() * 0.7 }); }
     seq.push({ k: 'bite', t: biteWindow(fish, fs.rod, fs.reel) });
-    fs.nibble = { fish, size: fs.shoal ? fs.shoal.size : C.rollSize(fish, rng, fs.jiai ? C.JIAI.up : 0), seq, i: 0, t: seq[0].t };
+    fs.nibble = { fish, size: fs.shoal ? fs.shoal.size : C.rollSize(fish, rng, Math.max(fs.jiai ? C.JIAI.up : 0, fs.offshore ? C.SHOAL.offUp : 0)), seq, i: 0, t: seq[0].t };
     if (fs.shoal) { fs.shoal.taken = true; fs.shoal = null; }   // 食いついた魚影は仕掛けへ寄る。もとの影は別の場所へ移る
     fs.peck = 'near'; fs.msg = nearMsg(fs);
   }

@@ -1100,7 +1100,7 @@
     } else fx.splash.visible = false;
     // 泳いでいる魚影は釣りの側（game.shoal）が持っている。ここは描くだけ
     fx.shoal.forEach((m, i) => { const sh = game.shoal[i], u2 = m.userData;
-      if (!sh || !sh.wet || onBoat || game.area.interior) { m.visible = false; return; }
+      if (!sh || !sh.wet || game.area.interior) { m.visible = false; return; }
       setShadow(m, sh.fish, sh.size);
       m.visible = !!u2.ready; m.position.set(sh.x, WATER_Y + 0.01, sh.z); m.scale.setScalar(u2.len * (1 + 0.05 * Math.sin(t * 3 + sh.ph))); m.rotation.y = sh.rot; });
     fx.aim.visible = phase === 'idle' && !!game.aim;

@@ -10,4 +10,7 @@ module.exports = () => run('魚影', async (p, { ev, assert }) => {
     Object.assign(g.fs, { phase: 'retrieve', dist: d + off, rod: GameCore.rodOf(s), reel: GameCore.reelOf(s), bait: GameData.BAITS[0], nibble: null, peck: null, peckSeq: 0, coolT: 99, msg: '' }); }, off);
   await put(0); await p.waitForTimeout(300); assert(await ev(() => !!window.__game.game.fs.shoal), '影のそばに仕掛けがあると fs.shoal が付く');
   await put(40); await p.waitForTimeout(300); assert(await ev(() => !window.__game.game.fs.shoal), '離れると外れる');
+  // カヤック・ボートの上でも魚影をねらえる（#38）
+  await ev(() => { const g = window.__game.game; g.boat = { kayak: true, x: g.x, y: g.y, id: 'test' }; });
+  await put(0); await p.waitForTimeout(300); assert(await ev(() => !!window.__game.game.fs.shoal), '乗り物の上でも影のそばなら fs.shoal が付く');
 }, { width: 1100, height: 700 });

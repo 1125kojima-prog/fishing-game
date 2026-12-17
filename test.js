@@ -533,3 +533,8 @@ console.log('ALL OK');
   assert(fs.nibble.fish === mine.fish && mine.taken && !fs.shoal, '食いつくのはその影の魚。影は別の場所へ移る');
   const cx = mine.cx; Sh.update(list, s, 0, 0, 0.1, wet, rng); assert(!mine.taken && mine.cx !== cx, '食いついた影は移動する');
   console.log('ok 魚影', b0, '→', b1); }
+
+// ---- カヤック（#38）: 沖では影のない所の魚が大きめ ----
+{ const s = C.newState(), avg = off => { let sum = 0, n = 0; for (let k = 0; k < 300; k++) { const fs = F.create(); F.begin(fs, s, 20); fs.offshore = off; let sd = k * 7919 + 4242; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, s, 0.6, 0.02, r); const f = fs.nibble.fish; sum += (fs.nibble.size - f.size[0]) / (f.size[1] - f.size[0]); n++; } return sum / n; };
+  const a0 = avg(false), a1 = avg(true); assert(a1 > a0 * 1.2, '沖では大きい魚が出やすい ' + a0.toFixed(2) + ' → ' + a1.toFixed(2)); console.log('ok 沖', a0.toFixed(2), '→', a1.toFixed(2)); }
