@@ -48,7 +48,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; fon
 .panel { background: #fff; border-radius: var(--ui-r); padding: 12px; width: min(92vw, 640px); max-height: 88vh; overflow: auto; }
 .panel h2 { margin: 0 0 8px; font-size: 18px; } .panel h2 small { font-weight: normal; color: #666; }
 #map-canvas { width: 100%; background: #123; border-radius: 8px; touch-action: manipulation; }
-#wp-list button { margin: 4px 4px 0 0; } #wp-list .locked { opacity: .5; }
+#wp-list button { margin: 4px 4px 0 0; font-size: 14px; padding: 6px 12px; } #wp-list .locked { opacity: .6; }
 #tabs button.active { font-weight: bold; }
 .row { margin: 6px 0; }
 .card { border: 1px solid #aaa; padding: 6px; margin: 4px 0; background: #fff; border-radius: 6px; }
@@ -91,7 +91,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b3a; fon
 #map-panel { position: relative; width: min(94vw, 940px); }
 #btn-map-close { position: absolute; top: 6px; right: 6px; width: 60px; height: 60px; border-radius: 50%; border: 1px solid rgba(255,255,255,.55); background: #b5635c; color: #fff;
   font-size: 40px; line-height: 1; font-weight: bold; cursor: pointer; box-shadow: 0 2px 6px #0006; z-index: 2; }
-#map-tabs { margin: 4px 66px 6px 0; } #map-tabs button { margin: 2px 4px 2px 0; padding: 6px 12px; } #map-tabs button.active { font-weight: bold; background: #31b6e8; color: #fff; } #map-tabs button.locked { opacity: .4; }
+#map-tabs { margin: 4px 66px 6px 0; } #map-tabs button { margin: 2px 4px 2px 0; padding: 6px 12px; } #map-tabs button.active { font-weight: bold; background: #31b6e8; color: #fff; } #map-tabs button.locked { opacity: .55; }
 #map-canvas { display: block; margin: 0 auto; max-width: 100%; }
 #results-overlay { z-index: 6; } #results-body .card.me { background: #fff1b8; border-color: #e0a800; font-weight: bold; } #results-prize { font-size: 18px; font-weight: bold; color: #a8524c; text-align: center; }
 
@@ -412,4 +412,14 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   #sell-count { grid-column: 2; grid-row: 3; margin: 0; }
   #sell-btns { grid-column: 2; grid-row: 4; align-self: start; }
   #btn-sell-next { padding: 8px 28px; font-size: 17px; } .sell-sub { padding: 6px 10px; font-size: 13px; }
+}
+
+/* 地図（横持ちの小さい画面）: 地図を左いっぱいに、エリアの選択とワープ先を右に縦に並べる（js/ui/map.js の MAP_SIDE と同じ条件） */
+@media (max-height: 520px) and (orientation: landscape) {
+  #map-panel { width: 96vw; display: grid; grid-template-columns: 1fr 250px; grid-template-rows: auto auto 1fr; grid-template-areas: "title title" "canvas tabs" "canvas wp"; column-gap: 12px; padding: 8px 12px; max-height: 94dvh; overflow: hidden; }
+  #map-panel h2 { grid-area: title; margin: 0 56px 4px 0; font-size: 18px; } #map-panel h2 small { display: none; }
+  #map-tabs { grid-area: tabs; margin: 0 0 6px; } #map-tabs button { font-size: 15px; padding: 8px 12px; margin: 0 4px 4px 0; }
+  #map-canvas { grid-area: canvas; align-self: center; justify-self: center; }
+  #wp-list { grid-area: wp; overflow-y: auto; min-height: 0; } #wp-list button { font-size: 15px; padding: 8px 12px; }
+  #btn-map-close { width: 44px; height: 44px; font-size: 28px; }
 }

@@ -11,8 +11,9 @@
     const areaUnlocked = id => C.areaUnlocked(app.state, id) && Wd.areas[id].waypoints.some(w => app.state.waypoints.includes(w.id));   // ランクで解放＋ワープポイントを見つけた
     function toggleMap() { if ($('map-overlay').hidden) openMap(); else $('map-overlay').hidden = true; }
     function openMap() { if (!$('menu').hidden) return; mapArea = app.baseAreaId(); selectedWp = null; $('map-overlay').hidden = false; buildMap(); }
+    const MAP_SIDE = '(max-height: 520px) and (orientation: landscape)';
     function buildMap() {
-      const a = Wd.areas[mapArea], cv = $('map-canvas'), maxW = Math.min(innerWidth * 0.9, 1300), maxH = innerHeight * 0.52;
+      const a = Wd.areas[mapArea], cv = $('map-canvas'), side = matchMedia(MAP_SIDE).matches, maxW = side ? innerWidth * 0.96 - 290 : Math.min(innerWidth * 0.9, 1300), maxH = side ? innerHeight * 0.94 - 56 : innerHeight * 0.52;   // 横持ちの小さい画面は、地図を左いっぱいに・一覧を右に並べる（css の同じ条件）
       mapPx = Math.max(2, Math.min(36, maxW * DPR / a.W, maxH * DPR / a.H));
       cv.width = Math.round(a.W * mapPx); cv.height = Math.round(a.H * mapPx); cv.style.width = cv.width / DPR + 'px'; mapBase = R.buildBase(a, mapPx);
       const tabs = $('map-tabs'); tabs.innerHTML = '';
