@@ -557,3 +557,6 @@ console.log('ALL OK');
   F.strike(fs, rng); assert(!fs.strikeSeq, '何もいない時のあわせは合図なし');
   for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, st2, 0.6, 0.02, rng);
   F.strike(fs, rng); assert(fs.strikeSeq === 1, '早すぎるあわせにも合図'); console.log('ok あおり合図'); }
+
+// ---- 効果音（#1）: 新しい音が、音の出せない環境（Node）でも落ちずに呼べる ----
+{ const Sfx = require('./js/sfx.js'); ['strike', 'near', 'flock', 'nushi', 'levelup'].forEach(k => { assert(typeof Sfx[k] === 'function', '効果音 ' + k); Sfx[k](); }); console.log('ok 効果音'); }

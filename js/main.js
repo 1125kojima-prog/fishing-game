@@ -45,7 +45,7 @@ GameFont.ready(function () {
 
   // ---------- 行動 ----------
   // あわせる（アタリの「食う」の間に押すと魚が掛かる）。ヒットの音と振動は、フェーズが変わった次のフレームの update() が1回だけ出す
-  const strike = () => { const r = F.strike(game.fs); if (r === 'early') Sfx.splash(false); return r; };
+  const strike = () => { const r = F.strike(game.fs); if (r !== 'none') Sfx.strike(); if (r === 'early') Sfx.splash(false); return r; };
   const pressAction = () => { if (game.fs.phase === 'idle' && !$('btn-action').hidden) cast(); };
   // 狙う向き: 3Dではカメラの正面（キャラはキャスト時にそちらを向く）
   const aimDir = () => { if (!use3d) return game.face; const f = R3.camForward(); return { x: f.x, y: f.y }; };
@@ -106,10 +106,10 @@ GameFont.ready(function () {
     if (game.boat) {
       const land = game.area.findLanding(game.x, game.y, game.face);
       if (!land) { app.say('ここでは降りられない（岸に近づこう）'); return; }
-      game.x = land.x; game.y = land.y; game.boat = null; app.say('ボートから降りた');
+      Sfx.splash(false); game.x = land.x; game.y = land.y; game.boat = null; app.say('ボートから降りた');
     } else {
       const b = nearestBoat(); if (!b) return;
-      game.boat = b; game.x = b.x; game.y = b.y; app.say((b.kayak ? 'カヤック' : 'ボート') + 'に乗った！ 水の上を移動できる');
+      Sfx.splash(false); game.boat = b; game.x = b.x; game.y = b.y; app.say((b.kayak ? 'カヤック' : 'ボート') + 'に乗った！ 水の上を移動できる');
     }
   }
   $('btn-board').onclick = toggleBoat;
@@ -141,6 +141,7 @@ GameFont.ready(function () {
       q.npcDone.forEach(n => game.notes.push(`💬 ${n.name}\n「${n.thanks}」\n+${n.coins}コイン・経験値+${n.exp}` + (n.bait ? `・${C.byId(GameData.BAITS, n.bait[0]).name}${n.bait[1]}個` : '')));
       if (q.nushi) game.notes.push(`👑 ${q.nushi.name}を釣り上げた！\n${r.size}cm\n称号「${q.nushi.title}」を手に入れた（図鑑に主のページ）`);
       if (q.exam) game.notes.push(`🎓 昇格試験に合格！\n世界ランク ${state.worldRank} になった`);
+      if (q.rankUp || q.exam || q.done.length) setTimeout(() => Sfx.levelup(), 1500);   // 釣り上げのファンファーレのあとに
       q.done.forEach(x => game.notes.push(`📋 依頼たっせい！\n${Q.describe(x)}\n+${x.coins}コイン・経験値+${x.exp}`));
       if (q.rankUp) game.notes.push(`🎣 釣り人ランク ${q.rankUp.to} になった！` + q.rankUp.clothes.map(id => `\n「${C.byId(GameData.CLOTHES, id).name}」をもらった`).join('') + q.rankUp.areas.map(id => `\n${Wd.areas[id].name}エリアに行けるようになった！（地図からワープ）`).join(''));
     } else if (r.type === 'break') { app.say('ラインが切れた！ 巻きすぎ注意'); Sfx.fail(); }
@@ -220,7 +221,7 @@ GameFont.ready(function () {
     for (let i = 0; i < 40; i++) { const a = rng() * Math.PI * 2, r = (lo + rng() * (hi - lo)) * T, x = game.x + Math.cos(a) * r, y = game.y + Math.sin(a) * r; if (game.area.isWaterPx(x, y)) return { x, y }; }
     return null;
   }
-  let sfxPhase = 'idle', peckSeq = 0;
+  let sfxPhase = 'idle', peckSeq = 0, nibSeen = null;
   function update(dt) {
     app.tickMsg(dt);
     if (game.fs.phase === 'retrieve' && sfxPhase === 'idle') { Sfx.cast(); setTimeout(() => Sfx.splash(false), 650); }
@@ -229,7 +230,7 @@ GameFont.ready(function () {
     const ev = C.tick(state, dt); if (ev.slotChanged) { save(); if (state.ad) app.say('ホテルの掲示板に新しい広告が出た！', 5); }
     // 時合い（#19）: 近くの水辺に鳥が集まる。仕掛けがその近くにあるあいだはアタリが早く、大きいのが出やすい
     const jWas = state.jiai, jt = C.jiaiTick(state, dt);
-    if (jt === 'start' && !game.area.interior && !game.big) { const p = jiaiSpot(); if (p) { C.startJiai(state, game.area.id, p.x, p.y); app.say('🐦 鳥が集まって魚がはねている！ 急いで投げよう（地図に印）', 6); } }
+    if (jt === 'start' && !game.area.interior && !game.big) { const p = jiaiSpot(); if (p) { C.startJiai(state, game.area.id, p.x, p.y); Sfx.flock(); app.say('🐦 鳥が集まって魚がはねている！ 急いで投げよう（地図に印）', 6); } }
     else if (jt === 'end' && jWas.area === game.area.id) app.say('鳥がちっていった…', 3);
     // 泳ぐ魚影（#33）: 動きは釣りの側で決める。仕掛けが見えている魚影の近くにあれば、その影が食いつきやすい
     if (!game.area.interior) Sh.update(game.shoal, state, game.x / T, game.y / T, dt, (x, z) => game.area.isWaterPx(x * T, z * T));
@@ -248,8 +249,9 @@ GameFont.ready(function () {
     if (game.showoff) { game.showoff.t += dt; if (game.showoff.t > 4.5) app.endShowoff(); }
     else if (game.fs.phase !== 'idle') {
       const v = app.reelSpeed(dt); game.reelV = v; F.update(game.fs, state, v, dt);
+      if (game.fs.nibble !== nibSeen) { nibSeen = game.fs.nibble; if (nibSeen) Sfx.near(); }   // 魚影が寄ってきた
       if (game.fs.phase === 'retrieve' && game.fs.peckSeq !== peckSeq) { peckSeq = game.fs.peckSeq; Sfx.peck(game.fs.peck === 'bite'); app.peckFeel(game.fs.peck === 'bite'); }   // つつき／食う
-      if (game.fs.phase === 'fight' && sfxPhase === 'retrieve') { Sfx.hit(); app.hitFeel(game.fs.fish, game.fs.size); }   // ヒット: 音・振動・画面のゆれ
+      if (game.fs.phase === 'fight' && sfxPhase === 'retrieve') { Sfx.hit(); if (game.fs.fish.nushi) Sfx.nushi(); app.hitFeel(game.fs.fish, game.fs.size); }   // ヒット: 音・振動・画面のゆれ
       game.reelAcc = (game.reelAcc || 0) + v * dt * 6; if (game.reelAcc > 1) { game.reelAcc = 0; Sfx.reel(v); }
       if (game.fs.phase === 'done') finishFishing();
     }
