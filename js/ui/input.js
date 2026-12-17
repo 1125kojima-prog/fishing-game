@@ -52,7 +52,7 @@
         if (e.pointerId !== dialId) return;
         const a = ang(e); let d = a - dialLast; dialLast = a;
         if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
-        if (d > 0) { dialAccum += d / (2 * Math.PI); padAngle += d; ring.style.transform = `rotate(${padAngle}rad)`; } // 時計回りだけ巻ける
+        dialAccum += Math.abs(d) / (2 * Math.PI); padAngle += d; ring.style.transform = `rotate(${padAngle}rad)`;   // どちら回りでも巻ける
       });
       const end = e => { if (e.pointerId === dialId) dialId = null; };
       el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
