@@ -7,13 +7,13 @@ catch (e) { console.error('playwright が見つからない。npm i -D playwrigh
 const INDEX = 'file://' + path.resolve(__dirname, '../../index.html');
 
 // fn(page, tools) を実行。ページのエラーが1つでも出たら失敗
-async function run(name, fn, viewport = { width: 1100, height: 700 }) {
+async function run(name, fn, { shadow, ...viewport } = { width: 1100, height: 700 }) {   // 影は重くて時間切れになりやすいので、shadow: true の画面テストだけ入れる
   const t0 = Date.now(), b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   let p;
   try {
     p = await b.newPage({ viewport }); const errs = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-    await p.goto(INDEX); await p.waitForFunction(() => window.__game && window.__game.app, null, { timeout: 15000 }); await p.waitForTimeout(800);
+    await p.goto(INDEX + (shadow ? '' : '?shadow=0')); await p.waitForFunction(() => window.__game && window.__game.app, null, { timeout: 15000 }); await p.waitForTimeout(800);
     const ev = (f, a) => p.evaluate(f, a), vis = id => ev(i => !document.getElementById(i).hidden, id), click = id => ev(i => document.getElementById(i).click(), id);
     await fn(p, { ev, vis, click, assert });
     assert.deepStrictEqual(errs, [], 'ページのエラー');

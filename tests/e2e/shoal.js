@@ -13,4 +13,4 @@ module.exports = () => run('魚影', async (p, { ev, assert }) => {
   // カヤック・ボートの上でも魚影をねらえる（#38）
   await ev(() => { const g = window.__game.game; g.boat = { kayak: true, x: g.x, y: g.y, id: 'test' }; });
   await put(0); await p.waitForTimeout(300); assert(await ev(() => !!window.__game.game.fs.shoal), '乗り物の上でも影のそばなら fs.shoal が付く');
-}, { width: 1100, height: 700 });
+}, { width: 1100, height: 700, shadow: true });

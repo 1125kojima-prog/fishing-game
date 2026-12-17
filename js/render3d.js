@@ -38,7 +38,7 @@
 
   // ---- 材質: なめらかな陰影（輪郭線なし）----
   // 太陽の影: キャラの周り（±range タイル）だけ。スマホ（指で触る画面）は軽くするため解像度を下げる
-  const SUNSHADOW = { size: 1024, sizeCoarse: 512, range: 15, near: 1, far: 60, bias: -0.0005, normalBias: 0.03, exposure: 1 };
+  const SUNSHADOW = { size: 1024, sizeCoarse: 512, range: 15, off: /[?&]shadow=0\b/.test(location.search), near: 1, far: 60, bias: -0.0005, normalBias: 0.03, exposure: 1 };
   // あわせの竿のあおり（秒・角度）。early は早すぎたときの小さい動き
   const STRIKE = { dur: 0.4, rod: 1.0, arm: 0.8, bend: 0.5, early: 0.6 };
   const MAT = { roughness: 0.8, metalness: 0 }, LIGHT = { sun: 0.7, amb: 0.65 };   // LIGHT: 昼夜の光の強さにかける倍率
@@ -895,13 +895,13 @@
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     renderer.setClearColor(0x8fd3f4);
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = SUNSHADOW.exposure;   // sRGBEncoding は色が白っぽくなる（色の値を線形で持っていないため）。色の見直し（#41）のときに合わせて試す
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = !SUNSHADOW.off; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x8fd3f4, 22, 80);
     camera = new THREE.PerspectiveCamera(58, 1, 0.1, 200);
     hemi = new THREE.HemisphereLight(0xffffff, 0x88aa88, 0.85); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(-8, 14, 6); scene.add(sun, sun.target);
     { const sc = sun.shadow, r = SUNSHADOW.range, px = matchMedia('(pointer: coarse)').matches ? SUNSHADOW.sizeCoarse : SUNSHADOW.size;
-      sun.castShadow = true; sc.mapSize.set(px, px); Object.assign(sc.camera, { left: -r, right: r, top: r, bottom: -r, near: SUNSHADOW.near, far: SUNSHADOW.far }); sc.camera.updateProjectionMatrix(); sc.bias = SUNSHADOW.bias; sc.normalBias = SUNSHADOW.normalBias; }
+      sun.castShadow = !SUNSHADOW.off; sc.mapSize.set(px, px); Object.assign(sc.camera, { left: -r, right: r, top: r, bottom: -r, near: SUNSHADOW.near, far: SUNSHADOW.far }); sc.camera.updateProjectionMatrix(); sc.bias = SUNSHADOW.bias; sc.normalBias = SUNSHADOW.normalBias; }
     // 空のドーム（上は濃い青、地平線は明るく）・太陽・ふわふわの雲
     skyU = { top: { value: new THREE.Color(0x4a9ee8) }, horizon: { value: new THREE.Color(0xbfe9ff) } };
     skyDome = new THREE.Mesh(new THREE.SphereGeometry(140, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
