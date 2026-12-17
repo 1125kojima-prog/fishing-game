@@ -233,7 +233,10 @@ GameFont.ready(function () {
     else if (jt === 'end' && jWas.area === game.area.id) app.say('鳥がちっていった…', 3);
     // 泳ぐ魚影（#33）: 動きは釣りの側で決める。仕掛けが見えている魚影の近くにあれば、その影が食いつきやすい
     if (!game.area.interior) Sh.update(game.shoal, state, game.x / T, game.y / T, dt, (x, z) => game.area.isWaterPx(x * T, z * T));
-    { const d = F.lureDist(game.fs); game.fs.shoal = game.fs.phase === 'retrieve' && !game.boat && !game.area.interior ? Sh.near(game.shoal, game.x / T + game.castDir.x * d, game.y / T + game.castDir.y * d) : null; }
+    { const fs = game.fs, d = F.lureDist(fs), lx = game.x / T + game.castDir.x * d, lz = game.y / T + game.castDir.y * d, live = fs.phase === 'retrieve' && !game.area.interior;
+      fs.shoal = live ? Sh.near(game.shoal, lx, lz) : null;
+      // 沖: 仕掛けのまわり（岸から shore タイル）がぜんぶ水
+      fs.offshore = live && Array.from({ length: 12 }, (_, k) => k * Math.PI / 6).every(a => game.area.isWaterPx((lx + Math.cos(a) * C.SHOAL.shore) * T, (lz + Math.sin(a) * C.SHOAL.shore) * T)); }
     { const d = F.lureDist(game.fs); game.fs.jiai = game.fs.phase === 'retrieve' && C.inJiai(state, game.area.id, game.x + game.castDir.x * d * T, game.y + game.castDir.y * d * T, T); }
     if (state.event) { Tn.tickBots(state.event, state.clock); if (state.clock >= state.event.end) finishEvent(); }
     const nt = Fl.night(flow, state, game.showoff ? 'showoff' : game.fs.phase === 'idle' ? null : game.fs.phase, dt);

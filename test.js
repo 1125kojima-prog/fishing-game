@@ -533,3 +533,27 @@ console.log('ALL OK');
   assert(fs.nibble.fish === mine.fish && mine.taken && !fs.shoal, '食いつくのはその影の魚。影は別の場所へ移る');
   const cx = mine.cx; Sh.update(list, s, 0, 0, 0.1, wet, rng); assert(!mine.taken && mine.cx !== cx, '食いついた影は移動する');
   console.log('ok 魚影', b0, '→', b1); }
+
+// ---- カヤック（#38）: 沖では影のない所の魚が大きめ ----
+{ const s = C.newState(), avg = off => { let sum = 0, n = 0; for (let k = 0; k < 300; k++) { const fs = F.create(); F.begin(fs, s, 20); fs.offshore = off; let sd = k * 7919 + 4242; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, s, 0.6, 0.02, r); const f = fs.nibble.fish; sum += (fs.nibble.size - f.size[0]) / (f.size[1] - f.size[0]); n++; } return sum / n; };
+  const a0 = avg(false), a1 = avg(true); assert(a1 > a0 * 1.2, '沖では大きい魚が出やすい ' + a0.toFixed(2) + ' → ' + a1.toFixed(2)); console.log('ok 沖', a0.toFixed(2), '→', a1.toFixed(2)); }
+
+// ---- 一定の速さで巻き続けるだけでは、伝説の魚は釣れない（#25）----
+{ const legs = D.FISH.filter(f => f.rarity === 'legendary');
+  const win = (rod, reel, v, fish, sf, seed) => { let a = seed * 7919 + 13; const rng = () => (a = (a * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    const s2 = C.newState(); s2.rod = rod; s2.reel = reel; s2.location = fish.locs[0]; s2.bait = fish.baits[0];
+    const fs = F.create(); F.begin(fs, s2, 12); Object.assign(fs, { phase: 'fight', fish, size: fish.size[0] + (fish.size[1] - fish.size[0]) * sf, fishDist: 12, maxDist: 12 + 3 * (1 - F.TUNE.escape * F.grip({ fish, rod: fs.rod, reel: fs.reel })), tension: 0.5, danger: 0, mode: 'calm', modeT: 3, burst: 0 });
+    for (let t = 0; t < 180 && fs.phase === 'fight'; t += 1 / 30) F.update(fs, s2, typeof v === 'function' ? v(fs) : v, 1 / 30, rng);
+    return fs.result && fs.result.type === 'caught'; };
+  const rate = (rod, reel, v) => { let n = 0, k = 0; for (const f of legs) for (const sf of [0.2, 0.5, 0.8]) for (let i = 1; i <= 4; i++) { if (win(rod, reel, v, f, sf, i)) n++; k++; } return n / k; };
+  for (const v of [0.6, 0.8, 1.2, 1.6, 2, 2.4]) { const u = rate('iso', 'hispeed', v), r = rate('carbon', 'smooth', v); assert(u <= 0.05 && r <= 0.1, `一定の速さ ${v} で巻き続けても、アンコモン ${u}・レア ${r} の道具では伝説は釣れない`); }
+  const skilled = v => fs => fs.mode === 'run' ? F.vmax(fs.rod) * (1 + (fs.reel.drag || 0)) * 0.15 : F.vmax(fs.rod) * (1 + (fs.reel.drag || 0)) * 0.85;
+  assert(rate('iso', 'hispeed', skilled()) <= 0.05, 'アンコモンの道具では、上手く巻いても伝説は釣れない'); const sr = rate('carbon', 'smooth', skilled()); assert(sr >= 0.4, 'レアの道具なら、暴れる間ゆるめれば伝説も釣れる ' + sr);
+  console.log('ok 伝説の抜け道', sr.toFixed(2)); }
+
+// ---- あわせで竿をあおる合図（#7）: あわせるたびに strikeSeq が増える。何もいない時は増えない ----
+{ const st2 = C.newState(), fs = F.create(); F.begin(fs, st2, 20); let seed = 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  F.strike(fs, rng); assert(!fs.strikeSeq, '何もいない時のあわせは合図なし');
+  for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, st2, 0.6, 0.02, rng);
+  F.strike(fs, rng); assert(fs.strikeSeq === 1, '早すぎるあわせにも合図'); console.log('ok あおり合図'); }
