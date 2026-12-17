@@ -527,8 +527,9 @@ console.log('ALL OK');
   const bites = shoal => { let n = 0; for (let k = 0; k < 400; k++) { const fs = F.create(); F.begin(fs, s, 20); fs.shoal = shoal && { fish: sh.fish, size: sh.size }; let sd = k * 7919 + 99991; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 3 && !fs.nibble; i++) F.update(fs, s, 0, 1 / 30, r); if (fs.nibble) n++; } return n; };
   const b0 = bites(false), b1 = bites(true); assert(b1 > b0 * 1.8 && b1 < 400, '影の近くでは食いつきやすい（必ずではない） ' + b0 + ' → ' + b1);
-  const fs = F.create(); F.begin(fs, s, 20); const mine = list[1]; mine.taken = false; fs.shoal = mine;
+  const fs = F.create(); F.begin(fs, s, 20); const mine = list[1]; mine.taken = false; mine.size = mine.fish.size[1]; fs.shoal = mine; fs.jiai = true;
   for (let i = 0; i < 5000 && !fs.nibble; i++) F.update(fs, s, 0.6, 0.02, rng);
+  assert(fs.nibble.size === mine.size, '影の大きさの魚が掛かる（引き直さない）')
   assert(fs.nibble.fish === mine.fish && mine.taken && !fs.shoal, '食いつくのはその影の魚。影は別の場所へ移る');
   const cx = mine.cx; Sh.update(list, s, 0, 0, 0.1, wet, rng); assert(!mine.taken && mine.cx !== cx, '食いついた影は移動する');
   console.log('ok 魚影', b0, '→', b1); }
