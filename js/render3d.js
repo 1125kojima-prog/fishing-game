@@ -15,23 +15,23 @@
   const hash = (x, y, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
   // ---- 配色（エリアの theme で上書き）----
-  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', f: '#4aa3e0', x: '#3d8fae', y: '#5fb0c8', a: '#f3e2b0', d: '#d9a86a', q: '#9a9da8', c: '#cfd2d6' };
+  const DEF = { grass: ['#a1cd90', '#9ac788'], r: '#87cce8', p: '#76c2e2', s: '#63b1df', o: '#4a92cb', w: '#78dad1', m: '#3cadbe', k: '#59abc6', f: '#55a1d5', x: '#458ba6', y: '#67acc0', a: '#e7dab0', d: '#c7a473', q: '#979ca1', c: '#c9cdcf' };
   // ===== エリアごとの雰囲気（空・霧・地面・水・木・小物・生きもの）=====
   // theme は world.js の配色より優先。sky は昼の空をその色へ k だけ寄せる。treeProp は木の一部を別の物（岩・コンテナなど）に置きかえる
   const ATMOS = {
-    stream:   { theme: { grass: ['#86cf7a'], r: '#4fc0c8', p: '#3fb0c4', q: '#8a9a8c' }, sky: { top: 0x3f9ae6, hor: 0xd8f4ff, k: 0.3 }, fog: [26, 90],
-      treeProp: { kind: 'boulder', rate: 0.18 }, reeds: true, flowers: [0xffffff, 0xffe066, 0xc9a7ff], fx: 'fireflies' },
-    biglake:  { theme: { grass: ['#a3b896'], a: '#d8d2c2', k: '#2a6a96', d: '#a8865a', q: '#8d96a0' }, sky: { top: 0x86a8c8, hor: 0xeaf0f4, k: 0.55 }, fog: [16, 62], sunTint: 0xdfe8ff,
-      snow: true, treeProp: { kind: 'snowrock', rate: 0.08 }, reeds: true, flowers: [0xffffff, 0xcfe0ff], flowerRate: 0.015, tuftHue: 0.17, fx: 'snow' },
-    amazon:   { theme: { grass: ['#5aa860'], r: '#8f7a46', a: '#b89a6a' }, sky: { top: 0x6fa888, hor: 0xeef2c8, k: 0.42 }, fog: [12, 52], murk: 0.85, sunTint: 0xfff2c0,
-      ferns: true, flowers: [0xff4a3a, 0xff9a2a, 0xffd23a, 0xd84aff], flowerRate: 0.07, tuftHue: 0.3, fx: 'fireflies', fireflyDay: true },
-    sand:     { theme: { grass: ['#a8d88a'], a: '#fbeccc', s: '#3cc8c8', f: '#2aa6d0', o: '#1f7fc4' }, sky: { top: 0x2f8ee8, hor: 0xd6f6ff, k: 0.35 }, fog: [30, 100],
+    stream:   { theme: { grass: ['#8fc07f'], r: '#58b8bf', p: '#49a9ba', q: '#889488' }, sky: { top: 0x5098d5, hor: 0xdcf2fb, k: 0.3 }, fog: [26, 90],
+      treeProp: { kind: 'boulder', rate: 0.18 }, reeds: true, flowers: [0xf7f7f7, 0xebd270, 0xc4a7f2], fx: 'fireflies' },
+    biglake:  { theme: { grass: ['#a1af95'], a: '#d0cbbe', k: '#32688e', d: '#998361', q: '#8b9599' }, sky: { top: 0x8da8c1, hor: 0xebf0f3, k: 0.55 }, fog: [16, 62], sunTint: 0xdfe8ff,
+      snow: true, treeProp: { kind: 'snowrock', rate: 0.08 }, reeds: true, flowers: [0xf7f7f7, 0xc9d9f7], flowerRate: 0.015, tuftHue: 0.17, fx: 'snow' },
+    amazon:   { theme: { grass: ['#649961'], r: '#8a784b', a: '#aa956f' }, sky: { top: 0x75a289, hor: 0xebeecc, k: 0.42 }, fog: [12, 52], murk: 0.85, sunTint: 0xfff2c0,
+      ferns: true, flowers: [0xe5574a, 0xe3943d, 0xe5c24a, 0xc858e7], flowerRate: 0.07, tuftHue: 0.3, fx: 'fireflies', fireflyDay: true },
+    sand:     { theme: { grass: ['#a9ca8e'], a: '#f2e5c8', s: '#46bdbd', f: '#36a0c4', o: '#2b7db8' }, sky: { top: 0x428dd5, hor: 0xdaf4fb, k: 0.35 }, fog: [30, 100],
       parasols: 0.0035, shells: true, fx: 'gulls' },
-    tropical: { theme: { grass: ['#b9e6a1'], a: '#fff8e6', w: '#4ff0dc', m: '#16acd0' }, sky: { top: 0x1f86ec, hor: 0xc4f6ff, k: 0.45 }, fog: [32, 110], sunTint: 0xfff6dc,
-      parasols: 0.006, shells: true, flowers: [0xff3a6a, 0xff7ab0, 0xffd23a], flowerRate: 0.08, fx: 'gulls' },
-    rocks:    { theme: { grass: ['#8aa880'], q: '#5e6370', x: '#1f5a82', a: '#cfc6b0' }, sky: { top: 0x6a92bc, hor: 0xdce6ee, k: 0.45 }, fog: [18, 72],
+    tropical: { theme: { grass: ['#b9d9a2'], a: '#f9f2dd', w: '#5be4d3', m: '#24a3c2' }, sky: { top: 0x3486d7, hor: 0xcaf2f9, k: 0.45 }, fog: [32, 110], sunTint: 0xfff6dc,
+      parasols: 0.006, shells: true, flowers: [0xe54a70, 0xed81ad, 0xe5c24a], flowerRate: 0.08, fx: 'gulls' },
+    rocks:    { theme: { grass: ['#8b9f81'], q: '#5e656a', x: '#26597b', a: '#c6bfae' }, sky: { top: 0x7292b4, hor: 0xdee6ec, k: 0.45 }, fog: [18, 72],
       treeProp: { kind: 'crag', rate: 0.35 }, lighthouse: true, flowerRate: 0.02, fx: 'gulls' },
-    harbor:   { theme: { grass: ['#a8c98a'], c: '#c4c7cc', y: '#3a8890', d: '#b0905e' }, sky: { top: 0x5a9ade, hor: 0xf6e8d8, k: 0.25 }, fog: [22, 85], murk: 0.45,
+    harbor:   { theme: { grass: ['#a6bc8c'], c: '#bfc3c5', y: '#40838a', d: '#a18b64' }, sky: { top: 0x679ad1, hor: 0xf3e8db, k: 0.25 }, fog: [22, 85], murk: 0.45,
       treeProp: { kind: 'containers', rate: 0.6 }, harborProps: true, flowerRate: 0.025, fx: 'gulls' },
   };
   const th = (area, k) => { const a = ATMOS[area.id]; return (a && a.theme[k]) || (area.theme && area.theme[k]) || DEF[k]; };
@@ -429,7 +429,7 @@
           if (k === 'snowrock') { const sn = part(new THREE.SphereGeometry(s * 0.85, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), 0xf4f8ff); sn.position.copy(b.position); sn.position.y += s * 0.18; sn.scale.set(1, 0.55, 1); g.add(sn); }
           if (k === 'boulder' && i === 0) { const moss = part(new THREE.SphereGeometry(s * 0.8, 10, 6, 0, Math.PI * 2, 0, Math.PI / 3), 0x6a9a4a); moss.position.copy(b.position); moss.position.y += s * 0.2; moss.scale.set(1, 0.5, 1); g.add(moss); } }
       } else if (k === 'containers') {
-        const cols = [0xd8503a, 0x2f7fd0, 0x3aa86a, 0xf2a83a, 0x8a5ad0], n = 1 + Math.floor(h * 2.5);
+        const cols = [0xbd5848, 0x4479af, 0x479067, 0xd39c4a, 0x8561ba], n = 1 + Math.floor(h * 2.5);
         for (let i = 0; i < n; i++) { const b = part(new THREE.BoxGeometry(0.95, 0.8, 1.9), cols[Math.floor(hash(c, r, 80 + i) * cols.length)]); b.position.set(0, 0.4 + i * 0.82, 0); g.add(b);
           const rib = part(new THREE.BoxGeometry(0.97, 0.06, 1.92), 0xffffff); rib.position.set(0, 0.62 + i * 0.82, 0); rib.scale.set(1, 1, 1); rib.children[0].material.opacity = 0.3; rib.children[0].material.transparent = true; g.add(rib); }
       }
@@ -460,7 +460,7 @@
     if (ferns.length) { const g = new THREE.PlaneGeometry(0.35, 1.1); g.translate(0, 0.55, 0); g.rotateX(-0.9);
       inst(g, 0x2f8a3a, ferns.flatMap(p => [0, 1, 2, 3, 4].map(j => [p[0], p[1], j])), (d, [c, r, j]) => { d.position.set(c + 0.5, 0, r + 0.5); d.rotation.set(0, j * 1.26 + hash(c, r, 3), 0); d.scale.setScalar(0.8 + hash(c, r, j) * 0.6); }); }
     if (shells.length) inst(new THREE.SphereGeometry(0.06, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xffd8c8, shells, (d, [c, r]) => { d.position.set(c + hash(c, r, 1), 0.01, r + hash(c, r, 2)); d.scale.set(1, 0.5, 1.3); });
-    pars.forEach(([c, r], i) => { const g = new THREE.Group(), cols = [0xe8503a, 0x2f9ae0, 0xffc83a, 0x3ac08a];
+    pars.forEach(([c, r], i) => { const g = new THREE.Group(), cols = [0xcb5949, 0x3f8ec2, 0xdfb64a, 0x4aa37f];
       const pole = part(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 6), 0xffffff); pole.position.y = 0.95; pole.rotation.z = 0.12; g.add(pole);
       const top = part(new THREE.ConeGeometry(1.0, 0.4, 8, 1, true), cols[i % cols.length], { mat: { side: THREE.DoubleSide } }); top.position.set(0.12, 1.85, 0); g.add(top);
       const towel = part(new THREE.BoxGeometry(0.6, 0.02, 1.2), cols[(i + 1) % cols.length]); towel.position.set(0.7, 0.02, 0.2); g.add(towel);
@@ -874,8 +874,8 @@
 
   // ===== 空・光（時刻と天気）=====
   const KEYS = [ // 時刻, 空色, 太陽色, 太陽の強さ, 環境光の強さ
-    [0, 0x0d1530, 0x7788ff, 0.25, 0.55], [5, 0x141c40, 0x8899ff, 0.3, 0.55], [6.5, 0xf2a98c, 0xffb27a, 0.7, 0.75], [8, 0x8fd3f4, 0xffffff, 1.0, 0.85],
-    [15.5, 0x8fd3f4, 0xffffff, 1.0, 0.85], [17.5, 0xf7a86a, 0xffa860, 0.85, 0.75], [19, 0x2a2f62, 0x9aa5ff, 0.35, 0.6], [21, 0x0d1530, 0x7788ff, 0.25, 0.55], [24, 0x0d1530, 0x7788ff, 0.25, 0.55]];
+    [0, 0x0d1530, 0x7788ff, 0.25, 0.55], [5, 0x141c40, 0x8899ff, 0.3, 0.55], [6.5, 0xf2a98c, 0xffb27a, 0.7, 0.75], [8, 0x9ccfe7, 0xffffff, 1.0, 0.85],
+    [15.5, 0x9ccfe7, 0xffffff, 1.0, 0.85], [17.5, 0xf7a86a, 0xffa860, 0.85, 0.75], [19, 0x2a2f62, 0x9aa5ff, 0.35, 0.6], [21, 0x0d1530, 0x7788ff, 0.25, 0.55], [24, 0x0d1530, 0x7788ff, 0.25, 0.55]];
   const cA = new THREE.Color(), cB = new THREE.Color(), tmpC = new THREE.Color();
   function sky(clock, weather) {
     let i = 0; while (i < KEYS.length - 2 && clock >= KEYS[i + 1][0]) i++;
