@@ -47,8 +47,8 @@ GameFont.ready(function () {
   // あわせる（アタリの「食う」の間に押すと魚が掛かる）。ヒットの音と振動は、フェーズが変わった次のフレームの update() が1回だけ出す
   const strike = () => { const r = F.strike(game.fs); if (r !== 'none') Sfx.strike(); if (r === 'early') Sfx.splash(false); return r; };
   const pressAction = () => { if (game.fs.phase === 'idle' && !$('btn-action').hidden) cast(); };
-  // 狙う向き: 3Dではカメラの正面（キャラはキャスト時にそちらを向く）
-  const aimDir = () => { if (!use3d) return game.face; const f = R3.camForward(); return { x: f.x, y: f.y }; };
+  // 狙う向き: 3Dではカメラの正面（キャラはキャスト時にそちらを向く）。カメラが水と反対（キャラを正面から見ている）なら、キャラの向きで投げる
+  const aimDir = () => { if (!use3d) return game.face; const f = R3.camForward(), d = { x: f.x, y: f.y }; return game.area.findCastTarget(game.x, game.y, d, 3 + C.rodOf(state).power, game.big) ? d : game.face; };
   function cast() {
     if (game.riding) { app.say('バイクをおりてからキャストしよう'); return; }
     const rod = C.rodOf(state), dir = aimDir();
