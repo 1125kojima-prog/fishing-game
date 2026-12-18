@@ -58,7 +58,7 @@
       sh.fragmentShader = 'varying vec3 vWPos;\nuniform vec3 uPlayer;\nuniform float uFloor;\nuniform float uRadius;\n' + sh.fragmentShader.replace('void main() {', `void main() {
         vec3 abF = uPlayer - cameraPosition; float tF = clamp(dot(vWPos - cameraPosition, abF) / max(dot(abF, abF), 0.001), 0.0, 1.0);
         float segF = distance(vWPos, cameraPosition + abF * tF);
-        float keepF = min(smoothstep(uRadius, uRadius + 1.4, segF) + step(0.98, tF), 1.0);            // キャラとの間は消す
+        float keepF = min(smoothstep(uRadius, uRadius + 0.3, segF) + step(0.98, tF), 1.0);            // キャラとの間は消す
         keepF = min(keepF, smoothstep(2.0, 4.0, distance(vWPos, cameraPosition)));       // カメラのすぐ近くも消す
         vec2 qF = mod(floor(gl_FragCoord.xy), 4.0); float thF = (mod(qF.x + qF.y * 2.0, 4.0) * 4.0 + qF.y) / 16.0 + 0.03;
         if (vWPos.y > uFloor && keepF < thF) discard;`);
