@@ -746,7 +746,7 @@
   // 模様のテクスチャを側面に貼る。ひれ・尾はイラストを薄い板にして胴体に差し込む。尾に近いほど大きくくねって泳ぐ
   const fishU = { time: { value: 0 } }, fishArt = {}, Art = window.GameFishArt;
   // 魚影の濃さ（釣り中／泳いでいる魚）・大物とみなす大きさ（種の最小〜最大の割合）・背びれの色・寄ってくる距離
-  const OPENSEA = { fog: [10, 46] };   // 大型ボートで沖に出たとき。岸の木は描かず、この霧で隠す
+  const OPENSEA = { fog: [16, 56] };   // 大型ボートで沖に出たとき。岸の木は描かず、この霧で隠す
   const SHADOW = { alpha: 0.9, shoalAlpha: 0.65, bigFrac: 0.7, fin: 0x1b2433, nearDist: 1.5 };
   function swimShader(mat, amp, speed) {
     mat.onBeforeCompile = sh => {
