@@ -437,3 +437,45 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   .eq-card { flex-wrap: wrap; gap: 8px 10px; } .eq-icon { width: 56px; } .eq-icon svg { width: 56px; } .eq-kind { width: 56px; }
   .eq-text { flex: 1 1 100%; order: 1; } .eq-card button { margin-left: auto; }
 }
+
+/* ===== 画面をすっきり（文字・ボタンを小さく／ニュースは左／視点ボタン）===== */
+:root { --mm-w: 104px; --mm-h: 73px; }
+#minimap { width: var(--mm-w); height: var(--mm-h); }
+#hud > span { font-size: 12px; padding: 2px 8px; } #hud > #area { font-size: 13px; }
+#hud #btn-menu, #btn-view { position: fixed; right: calc(8px + env(safe-area-inset-right)); margin: 0; border: 1px solid var(--ui-gold); background: var(--ui-bg); color: var(--ui-ink); border-radius: var(--ui-r); font-weight: bold; font-size: 12px; padding: 5px 12px; }
+#hud #btn-menu { top: calc(8px + env(safe-area-inset-top)); }
+#btn-view { top: calc(40px + env(safe-area-inset-top)); z-index: 2; color: var(--ui-gold); padding: 4px 10px; font-size: 11px; }
+#hud { padding-right: 80px; }
+body #message, body #message:not(:empty) { left: calc(8px + env(safe-area-inset-left)); right: auto; transform: none; text-align: left; top: calc(var(--mm-h) + 16px + env(safe-area-inset-top)) !important;
+  max-width: min(40vw, 320px); width: max-content; white-space: normal; font-size: 12px; line-height: 1.4; padding: 5px 10px; background: rgba(27,36,58,.78); }
+body #message:empty { display: none; }
+#btn-action { width: 96px !important; height: 96px !important; font-size: 17px !important; }
+#stick { width: 100px; height: 100px; } #stick-knob { width: 42px; height: 42px; left: 29px; top: 29px; }
+#pad-area { gap: 6px; } #pad-area button { font-size: 12px; padding: 6px 12px; white-space: nowrap; }
+#btn-strike { padding: 10px 14px; font-size: 14px; bottom: 140px; } #btn-stop { padding: 10px 10px; font-size: 12px; bottom: 140px; right: 120px; white-space: nowrap; }
+/* 縦持ちでは情報チップは地図の下の段。ニュースはその下の左 */
+@media (max-width: 600px) and (orientation: portrait) {
+  #hud { padding-right: 0; }
+  body #message, body #message:not(:empty) { top: calc(var(--mm-h) + 50px + env(safe-area-inset-top)) !important; max-width: 62vw; }
+  #hud #btn-menu { top: calc(10px + env(safe-area-inset-top)); } #btn-view { top: calc(42px + env(safe-area-inset-top)); }
+  #btn-action { width: 92px !important; height: 92px !important; }
+  #stick { width: 104px; height: 104px; } #stick-knob { left: 31px; top: 31px; }
+}
+/* 横持ち（高さが低い）: さらに小さく */
+@media (max-height: 480px) and (orientation: landscape) {
+  :root { --mm-w: 90px; --mm-h: 63px; }
+  #hud { left: calc(var(--mm-w) + 16px + env(safe-area-inset-left)); }
+  #hud > span { font-size: 11px; padding: 2px 7px; } #hud > #area { font-size: 12px; }
+  #btn-action { width: 78px !important; height: 78px !important; font-size: 15px !important; }
+  #stick { width: 88px; height: 88px; bottom: calc(12px + env(safe-area-inset-bottom)); } #stick-knob { width: 38px; height: 38px; left: 25px; top: 25px; }
+  #pad-area { bottom: calc(12px + env(safe-area-inset-bottom)); gap: 5px; } #pad-area button { font-size: 11px; padding: 4px 10px; }
+  #btn-strike { padding: 8px 12px; font-size: 13px; bottom: 112px; } #btn-stop { padding: 8px 8px; font-size: 11px; bottom: 112px; right: 108px; }
+  body #message, body #message:not(:empty) { font-size: 11px; padding: 4px 8px; }
+}
+@media (max-height: 340px) and (orientation: landscape) {
+  :root { --mm-w: 78px; --mm-h: 54px; }
+  #btn-action { width: 68px !important; height: 68px !important; font-size: 13px !important; }
+  #stick { width: 78px; height: 78px; } #stick-knob { width: 34px; height: 34px; left: 22px; top: 22px; }
+  #btn-strike { bottom: 96px; } #btn-stop { bottom: 96px; right: 100px; }
+  #pad-area button { font-size: 10.5px; padding: 3px 8px; }
+}

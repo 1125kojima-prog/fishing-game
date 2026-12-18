@@ -14,12 +14,11 @@
     const paused = () => ['bag-overlay', 'menu', 'map-overlay', 'banner', 'sell-overlay', 'bulletin-overlay', 'results-overlay', 'vend-overlay', 'day-overlay'].some(id => !$(id).hidden);
 
     function renderHud() {
-      const state = app.state, p = C.progress(state);
+      const state = app.state;
       $('area').textContent = game.area.name;
       $('datetime').textContent = `Day ${state.day} ${C.clockText(state)}（${C.byId(D.TIMES, state.time).name}）`;
       $('env').textContent = C.byId(D.WEATHERS, state.weather).name;
-      $('cooler').textContent = 'クーラー ' + state.cooler.length + '匹';
-      $('coins').textContent = state.coins + ' コイン'; $('progress').textContent = `図鑑 ${p.caught}/${p.total}`;
+      $('coins').textContent = state.coins + ' コイン'; $('btn-view').textContent = state.fpv ? '一人称' : '三人称';   // クーラー・図鑑・バッグはメニューの中
       const ev = state.event, el = $('event-hud');
       if (!ev) { el.hidden = true; return; }
       const rows = Tn.ranking(ev), me = rows.find(r => r.isPlayer), unit = ev.kind === 'count' ? '匹' : '点';
