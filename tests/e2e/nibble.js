@@ -13,12 +13,11 @@ module.exports = () => run('アタリとあわせる', async (p, { ev, assert })
   await p.keyboard.press('Space');   // 早すぎ
   await p.waitForFunction(() => window.__game.game.fs.phase === 'retrieve' && !window.__game.game.fs.nibble, null, { timeout: 5000 });
   assert(await ev(() => window.__game.game.fs.msg.includes('早すぎ')), '早すぎると逃げる');
-  await p.waitForFunction(() => document.getElementById('btn-strike').hidden, null, { timeout: 5000 });
 
   await setup(); await goto('bite');
   assert(await ev(() => window.__game.game.fs.peck === 'bite'), '食う');
   await ev(() => { window.__game.game.fs.nibble.t = 30; });   // 画面側の確認中に時間切れにならないよう延ばす
-  await p.waitForFunction(() => document.getElementById('btn-strike').classList.contains('bite'), null, { timeout: 5000 });
+  assert(await ev(() => !document.getElementById('btn-strike').classList.contains('bite')), 'ボタンは光って教えない');
   assert((await ev(() => window.__vib.length)) >= 1, 'アタリで振動');
   const vibBefore = await ev(() => window.__vib.length);
   await p.click('#btn-strike', { force: true });

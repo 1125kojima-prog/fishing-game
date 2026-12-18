@@ -40,6 +40,9 @@
   // 太陽の影: キャラの周り（±range タイル）だけ。スマホ（指で触る画面）は軽くするため解像度を下げる
   const SUNSHADOW = { size: 1024, sizeCoarse: 512, range: 15, off: /[?&]shadow=0\b/.test(location.search), near: 1, far: 60, bias: -0.0005, normalBias: 0.03, exposure: 1 };
   // あわせの竿のあおり（秒・角度）。early は早すぎたときの小さい動き
+  // アタリの見せ方。餌釣りはウキ（前アタリ＝かすかにふるえる／つつき＝ちょん／食う＝ぐっと沈む）、ルアーは竿のしなり
+  const FLOAT = { pre: 0.015, tap: 0.1, bite: 0.5, biteSec: 0.07 }, ROD_BITE = { pre: 0.04, tap: 0.3, bite: 1.2, biteSec: 0.08 };
+  const nibPhase = fs => { const n = fs.nibble, e = n.seq[n.i]; return { el: e.t - n.t, k: Math.min(1, Math.max(0, (e.t - n.t) / e.t)) }; };
   const STRIKE = { dur: 0.4, rod: 1.0, arm: 0.8, bend: 0.5, early: 0.6 };
   const MAT = { roughness: 0.8, metalness: 0 }, LIGHT = { sun: 0.7, amb: 0.65 };   // LIGHT: 昼夜の光の強さにかける倍率
   const toon = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color }, MAT, o));
@@ -848,6 +851,8 @@
   function buildFx() {
     const lure = new THREE.Group(); lure.add(part(new THREE.SphereGeometry(0.07, 8, 6), 0xff5a5a));
     const tail = part(new THREE.ConeGeometry(0.05, 0.14, 6), 0xdfe6ee); tail.rotation.x = Math.PI / 2; tail.position.z = -0.1; lure.add(tail); fx.lure = lure;
+    const fl = new THREE.Group(), flB = part(new THREE.SphereGeometry(0.08, 8, 6), 0xffffff), flC = part(new THREE.SphereGeometry(0.083, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2.4), 0xe5392e), flS = part(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 5), 0xe5392e);
+    flB.scale.y = 1.3; flC.scale.y = 1.3; flC.position.y = 0.02; flS.position.y = 0.2; [flB, flC, flS].forEach(o => fl.add(o)); fx.float = fl;
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(16 * 3), 3));
     fx.line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffffff })); fx.line.frustumCulled = false; fx.lineN = 16;
     const ringG = new THREE.RingGeometry(0.2, 0.28, 24); ringG.rotateX(-Math.PI / 2);
@@ -859,7 +864,7 @@
     const finM = new THREE.MeshBasicMaterial({ color: SHADOW.fin, side: THREE.DoubleSide });
     const shadowMesh = alpha => { const m = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ transparent: true, opacity: alpha, depthWrite: false })); m.renderOrder = 2; m.userData.fin = new THREE.Mesh(finG, finM); m.add(m.userData.fin); return m; };
     fx.fish = shadowMesh(SHADOW.alpha);
-    [fx.lure, fx.line, fx.splash, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
+    [fx.lure, fx.float, fx.line, fx.splash, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
     // 水中を泳ぐ魚影（なんとなく見える程度に薄く）
     fx.shoal = [];
     for (let i = 0; i < root.GameCore.SHOAL.count; i++) { const m = shadowMesh(SHADOW.shoalAlpha); m.visible = false; scene.add(m); fx.shoal.push(m); }
@@ -1039,6 +1044,8 @@
       else { const k = (u - 0.5) / 0.25; rodX = lerp(0.15, -0.6, k); armX = -1.0; bend = lerp(0.7, 0.1, k); }
     } else if (phase === 'retrieve') { rodX = -0.55 + Math.sin(t * 3) * 0.02; bend = 0.1; }
     else if (phase === 'fight') { rodX = -0.95; bend = 0.25 + 0.75 * Math.min(1, Math.max(0, fs.tension)) + Math.sin(t * 25) * 0.03 * (fs.mode === 'run' ? 1 : 0.3); armX = -1.25; }
+    const isLure = !!fs.bait && fs.bait.kind === 'lure', nibbling = phase === 'retrieve' && !!fs.nibble;
+    if (nibbling && isLure) { const { el, k } = nibPhase(fs); bend += fs.peck === 'pre' ? Math.sin(t * 35) * ROD_BITE.pre * Math.sin(Math.PI * k) : fs.peck === 'tap' ? ROD_BITE.tap * Math.sin(Math.PI * k) : fs.peck === 'bite' ? ROD_BITE.bite * Math.min(1, el / ROD_BITE.biteSec) + Math.sin(t * 40) * 0.06 : 0; }   // ルアー: アタリは竿に出る
     if ((fs.strikeSeq || 0) !== strikeSeen) { strikeSeen = fs.strikeSeq || 0; strikeT = t; strikeK = phase === 'fight' ? 1 : STRIKE.early; }   // あわせ: 竿を上へあおる
     if (fishing && t - strikeT < STRIKE.dur) { const f = Math.sin((t - strikeT) / STRIKE.dur * Math.PI) * strikeK; rodX -= STRIKE.rod * f; armX -= STRIKE.arm * f; bend += STRIKE.bend * f; }
     P.rod.rotation.x += (rodX - P.rod.rotation.x) * Math.min(1, 18 * dt);
@@ -1070,7 +1077,7 @@
     P.root.updateMatrixWorld(true); P.tip.getWorldPosition(tipPos);
 
     { const bt = root.GameData.BAITS.find(b => b.id === state.bait); if (bt && bt.hex && fx.lureHex !== bt.hex) { fx.lureHex = bt.hex; fx.lure.children[0].children[0].material.color.set(bt.hex); } }
-    fx.lure.visible = fx.line.visible = fishing;
+    fx.line.visible = fishing; fx.lure.visible = fishing && !(fs.bait && fs.bait.kind !== 'lure'); fx.float.visible = fishing && !!fs.bait && fs.bait.kind !== 'lure';
     const nib = phase === 'retrieve' && fs.nibble, shadowFish = phase === 'fight' ? fs : nib;
     if (shadowFish) setShadow(fx.fish, shadowFish.fish, shadowFish.size);
     fx.fish.visible = !!shadowFish && fx.fish.userData.ready; if (fx.fightFish && phase !== 'fight') fx.fightFish.visible = false;
@@ -1082,6 +1089,8 @@
       else lurePos.copy(land);
       if (u >= 0.8 && splashT < -1) splashT = t;
       fx.lure.position.copy(lurePos); fx.lure.rotation.y = fyaw;
+      let fdy = 0; if (nib && !isLure) { const { el, k } = nibPhase(fs); fdy = fs.peck === 'pre' ? Math.sin(t * 35) * FLOAT.pre * Math.sin(Math.PI * k) : fs.peck === 'tap' ? -FLOAT.tap * Math.sin(Math.PI * k) : fs.peck === 'bite' ? -FLOAT.bite * Math.min(1, el / FLOAT.biteSec) + Math.sin(t * 50) * 0.01 : 0; }   // 餌: アタリはウキに出る（食うとぐっと沈む）
+      fx.float.position.set(lurePos.x, lurePos.y + 0.04 + fdy, lurePos.z);
       const pos = fx.line.geometry.attributes.position, sag = phase === 'fight' ? (1 - Math.min(1, fs.tension * 1.2)) * 0.25 : (u < 0.8 ? 0.15 : 0.5);
       for (let i = 0; i < fx.lineN; i++) { const k = i / (fx.lineN - 1); pos.setXYZ(i, lerp(tipPos.x, lurePos.x, k), lerp(tipPos.y, lurePos.y, k) - Math.sin(Math.PI * k) * sag * Math.max(0.3, Math.min(3, tipPos.distanceTo(lurePos) * 0.2)), lerp(tipPos.z, lurePos.z, k)); }
       pos.needsUpdate = true;
