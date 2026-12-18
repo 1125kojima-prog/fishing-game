@@ -15,7 +15,10 @@ module.exports = () => run('根潜り', async (p, { ev, assert }) => {
   await p.waitForFunction(() => window.__game.game.fs.lat > 3, null, { timeout: 8000 });   // 遅い CI でもゲームの時間が進むのを待つ
   assert(await ev(() => !!window.__game.game.fs.root), '予告: ラインが根の方（横）へ引かれる');
   await shot('warn');
-  await p.waitForFunction(() => window.__game.game.fs.root && window.__game.game.fs.root.s === 'hole', null, { timeout: 5000 });
-  const d0 = await ev(() => window.__game.game.fs.fishDist); await p.waitForTimeout(1000); await shot('hole');
-  assert((await ev(() => window.__game.game.fs.fishDist)) > d0, '根の中: 距離が戻る');
+  // 以降は、遅い CI でも揺れないよう、ゲームの時間を直接進める
+  await ev(() => { const g = window.__game.game, s = window.__game.state(); for (let i = 0; i < 200 && g.fs.root && g.fs.root.s === 'warn'; i++) GameFishing.update(g.fs, s, 0, 1 / 30); });
+  assert(await ev(() => window.__game.game.fs.root && window.__game.game.fs.root.s === 'hole'), '予告のあいだ巻かないと根に入られる');
+  const d0 = await ev(() => window.__game.game.fs.fishDist); await shot('hole');
+  await ev(() => { const g = window.__game.game, s = window.__game.state(); for (let i = 0; i < 30; i++) GameFishing.update(g.fs, s, 1, 1 / 30); });
+  assert((await ev(() => window.__game.game.fs.fishDist)) > d0, '根の中: 巻いても距離が戻る');
 }, { width: 900, height: 500 });
