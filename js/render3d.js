@@ -746,6 +746,7 @@
   // 模様のテクスチャを側面に貼る。ひれ・尾はイラストを薄い板にして胴体に差し込む。尾に近いほど大きくくねって泳ぐ
   const fishU = { time: { value: 0 } }, fishArt = {}, Art = window.GameFishArt;
   // 魚影の濃さ（釣り中／泳いでいる魚）・大物とみなす大きさ（種の最小〜最大の割合）・背びれの色・寄ってくる距離
+  const OPENSEA = { fog: [10, 46] };   // 大型ボートで沖に出たとき。岸の木は描かず、この霧で隠す
   const SHADOW = { alpha: 0.9, shoalAlpha: 0.65, bigFrac: 0.7, fin: 0x1b2433, nearDist: 1.5 };
   function swimShader(mat, amp, speed) {
     mat.onBeforeCompile = sh => {
@@ -973,7 +974,7 @@
     const indoor = !!view.interior;
     skyDome.visible = !indoor; clouds.forEach(c => { c.visible = !indoor; });
     if (indoor) { sunSprite.visible = false; renderer.setClearColor(0x2b2230); scene.fog.near = 200; scene.fog.far = 400; sun.color.set(0xfff0d8); sun.intensity = 0.38; hemi.intensity = 0.46; hemi.color.set(0xfff6ea); hemi.groundColor.set(0xb89a7a); }
-    else { const fg = (atm && atm.fog) || [22, 80], wet = state.weather === 'rainy' ? 0.6 : state.weather === 'cloudy' ? 0.85 : 1; scene.fog.near = fg[0] * wet; scene.fog.far = fg[1] * wet; hemi.color.set(0xffffff); }
+    else { const fg = game.big ? OPENSEA.fog : (atm && atm.fog) || [22, 80], wet = state.weather === 'rainy' ? 0.6 : state.weather === 'cloudy' ? 0.85 : 1; scene.fog.near = fg[0] * wet; scene.fog.far = fg[1] * wet; hemi.color.set(0xffffff); }
     updateLife(atm || {}, camera.position.x, camera.position.z, t, dt, state.clock, state.weather, indoor);
     { const lh = view.group && view.group.userData.lighthouse; if (lh) { lh.userData.beam.rotation.y = t * 0.8; lh.userData.beam.visible = night || state.clock >= 17.5 || state.weather !== 'sunny'; }
       const lamps = view.group && view.group.userData.lamps; if (lamps) lamps.forEach(m => m.color.set(night || state.clock >= 17.5 ? 0xfff0b0 : 0xd8d8d0));
@@ -981,7 +982,7 @@
     // 木: 霧の向こうは描かない。プレイヤーに近いかたまりだけ、見通し用の材質にする
     (view.group && view.group.userData.trees || []).forEach(({ im, center, tree }) => {
       const flat = (a) => Math.hypot(a.x - center.x, a.z - center.z);
-      im.visible = flat(camera.position) - 26 < scene.fog.far;
+      im.visible = !game.big && flat(camera.position) - 26 < scene.fog.far;
       im.material = flat({ x: game.x * U, z: game.y * U }) < 34 ? tree.fade : tree.plain; });
     if (!indoor) clouds.forEach(c => { const u = c.userData; u.a += 0.004 * dt; c.position.set(camera.position.x + Math.cos(u.a) * u.d, camera.position.y + u.y - 6, camera.position.z + Math.sin(u.a) * u.d); c.material.opacity = state.weather === 'sunny' ? 0.92 : 1; c.material.color.copy(night ? new THREE.Color(0x44507a) : state.weather === 'rainy' ? new THREE.Color(0x8a94a2) : new THREE.Color(0xffffff)); c.visible = true; });
 
