@@ -249,7 +249,9 @@ GameFont.ready(function () {
     move(dt); // 釣り中・見せびらかし中は動かない（GamePlayer が歩きモーションも止める）
     if (game.showoff) { game.showoff.t += dt; if (game.showoff.t > 4.5) app.endShowoff(); }
     else if (game.fs.phase !== 'idle') {
-      const v = app.reelSpeed(dt); game.reelV = v; F.update(game.fs, state, v, dt);
+      const v = app.reelSpeed(dt); game.reelV = v;
+      if (game.fs.phase === 'fight' && use3d) { const f = R3.camForward(), c = game.castDir; game.fs.tilt = Math.max(-1, Math.min(1, app.moveInput().x)) * Math.sign(f.x * c.x + f.y * c.y); }   // 竿の倒し: 画面の右＝魚から見た右（カメラが投げた向きの前後どちらでも合うように）
+      F.update(game.fs, state, v, dt);
       if (game.fs.nibble !== nibSeen) { nibSeen = game.fs.nibble; if (nibSeen) Sfx.near(); }   // 魚影が寄ってきた
       if (game.fs.phase === 'retrieve' && game.fs.peckSeq !== peckSeq) { peckSeq = game.fs.peckSeq; Sfx.peck(game.fs.peck === 'bite'); app.peckFeel(game.fs.peck === 'bite'); }   // つつき／食う
       if (game.fs.phase === 'fight' && sfxPhase === 'retrieve') { Sfx.hit(); if (game.fs.fish.nushi) Sfx.nushi(); app.hitFeel(game.fs.fish, game.fs.size); }   // ヒット: 音・振動・画面のゆれ

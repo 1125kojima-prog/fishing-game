@@ -507,6 +507,7 @@ manbou|マンボウ|Mola mola|offshore|legendary|150-330|ikagire|5|3000|N|S
   FISH.forEach(fi => { const add = []; fi.baits.forEach(b => (ALSO[b] || []).forEach(x => add.push(x)));
     if (fi.locs.some(l => ['stream', 'biglake', 'amazon'].includes(l)) && fi.baits.includes('worm')) add.push('zarigani');
     add.forEach(x => { if (!fi.baits.includes(x)) fi.baits.push(x); }); });
+  FISH.forEach(fi => { fi.reef = /^(Sebastes|Sebastiscus|Epinephelus|Cephalopholis|Hyporthodus|Hexagrammos|Plectropomus|Pterois|Scorpaena)\b/.test(fi.sci); });   // 根魚（岩やサンゴの穴に潜る。ファイトの「根潜り」に使う）
   FISH.forEach(fi => { fi.times = HABITS[fi.id].times; fi.weather = HABITS[fi.id].weather; });
 
   // お金の桁（2026-12: 船の1000万コインに合わせて、船以外の値段・売値をまとめて20倍にした）。ここで一度だけ掛ける
