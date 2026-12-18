@@ -56,6 +56,7 @@ assert(W.order.length === 7);
 for (const id of W.order) {
   const a = W.areas[id];
   a.waypoints.forEach(w => assert(a.canStand(w.x, w.y, 'foot'), id + ' wp ' + w.id));
+  a.waypoints.forEach((w, i) => a.waypoints.slice(i + 1).forEach(q => assert(Math.hypot(w.c - q.c, w.r - q.r) >= 4, id + ' wp 重なり ' + w.name + '/' + q.name)));   // 地図で2つ重ならない
   a.createBoats().forEach(b => assert(a.canStand(b.x, b.y, 'boat'), id + ' boat ' + b.id));
   assert(a.spawn && a.canStand(a.spawn.x, a.spawn.y, 'foot'), id + ' spawn');
   assert(a.W >= 160 && a.H >= 120, id + ' is big'); assert(a.waypoints.length >= 5, id + ' waypoints');
