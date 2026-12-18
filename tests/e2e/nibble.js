@@ -26,4 +26,11 @@ module.exports = () => run('アタリとあわせる', async (p, { ev, assert })
   assert((await ev(() => window.__vib.length)) - vibBefore === 1, 'ヒットの振動は1回だけ: ' + ((await ev(() => window.__vib.length)) - vibBefore));
   assert(await ev(() => window.__game.game.fs.fish && window.__game.game.fs.size > 0), '食う間にあわせると掛かる');
   await p.waitForFunction(() => document.getElementById('btn-strike').hidden, null, { timeout: 5000 });
+  // 巻き上げてやめる: 釣り中（巻いている間）だけ出て、押すと釣りが終わる。ファイト中は出ない
+  await setup(); assert(await ev(() => !document.getElementById('btn-stop').hidden), '巻いている間は「やめる」が出る');
+  await p.click('#btn-stop', { force: true });
+  await p.waitForFunction(() => window.__game.game.fs.phase === 'idle', null, { timeout: 5000 });
+  assert(await ev(() => document.getElementById('btn-stop').hidden), 'やめたら消える');
+  await ev(() => { window.__game.game.fs.phase = 'fight'; }); await p.waitForTimeout(300);
+  assert(await ev(() => document.getElementById('btn-stop').hidden), 'ファイト中は出ない');
 }, { width: 1100, height: 700 });

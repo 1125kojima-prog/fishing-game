@@ -81,6 +81,7 @@
     function orbitKeys(dt) { if (keys.has('q') || keys.has('e')) R3.orbit(((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * 1.8 * dt, 0); }
 
     $('btn-strike').addEventListener('pointerdown', e => { e.preventDefault(); if (!app.paused()) app.strike(); });
+    $('btn-stop').addEventListener('pointerdown', e => { e.preventDefault(); if (!app.paused() && app.game.fs.phase === 'retrieve') root.GameFishing.cancel(app.game.fs); });   // 巻き上げてやめる（ファイト中は出さない）
     document.addEventListener('pointerdown', () => Sfx.unlock(), true); document.addEventListener('keydown', () => Sfx.unlock(), true);
     bindStick(); bindPad();
     return { moveInput, reelSpeed, bindCamera, orbitKeys };
