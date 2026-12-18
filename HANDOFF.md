@@ -116,3 +116,6 @@
 - `data.js` の `reef`（学名の属で判定した根魚）か、difficulty が `TUNE.rootHard` 以上の魚が、暴れ始めるときに `TUNE.rootChance(Hard)` で根潜りの予告に入る（difficulty が `rootMinDiff` 未満は出ない。1回のファイトで最大 `rootMax` 回）。
 - 予告（`rootWarn` 秒）: ウキ・ラインが横へ引かれ、竿が曲がって震える。`rootFast` 以上の速さで合計 `rootNeed` 秒巻くと引き剥がせる（テンション +`rootSpike`・距離 -`rootPry`）。失敗すると `rootHole` 秒は巻けず、テンションは下がり、距離が戻る。
 - 引き剥がしたあとも速巻きを続けると、弱い道具では切れる。文字では教えない。
+
+## 走る向きを見やすく（`render3d.js` の `RUNFX`）
+- ファイト中の魚影を大きく（最小 `minLen`、走るときさらに）、横ぶれの見た目を `view` 倍、水しぶきを走るほど大きく、走る向きの後ろに白い航跡（`fx.wake`）を出す。ロジック（`TUNE`）は変えていない。
