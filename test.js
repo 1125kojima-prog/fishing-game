@@ -583,5 +583,8 @@ console.log('ALL OK');
   assert(flips > 0 && flips < 40, '主の大暴れは途中で向きが変わることがある ' + flips);
   console.log('ok 左右の走りと竿の倒し'); }
 
+// ゲージの端: 適正付近は0、端（0.95/0.05）で1
+{ assert(F.edge(0.5) === 0 && F.edge(0.7) === 0 && F.edge(0.95) > 0.999 && F.edge(0.05) > 0.999 && F.edge(0.85) > 0 && F.edge(0.85) < 1, 'F.edge'); console.log('ok ゲージの端'); }
+
 // ---- 効果音（#1）: 新しい音が、音の出せない環境（Node）でも落ちずに呼べる ----
 { const Sfx = require('./js/sfx.js'); ['strike', 'near', 'flock', 'nushi', 'levelup'].forEach(k => { assert(typeof Sfx[k] === 'function', '効果音 ' + k); Sfx[k](); }); console.log('ok 効果音'); }

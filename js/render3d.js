@@ -45,6 +45,7 @@
   // 一人称視点: 目の高さ（注視点から上へ）と少し前、まっすぐ前を向くときの cam.pitch（これより小さいと見上げ、大きいと見下ろす）
   const FPV = { eye: 0.5, fwd: 0.12, level: 0.35, turnSec: 0.8, rodSide: 0.42, rodUp: 0.4, rodFwd: 0.3 };   // rodSide/rodUp/rodFwd: 竿の根もとを目の前（画面の右下）へ寄せる量
   const SWIM = { turn: 0.9 };   // ファイト中、横へ走る魚が走る向きへ頭を向ける量（ラジアン）
+  const EDGE_BEND = { add: 0.15, shake: 0.07, hz: 48 };   // 端に近いとき、竿が余計にしなって細かく震える量
   const SEE = { rod: 2.2, rodGlow: 0.45, float: 1.8, linePx: 2.2, lineMin: 0.012 };
   const FLOAT = { pre: 0.015, tap: 0.1, bite: 0.5, biteSec: 0.07 }, ROD_BITE = { pre: 0.04, tap: 0.3, bite: 1.2, biteSec: 0.08 };
   const nibPhase = fs => { const n = fs.nibble, e = n.seq[n.i]; return { el: e.t - n.t, k: Math.min(1, Math.max(0, (e.t - n.t) / e.t)) }; };
@@ -1062,7 +1063,7 @@
       else if (u < 0.5) { const k = (u - 0.3) / 0.2; rodX = lerp(-2.35, 0.15, k); armX = lerp(-2.3, -1.0, k); bend = lerp(-0.2, 0.7, k); }
       else { const k = (u - 0.5) / 0.25; rodX = lerp(0.15, -0.6, k); armX = -1.0; bend = lerp(0.7, 0.1, k); }
     } else if (phase === 'retrieve') { rodX = -0.55 + Math.sin(t * 3) * 0.02; bend = 0.1; }
-    else if (phase === 'fight') { rodX = -0.95; bend = 0.25 + 0.75 * Math.min(1, Math.max(0, fs.tension)) + Math.sin(t * 25) * 0.03 * (fs.mode === 'run' ? 1 : 0.3); armX = -1.25; }
+    else if (phase === 'fight') { rodX = -0.95; bend = 0.25 + 0.75 * Math.min(1, Math.max(0, fs.tension)) + Math.sin(t * 25) * 0.03 * (fs.mode === 'run' ? 1 : 0.3) + root.GameFishing.edge(fs.tension) * (EDGE_BEND.add + Math.sin(t * EDGE_BEND.hz) * EDGE_BEND.shake); armX = -1.25; }
     const isLure = !!fs.bait && fs.bait.kind === 'lure', nibbling = phase === 'retrieve' && !!fs.nibble;
     if (nibbling && isLure) { const { el, k } = nibPhase(fs); bend += fs.peck === 'pre' ? Math.sin(t * 35) * ROD_BITE.pre * Math.sin(Math.PI * k) : fs.peck === 'tap' ? ROD_BITE.tap * Math.sin(Math.PI * k) : fs.peck === 'bite' ? ROD_BITE.bite * Math.min(1, el / ROD_BITE.biteSec) + Math.sin(t * 40) * 0.06 : 0; }   // ルアー: アタリは竿に出る
     if ((fs.strikeSeq || 0) !== strikeSeen) { strikeSeen = fs.strikeSeq || 0; strikeT = t; strikeK = phase === 'fight' ? 1 : STRIKE.early; }   // あわせ: 竿を上へあおる

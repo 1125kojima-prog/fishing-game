@@ -27,6 +27,8 @@
   const latK = fish => TUNE.latMin + (1 - TUNE.latMin) * Math.max(0, Math.min(1, (fish.difficulty - 1) / (TUNE.latFull - 1)));
   // 走る向き用の乱数。rng を使うと既存の乱数列がずれてバランステストが変わるので、サイズと回数から決める
   const coin = fs => { const x = Math.sin(fs.size * 12.9898 + (fs.runN = (fs.runN || 0) + 1) * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const EDGE = { from: 0.3, to: 0.45 };   // 表示用: 適正(0.5)からのずれが from を超えると「端に近い」感じが出始め、to（約0.95/0.05）で最大
+  const edge = t => Math.max(0, Math.min(1, (Math.abs(t - 0.5) - EDGE.from) / (EDGE.to - EDGE.from)));
   const lureDist = fs => fs.phase === 'fight' ? fs.fishDist : fs.dist;
 
   function begin(fs, state, dist) {
@@ -114,6 +116,6 @@
     }
   }
 
-  root.GameFishing = { grip, create, begin, cancel, update, strike, biteWindow, vmax, lureDist, biteFactor, ease, hardness, gearLv, fishLv, weight, TUNE };
+  root.GameFishing = { grip, create, begin, cancel, update, strike, biteWindow, vmax, edge, EDGE, lureDist, biteFactor, ease, hardness, gearLv, fishLv, weight, TUNE };
   if (typeof module !== 'undefined') module.exports = root.GameFishing;
 })(typeof window !== 'undefined' ? window : globalThis);
