@@ -18,6 +18,7 @@ GameFont.ready(function () {
       if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; if (raw.worldRank == null) s.worldRank = Math.max(1, Math.ceil(C.anglerRank(Object.assign({}, s, { worldRank: 12 })).rank / 5));   // 古いセーブ: いまのランクまでは試験なしで
       if (raw.priceScale !== D0.PRICE_SCALE) { const k = D0.PRICE_SCALE / (raw.priceScale || 1); s.coins = Math.round((s.coins || 0) * k); s.cooler.forEach(c => { c.coins = Math.round(c.coins * k); }); (s.quests || []).forEach(q => { q.coins = Math.round(q.coins * k); }); s.priceScale = D0.PRICE_SCALE; }   // 古いセーブの所持金も同じ桁に
       if (!raw.baitCount) { s.baitCount = {}; D0.BAITS.forEach(b => { if (C.finiteBait(b) && s.ownedBaits.includes(b.id)) s.baitCount[b.id] = 30; }); }   // 古いセーブ: 持っていた餌は30個ずつ
+      if (raw.tipSeen == null && Object.keys(raw).length) s.tipSeen = true;   // 古いセーブには案内を出さない
       C.fixBait(s); Q.ensure(s); Q.checkRank(s); return s; }
     catch (e) {   // 読めないセーブは消さずに別のキーへ残してから、新しく始める（#17）
       try { const old = localStorage.getItem(KEY); if (old != null) { localStorage.setItem(KEY + '-backup', old); loadFailed = true; } } catch (e2) { /* 保存できない環境 */ }
@@ -263,7 +264,8 @@ GameFont.ready(function () {
   }
 
   app.renderAll();
-  app.say(loadFailed ? 'セーブが読めなかったので新しく始めました（元のデータは残してあります）' : 'スティックで移動して、水辺でなげよう！ 左上の地図からエリアへワープできる', 7);
+  if (loadFailed) app.say('セーブが読めなかったので新しく始めました（元のデータは残してあります）', 7);
+  else if (!state.tipSeen) { state.tipSeen = true; save(); app.say('スティックで移動して、水辺でなげよう！ 左上の地図からエリアへワープできる', 7); }   // 初回だけ
   requestAnimationFrame(frame);
   window.__game = { game, flow, state: () => state, app, switchArea, startShowoff: (...a) => app.startShowoff(...a), finishEvent: () => finishEvent(), startEvent: () => startEvent() };
 });

@@ -14,12 +14,11 @@
     const paused = () => ['bag-overlay', 'menu', 'map-overlay', 'banner', 'sell-overlay', 'bulletin-overlay', 'results-overlay', 'vend-overlay', 'day-overlay'].some(id => !$(id).hidden);
 
     function renderHud() {
-      const state = app.state, p = C.progress(state);
+      const state = app.state;
       $('area').textContent = game.area.name;
       $('datetime').textContent = `Day ${state.day} ${C.clockText(state)}（${C.byId(D.TIMES, state.time).name}）`;
       $('env').textContent = C.byId(D.WEATHERS, state.weather).name;
-      $('cooler').textContent = 'クーラー ' + state.cooler.length + '匹';
-      $('coins').textContent = state.coins + ' コイン'; $('progress').textContent = `図鑑 ${p.caught}/${p.total}`;
+      $('coins').textContent = state.coins + ' コイン'; $('btn-view').textContent = state.fpv ? '一人称' : '三人称';   // クーラー・図鑑・バッグはメニューの中
       const ev = state.event, el = $('event-hud');
       if (!ev) { el.hidden = true; return; }
       const rows = Tn.ranking(ev), me = rows.find(r => r.isPlayer), unit = ev.kind === 'count' ? '匹' : '点';
@@ -52,7 +51,7 @@
       let water = game.big || !!game.boat;
       if (!water && !game.riding) { const rg = 3 + C.rodOf(state).power; for (let k = 0; k < 16 && !water; k++) { const a = k * Math.PI / 8; if (game.area.findCastTarget(game.x, game.y, { x: Math.cos(a), y: Math.sin(a) }, rg)) water = true; } }
       $('btn-action').hidden = !fishing && !water; game.farWater = !fishing && !water;
-      const nib = fs.phase === 'retrieve' && !!fs.nibble; $('btn-strike').hidden = fs.phase !== 'retrieve';   // 食う間だけ光らせない（アタリは見て・感じて判断する）
+      const nib = fs.phase === 'retrieve' && !!fs.nibble; $('btn-strike').hidden = $('btn-stop').hidden = fs.phase !== 'retrieve';   // 食う間だけ光らせない（アタリは見て・感じて判断する）
       $('pad-label').textContent = fishing ? 'まわす' : 'なげる';
       const b = app.nearestBoat(); $('btn-board').hidden = fishing || game.riding || !(game.boat || b || game.big);
       $('btn-bike').hidden = fishing || !state.ownedBike || !(game.riding || app.nearBike()); $('btn-bike').textContent = game.riding ? 'バイクをおりる' : 'バイクにのる';
@@ -63,10 +62,12 @@
       const spot = app.nearSpot(); $('btn-interact').hidden = fishing || !spot || !$('banner').hidden; if (spot) $('btn-interact').textContent = spot.label;
       const bt = C.byId(D.BAITS, state.bait); $('bait-bar').hidden = fishing;
       $('btn-kind').textContent = (bt.kind === 'lure' ? 'ルアー：' : '餌：') + bt.name + (C.finiteBait(bt) ? ` ×${C.baitLeft(state, bt.id)}` : ''); $('btn-kind').classList.toggle('lure', bt.kind === 'lure');
+      { const many = D.BAITS.filter(b => b.kind === bt.kind && C.baitUsable(state, b.id)).length > 1; $('btn-next').hidden = !many; $('btn-next').textContent = (bt.kind === 'lure' ? 'ルアー' : '餌') + 'つぎ ▶'; }   // 同じ種類で1つしか持っていないときは隠す
       $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';
       $('meters').hidden = fs.phase !== 'fight'; $('arch').hidden = fs.phase !== 'fight';
       if (fs.phase === 'fight') { drawArch(fs.tension); $('bar-dist').style.width = Math.max(0, 100 - (fs.fishDist / fs.maxDist) * 100) + '%'; }
-      if (fishing) say(fs.msg + (C.isNight(state) ? '　🌙 夜：終わったらホテルへ' : ''), 1); else if (msgTimer <= 0) $('message').textContent = '';
+      if (fishing) { if (fs.msg || msgTimer <= 0) say(fs.msg + (C.isNight(state) ? '　🌙 夜：終わったらホテルへ' : ''), 1); }   // 釣りの文が空のあいだは、時合いなどのニュースを消さない
+      else if (msgTimer <= 0) $('message').textContent = '';
       game.aim = null;
       if (!fishing) { const tg = game.area.findCastTarget(game.x, game.y, app.aimDir(), 3 + C.rodOf(state).power, game.big); if (tg) game.aim = tg; }
     }

@@ -23,7 +23,7 @@
         const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R0 = r.width / 2;
         let dx = (e.clientX - cx) / R0, dy = (e.clientY - cy) / R0; const l = Math.hypot(dx, dy);
         if (l > 1) { dx /= l; dy /= l; }
-        stick.x = dx; stick.y = dy; knob.style.transform = `translate(${dx * 35}px,${dy * 35}px)`;
+        stick.x = dx; stick.y = dy; const trv = R0 - knob.offsetWidth / 2; knob.style.transform = `translate(${dx * trv}px,${dy * trv}px)`;
       };
       el.addEventListener('pointerdown', e => { stick.id = e.pointerId; el.setPointerCapture(e.pointerId); upd(e); });
       el.addEventListener('pointermove', e => { if (e.pointerId === stick.id) upd(e); });
@@ -81,6 +81,8 @@
     function orbitKeys(dt) { if (keys.has('q') || keys.has('e')) R3.orbit(((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * 1.8 * dt, 0); }
 
     $('btn-strike').addEventListener('pointerdown', e => { e.preventDefault(); if (!app.paused()) app.strike(); });
+    $('btn-view').addEventListener('click', () => { app.state.fpv = !app.state.fpv; app.save(); app.renderHud(); });
+    $('btn-stop').addEventListener('pointerdown', e => { e.preventDefault(); if (!app.paused() && app.game.fs.phase === 'retrieve') root.GameFishing.cancel(app.game.fs); });   // 巻き上げてやめる（ファイト中は出さない）
     document.addEventListener('pointerdown', () => Sfx.unlock(), true); document.addEventListener('keydown', () => Sfx.unlock(), true);
     bindStick(); bindPad();
     return { moveInput, reelSpeed, bindCamera, orbitKeys };

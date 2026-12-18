@@ -41,6 +41,10 @@
   const SUNSHADOW = { size: 1024, sizeCoarse: 512, range: 15, off: /[?&]shadow=0\b/.test(location.search), near: 1, far: 60, bias: -0.0005, normalBias: 0.03, exposure: 1 };
   // あわせの竿のあおり（秒・角度）。early は早すぎたときの小さい動き
   // アタリの見せ方。餌釣りはウキ（前アタリ＝かすかにふるえる／つつき＝ちょん／食う＝ぐっと沈む）、ルアーは竿のしなり
+  // 見やすさ: 竿は太く・自分で少し光らせ、ウキは大きく、ラインは画面でいつも約2pxの太さのリボンにする
+  // 一人称視点: 目の高さ（注視点から上へ）と少し前、まっすぐ前を向くときの cam.pitch（これより小さいと見上げ、大きいと見下ろす）
+  const FPV = { eye: 0.5, fwd: 0.12, level: 0.35, turnSec: 0.8, rodSide: 0.42, rodUp: 0.4, rodFwd: 0.3 };   // rodSide/rodUp/rodFwd: 竿の根もとを目の前（画面の右下）へ寄せる量
+  const SEE = { rod: 2.2, rodGlow: 0.45, float: 1.8, linePx: 2.2, lineMin: 0.012 };
   const FLOAT = { pre: 0.015, tap: 0.1, bite: 0.5, biteSec: 0.07 }, ROD_BITE = { pre: 0.04, tap: 0.3, bite: 1.2, biteSec: 0.08 };
   const nibPhase = fs => { const n = fs.nibble, e = n.seq[n.i]; return { el: e.t - n.t, k: Math.min(1, Math.max(0, (e.t - n.t) / e.t)) }; };
   const STRIKE = { dur: 0.4, rod: 1.0, arm: 0.8, bend: 0.5, early: 0.6 };
@@ -704,7 +708,7 @@
     const N = 7, len = 0.3; P.segs = []; let parent = rod, z = 0.2;
     for (let i = 0; i < N; i++) {
       const s = new THREE.Group(); s.position.z = z; parent.add(s);
-      const r0 = lerp(0.02, 0.007, i / N), r1 = lerp(0.02, 0.007, (i + 1) / N), m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 6), toon(i % 2 ? new THREE.Color(rodD.color).multiplyScalar(0.8).getHex() : rodD.color, rodD.rarity === 'legendary' || rodD.rarity === 'epic' ? { emissive: new THREE.Color(rodD.color).multiplyScalar(0.25) } : {})); m.rotation.x = Math.PI / 2; m.position.z = len / 2; s.add(m);
+      const r0 = lerp(0.02, 0.007, i / N) * SEE.rod, r1 = lerp(0.02, 0.007, (i + 1) / N) * SEE.rod, m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 6), toon(i % 2 ? new THREE.Color(rodD.color).multiplyScalar(0.8).getHex() : rodD.color, { emissive: new THREE.Color(rodD.color).multiplyScalar(rodD.rarity === 'legendary' || rodD.rarity === 'epic' ? 0.25 + SEE.rodGlow * 0.5 : SEE.rodGlow) })); m.rotation.x = Math.PI / 2; m.position.z = len / 2; s.add(m);
       if (i % 2 === 1) { const gd = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 4, 8), toon(rodD.rarity === 'legendary' || rodD.rarity === 'epic' ? 0xffd23a : 0xd8dde6)); gd.position.set(0, -0.02, len / 2); s.add(gd); }
       P.segs.push(s); parent = s; z = len;
     }
@@ -852,9 +856,12 @@
     const lure = new THREE.Group(); lure.add(part(new THREE.SphereGeometry(0.07, 8, 6), 0xff5a5a));
     const tail = part(new THREE.ConeGeometry(0.05, 0.14, 6), 0xdfe6ee); tail.rotation.x = Math.PI / 2; tail.position.z = -0.1; lure.add(tail); fx.lure = lure;
     const fl = new THREE.Group(), flB = part(new THREE.SphereGeometry(0.08, 8, 6), 0xffffff), flC = part(new THREE.SphereGeometry(0.083, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2.4), 0xe5392e), flS = part(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 5), 0xe5392e);
-    flB.scale.y = 1.3; flC.scale.y = 1.3; flC.position.y = 0.02; flS.position.y = 0.2; [flB, flC, flS].forEach(o => fl.add(o)); fx.float = fl;
+    flB.scale.y = 1.3; flC.scale.y = 1.3; flC.position.y = 0.02; flS.position.y = 0.2; [flB, flC, flS].forEach(o => fl.add(o)); fl.scale.setScalar(SEE.float); fx.float = fl;
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(16 * 3), 3));
-    fx.line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffffff })); fx.line.frustumCulled = false; fx.lineN = 16;
+    fx.line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffffff })); fx.line.frustumCulled = false; fx.lineN = 16; fx.line.visible = false;
+    { const n = fx.lineN, ix = []; for (let i = 0; i < n - 1; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);   // ラインのリボン（細い線だと遠くで見えない）
+      const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 2 * 3), 3)); rg.setIndex(ix);
+      fx.ribbon = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); fx.ribbon.frustumCulled = false; }
     const ringG = new THREE.RingGeometry(0.2, 0.28, 24); ringG.rotateX(-Math.PI / 2);
     fx.splash = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide }));
     fx.aim = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
@@ -864,7 +871,7 @@
     const finM = new THREE.MeshBasicMaterial({ color: SHADOW.fin, side: THREE.DoubleSide });
     const shadowMesh = alpha => { const m = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ transparent: true, opacity: alpha, depthWrite: false })); m.renderOrder = 2; m.userData.fin = new THREE.Mesh(finG, finM); m.add(m.userData.fin); return m; };
     fx.fish = shadowMesh(SHADOW.alpha);
-    [fx.lure, fx.float, fx.line, fx.splash, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
+    [fx.lure, fx.float, fx.line, fx.ribbon, fx.splash, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
     // 水中を泳ぐ魚影（なんとなく見える程度に薄く）
     fx.shoal = [];
     for (let i = 0; i < root.GameCore.SHOAL.count; i++) { const m = shadowMesh(SHADOW.shoalAlpha); m.visible = false; scene.add(m); fx.shoal.push(m); }
@@ -927,7 +934,17 @@
   R3.resize = function (w, h, dpr) { if (!R3.ready) return; renderer.setPixelRatio(dpr || 1); renderer.setSize(w, h, false); camera.aspect = w / h;
     // 縦長の画面では横の見える範囲が狭くなりすぎないよう、縦の視野角を広げる
     camera.fov = w / h >= 0.9 ? 58 : Math.min(76, 2 * Math.atan(Math.tan(29 * Math.PI / 180) * 0.9 / (w / h)) * 180 / Math.PI); camera.updateProjectionMatrix(); };
+  // 一人称のときは、ロッド以外のキャラのメッシュを隠す（元の見え方は userData._v に覚えておく）
+  let fpvOn = null, fpvRoot = null;
+  function applyFpv(on) {
+    if (on === fpvOn && P.root === fpvRoot) return; fpvOn = on; fpvRoot = P.root;
+    P.rod.position.set(on ? FPV.rodSide : 0.12, on ? 0.18 + FPV.rodUp : 0.18, on ? 0.32 + FPV.rodFwd : 0.32);
+    P.root.traverse(m => { if (!m.isMesh) return;
+      if (on) { if (m.userData._v === undefined) m.userData._v = m.visible; let inRod = false; for (let o = m; o; o = o.parent) if (o === P.rod) { inRod = true; break; } m.visible = inRod ? m.userData._v : false; }
+      else if (m.userData._v !== undefined) { m.visible = m.userData._v; delete m.userData._v; } });
+  }
   R3.camForward = () => ({ x: Math.sin(cam.yaw), y: Math.cos(cam.yaw) });
+  R3.playerRig = () => P;   // テスト・デバッグ用
   R3.cameraPos = () => camera && { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: cam.yaw };   // テスト・デバッグ用
   R3.zoom = k => { cam.dist = Math.min(10, Math.max(2.2, cam.dist * k)); };   // ホイール／ピンチでズーム
   R3.snap = () => { cam.init = false; };
@@ -1077,7 +1094,7 @@
     P.root.updateMatrixWorld(true); P.tip.getWorldPosition(tipPos);
 
     { const bt = root.GameData.BAITS.find(b => b.id === state.bait); if (bt && bt.hex && fx.lureHex !== bt.hex) { fx.lureHex = bt.hex; fx.lure.children[0].children[0].material.color.set(bt.hex); } }
-    fx.line.visible = fishing; fx.lure.visible = fishing && !(fs.bait && fs.bait.kind !== 'lure'); fx.float.visible = fishing && !!fs.bait && fs.bait.kind !== 'lure';
+    fx.ribbon.visible = fishing; fx.lure.visible = fishing && !(fs.bait && fs.bait.kind !== 'lure'); fx.float.visible = fishing && !!fs.bait && fs.bait.kind !== 'lure';
     const nib = phase === 'retrieve' && fs.nibble, shadowFish = phase === 'fight' ? fs : nib;
     if (shadowFish) setShadow(fx.fish, shadowFish.fish, shadowFish.size);
     fx.fish.visible = !!shadowFish && fx.fish.userData.ready; if (fx.fightFish && phase !== 'fight') fx.fightFish.visible = false;
@@ -1094,6 +1111,10 @@
       const pos = fx.line.geometry.attributes.position, sag = phase === 'fight' ? (1 - Math.min(1, fs.tension * 1.2)) * 0.25 : (u < 0.8 ? 0.15 : 0.5);
       for (let i = 0; i < fx.lineN; i++) { const k = i / (fx.lineN - 1); pos.setXYZ(i, lerp(tipPos.x, lurePos.x, k), lerp(tipPos.y, lurePos.y, k) - Math.sin(Math.PI * k) * sag * Math.max(0.3, Math.min(3, tipPos.distanceTo(lurePos) * 0.2)), lerp(tipPos.z, lurePos.z, k)); }
       pos.needsUpdate = true;
+      { const rp = fx.ribbon.geometry.attributes.position, n = fx.lineN, a = new THREE.Vector3(), b = new THREE.Vector3(), tg = new THREE.Vector3(), vw = new THREE.Vector3(), sd = new THREE.Vector3();
+        for (let i = 0; i < n; i++) { a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, Math.min(n - 1, i + 1)); tg.copy(b).sub(a.fromBufferAttribute(pos, Math.max(0, i - 1))); a.fromBufferAttribute(pos, i); vw.copy(a).sub(camera.position);
+          sd.crossVectors(tg, vw).normalize().multiplyScalar(Math.max(SEE.lineMin, vw.length() * SEE.linePx * 0.0016) / 2); rp.setXYZ(2 * i, a.x - sd.x, a.y - sd.y, a.z - sd.z); rp.setXYZ(2 * i + 1, a.x + sd.x, a.y + sd.y, a.z + sd.z); }
+        rp.needsUpdate = true; }
       const sp = t - splashT; fx.splash.visible = sp >= 0 && sp < 0.7 || phase === 'fight';
       if (fx.splash.visible) { const k = phase === 'fight' ? (t * 1.5) % 1 : sp / 0.7; fx.splash.position.set(lurePos.x, WATER_Y + 0.03, lurePos.z); fx.splash.scale.setScalar(0.6 + k * 2.2); fx.splash.material.opacity = (1 - k) * 0.85; }
       if (phase === 'fight') {
@@ -1122,6 +1143,8 @@
     if (indoor) { cam.yaw = Math.PI; cam.pitch = 0.74; }   // 室内は奥の壁の方を、少し上から見る（手前の壁は低い）
     camTarget.set(px, groundY + (so ? 1.9 : 1.15), pz);
     if (!cam.init) { cam.pivot.copy(camTarget); cam.init = true; } else cam.pivot.lerp(camTarget, 1 - Math.exp(-14 * dt));
+    const fpv = !!state.fpv && !indoor && !so;
+    if (fpv && fishing && u < FPV.turnSec) cam.yaw += angDiff(cam.yaw, fyaw) * Math.min(1, 6 * dt);   // 投げた直後は、投げた方（ウキの方）へ顔を向ける
     const pitch = so ? lerp(cam.pitch, 0.06, Math.min(1, so.t * 2.5)) : cam.pitch, cp = Math.cos(pitch), sp2 = Math.sin(pitch), fx0 = Math.sin(cam.yaw), fz0 = Math.cos(cam.yaw);
     let dist = indoor ? 8.4 * (camera.aspect < 0.9 ? 1.25 : 1) : camera.aspect < 0.9 && !so ? cam.dist * 0.78 * (phase === 'fight' ? 0.92 : 1) : so ? lerp(cam.dist, 5, Math.min(1, so.t * 2.5)) : cam.dist * (phase === 'fight' ? 0.92 : 1);
     for (let k = 0; k < 10 && !indoor; k++) { // 建物・地面に埋まるときは手前に寄る
@@ -1129,8 +1152,13 @@
       if (cy > groundY + 0.35 && ch !== 'h' && ch !== 'b' && ch !== 'g') break;   // 木は透けるので寄らない
       dist = Math.max(1.3, dist - 0.5);
     }
+    applyFpv(fpv);
+    if (fpv) { const el = FPV.level - cam.pitch, ce = Math.cos(el); camera.position.set(cam.pivot.x + fx0 * FPV.fwd, cam.pivot.y + FPV.eye, cam.pivot.z + fz0 * FPV.fwd);
+      camera.lookAt(camera.position.x + fx0 * ce, camera.position.y + Math.sin(el), camera.position.z + fz0 * ce); }
+    else {
     camera.position.set(cam.pivot.x - fx0 * cp * dist, Math.max(groundY + 0.35, cam.pivot.y + sp2 * dist), cam.pivot.z - fz0 * cp * dist);
     if (indoor) camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1, cam.pivot.z - 1.6); else camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1 - (so ? Math.min(1, so.t * 2.5) * 1.1 : 0), cam.pivot.z);
+    }
 
     // --- 雨 ---
     rain.visible = state.weather === 'rainy' && !view.interior;

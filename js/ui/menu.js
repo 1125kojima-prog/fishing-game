@@ -179,7 +179,6 @@
     function backToMenu() { const to = returnTo; returnTo = null; $('bag-overlay').hidden = true; if (to) openMenu(to === 'equip' ? 'equip' : undefined); }
     // そうび画面の「かえる」から開いて1つ選んだら、すぐそうび画面に戻る（服は何枚か選ぶので、閉じたときに戻る）
     function picked() { if (returnTo === 'equip' && bagTab !== 'wear' && bagTab !== 'fish' && idle()) backToMenu(); }
-    $('btn-bag').onclick = () => { if (!app.paused()) openBag(); };
     $('btn-bag-close').onclick = () => backToMenu();
 
     // ---------- メニュー（プロフィール＋タイル）----------
@@ -261,8 +260,6 @@
       $('menu').hidden = false;
     }
     $('btn-menu').onclick = () => openMenu();
-    $('progress').onclick = () => openMenu('book');   // 上の「図鑑」を押すと図鑑の表紙
-    $('progress').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu('book'); } };
     $('btn-shop').onclick = () => { if (!app.paused() && idle()) openMenu('shop', true); };
     $('btn-menu-close').onclick = close;
 

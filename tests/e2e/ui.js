@@ -2,13 +2,13 @@
 const { run } = require('./lib');
 module.exports = () => run('バッグ・図鑑・ショップ・地図・掲示板・売却・クローゼット', async (p, { ev, vis, click, assert }) => {
   await ev(() => { const s = window.__game.state(); s.coins = 5000; s.cooler = [{ id: 'aji', size: 20, coins: 30 }, { id: 'aji', size: 22, coins: 35 }]; });
-  await click('btn-bag'); assert(await vis('bag-overlay'), 'バッグが開く');
+  await click('btn-menu'); await click('tile-bag'); assert(await vis('bag-overlay'), 'メニューからバッグが開く');
   assert.strictEqual(await ev(() => document.querySelectorAll('#bag-tabs button').length), 6, 'バッグのタブ');
   await ev(() => document.querySelectorAll('#bag-tabs button')[5].click()); assert((await ev(() => document.getElementById('bag-body').textContent)).includes('× 2'), 'クーラーの魚');
   await click('btn-bag-close');
-  // 上の「図鑑」を押すと表紙。全国図鑑とエリアごとの図鑑に、埋めた割合
+  // 図鑑の表紙。全国図鑑とエリアごとの図鑑に、埋めた割合
   await ev(() => { const s = window.__game.state(); GameData.FISH.filter(f => f.locs.includes('sand')).slice(0, 3).forEach(f => { s.book[f.id] = { count: 1, maxSize: f.size[0] }; }); });
-  await click('progress'); assert(await vis('menu'), '図鑑ボタンで図鑑が開く');
+  await click('tile-book'); assert(await vis('menu'), 'メニューから図鑑が開く');
   const cover = await ev(() => [...document.querySelectorAll('.bc-book:not(.bc-nushi)')].map(b => ({ loc: b.dataset.loc, pct: b.querySelector('.bc-pct').textContent })));
   const want = await ev(() => { const s = window.__game.state(), pct = id => { const fs = GameData.FISH.filter(f => id === 'all' || f.locs.includes(id)); return Math.floor(fs.filter(f => s.book[f.id]).length / fs.length * 100) + '%'; };
     return ['all', ...GameData.LOCATIONS.map(l => l.id)].map(id => ({ loc: id, pct: pct(id) })); });
