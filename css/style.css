@@ -456,7 +456,7 @@ body #message:empty { display: none; }
 /* 縦持ちでは情報チップは地図の下の段。ニュースはその下の左 */
 @media (max-width: 600px) and (orientation: portrait) {
   #hud { padding-right: 0; }
-  body #message, body #message:not(:empty) { top: calc(var(--mm-h) + 50px + env(safe-area-inset-top)) !important; max-width: 62vw; }
+  body #message, body #message:not(:empty) { top: calc(var(--mm-h) + 62px + env(safe-area-inset-top)) !important; max-width: 62vw; }
   #hud #btn-menu { top: calc(10px + env(safe-area-inset-top)); } #btn-view { top: calc(42px + env(safe-area-inset-top)); }
   #btn-action { width: 92px !important; height: 92px !important; }
   #stick { width: 104px; height: 104px; } #stick-knob { left: 31px; top: 31px; }

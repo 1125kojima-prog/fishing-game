@@ -26,6 +26,10 @@ module.exports = () => run('アタリとあわせる', async (p, { ev, assert })
   assert((await ev(() => window.__vib.length)) - vibBefore === 1, 'ヒットの振動は1回だけ: ' + ((await ev(() => window.__vib.length)) - vibBefore));
   assert(await ev(() => window.__game.game.fs.fish && window.__game.game.fs.size > 0), '食う間にあわせると掛かる');
   await p.waitForFunction(() => document.getElementById('btn-strike').hidden, null, { timeout: 5000 });
+  // 釣り中でも、時合いなどのニュースは消えない（釣りの文が空のとき）
+  await setup(); await ev(() => { window.__game.game.fs.msg = ''; window.__game.app.say('ニュースの確認', 5); }); await p.waitForTimeout(600);
+  assert((await ev(() => document.getElementById('message').textContent)).includes('ニュースの確認'), '釣り中もニュースが出たまま');
+  await ev(() => { window.__game.game.fs.phase = 'idle'; });
   // 「つぎ」: 同じ種類を2つ以上持っているときだけ出て、何が切り替わるか分かる名前
   await ev(() => { window.__game.game.fs.phase = 'idle'; const s = window.__game.state(); s.bait = 'mimizu'; s.ownedBaits = s.ownedBaits.filter(id => id === 'mimizu' || GameData.BAITS.find(b => b.id === id).kind === 'lure'); window.__game.app.renderHud(); });
   await p.waitForTimeout(300); assert(await ev(() => document.getElementById('btn-next').hidden), '餌が1種類だけなら「つぎ」は隠す');
