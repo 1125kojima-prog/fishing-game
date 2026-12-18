@@ -398,8 +398,6 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 
 /* あわせるボタン（アタリの間だけ出る） */
 #btn-strike { position: absolute; right: 22px; bottom: 170px; z-index: 6; padding: 16px 22px; border-radius: var(--ui-r); border: 1px solid rgba(255,255,255,.55); background: radial-gradient(circle at 35% 30%, #ffe27a, #ffb11f 60%, #e08a00); color: #4a2a00; font-size: 22px; font-weight: bold; box-shadow: 0 5px 0 #a35f00, 0 8px 18px rgba(0,0,0,.3); }
-#btn-strike.bite { animation: strikepulse .25s infinite alternate; }
-@keyframes strikepulse { from { transform: scale(1); } to { transform: scale(1.12); } }
 @media (max-height: 460px) { #btn-strike { bottom: 130px; padding: 10px 16px; font-size: 18px; } }
 
 /* スマホの横画面: 売る画面は左に魚、右に値段とボタンを並べて、「次へ」が画面の下に隠れないようにする */

@@ -102,7 +102,7 @@ GameFont.ready(function () {
   $('btn-interact').onclick = interact;
   function toggleBoat() {
     if (app.paused() || game.fs.phase !== 'idle' || game.riding) return;
-    if (game.big) { const h = game.area.home; switchArea(game.area.id, h.x, h.y); app.say('大型ボートで港に戻り、ホテルへ帰った'); return; }
+    if (game.big) { const from = baseAreaId(), h = Wd.areas[from].home; switchArea(from, h.x, h.y); app.say('大型ボートで港に戻り、ホテルへ帰った'); return; }
     if (game.boat) {
       const land = game.area.findLanding(game.x, game.y, game.face);
       if (!land) { app.say('ここでは降りられない（岸に近づこう）'); return; }
@@ -153,7 +153,7 @@ GameFont.ready(function () {
   }
 
   // ---------- 夜: 拠点（ホテル）に戻って、釣った魚を売り、朝まで休む ----------
-  const baseAreaId = () => game.area.interior ? (game.outside ? game.outside.area : 'sand') : game.area.id;
+  const baseAreaId = () => game.big && game.bigFrom ? game.bigFrom : game.area.interior ? (game.outside ? game.outside.area : 'sand') : game.area.id;
   function goToRoom() { // いまのエリアのホテルの自分の部屋へ（外へ出るとホテルの前）
     const base = baseAreaId(), h = Wd.areas[base].home; game.outside = { area: base, x: h.x, y: h.y };
     const bed = Wd.areas.room.spots.find(s => s.act === 'bed'); switchArea('room', bed.x, bed.y + T * 0.6); game.face = { x: 0, y: -1 };

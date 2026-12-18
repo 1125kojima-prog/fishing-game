@@ -56,6 +56,7 @@ assert(W.order.length === 7);
 for (const id of W.order) {
   const a = W.areas[id];
   a.waypoints.forEach(w => assert(a.canStand(w.x, w.y, 'foot'), id + ' wp ' + w.id));
+  a.waypoints.forEach((w, i) => a.waypoints.slice(i + 1).forEach(q => assert(Math.hypot(w.c - q.c, w.r - q.r) >= 4, id + ' wp 重なり ' + w.name + '/' + q.name)));   // 地図で2つ重ならない
   a.createBoats().forEach(b => assert(a.canStand(b.x, b.y, 'boat'), id + ' boat ' + b.id));
   assert(a.spawn && a.canStand(a.spawn.x, a.spawn.y, 'foot'), id + ' spawn');
   assert(a.W >= 160 && a.H >= 120, id + ' is big'); assert(a.waypoints.length >= 5, id + ' waypoints');
@@ -251,9 +252,10 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
   const toKind = (fs, kind) => { for (let i = 0; i < 4000 && fs.peck !== kind; i++) F.update(fs, st, 0.0, 0.02, rng); };
   const nib = () => { const fs = mkfs(); for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, st, 0.6, 0.02, rng); return fs; };
   let fs = nib(); assert(fs.phase === 'retrieve' && fs.nibble && fs.peck === 'near', 'アタリはまず魚影が寄るだけ（まだ掛からない）');
-  assert(fs.msg === '魚影が餌に寄ってきた…', '餌のときは「餌に寄ってきた」');
+  assert(fs.msg === '', 'アタリは文字で教えない');
   assert(F.strike(fs, rng) === 'early' && !fs.nibble && fs.phase === 'retrieve', '寄っている最中のあわせは早すぎ');
   const cool = fs.coolT; assert(cool > 0, '逃げた直後はしばらくアタリが来ない');
+  fs = nib(); toKind(fs, 'pre'); assert(fs.peck === 'pre' && F.strike(fs, rng) === 'early', '前アタリの最中のあわせも早すぎ');
   fs = nib(); toKind(fs, 'tap'); assert(fs.peck === 'tap' && F.strike(fs, rng) === 'early', 'つつきの最中のあわせも早すぎ');
   fs = nib(); toKind(fs, 'bite'); assert(fs.peck === 'bite', '最後に食う'); assert(F.strike(fs, rng) === 'hit' && fs.phase === 'fight' && fs.fish && fs.size, '食う間にあわせると掛かる');
   fs = nib(); toKind(fs, 'bite'); for (let i = 0; i < 200 && fs.nibble; i++) F.update(fs, st, 0, 0.02, rng);

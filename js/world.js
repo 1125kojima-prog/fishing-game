@@ -171,6 +171,7 @@
   harbor.forest(0.7, 51, 8, 0.5); harbor.border();
   harbor.placeWaypoints('harbor', ['港の入口', '第一埠頭', '岸壁の南', '防波堤の根元', '漁協のそば', '灯台の見える岸'], [86, 60]);
   [20, 45, 70, 95, 120].forEach((r, i) => harbor.addWaypoint('harbor_pier' + (i + 1), '第' + (i + 1) + '埠頭の先', 130, r + 1));
+  harbor.waypoints = harbor.waypoints.filter(w => w.id.startsWith('harbor_pier') || !harbor.waypoints.some(q => q.id.startsWith('harbor_pier') && Math.hypot(q.c - w.c, q.r - w.r) < 4));   // 埠頭の先と重なる自動配置の印は、埠頭の方だけ残す
 
   // 防波堤（堤防）の南の端: 自家用の船と、売主が1人。話しかけると買える（はじめからいる。3Dのモデルは見た目担当）
   harbor.boatSale = { seller: { x: 150.6 * T, y: 131.6 * T, yaw: Math.PI / 2 }, boat: { x: 154.2 * T, y: 131.2 * T, yaw: Math.PI / 2 } };

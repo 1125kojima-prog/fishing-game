@@ -32,7 +32,7 @@
     rocks:    { theme: { grass: ['#8b9f81'], q: '#5e656a', x: '#26597b', a: '#c6bfae' }, sky: { top: 0x7292b4, hor: 0xdee6ec, k: 0.45 }, fog: [18, 72],
       treeProp: { kind: 'crag', rate: 0.35 }, lighthouse: true, flowerRate: 0.02, fx: 'gulls' },
     harbor:   { theme: { grass: ['#a6bc8c'], c: '#bfc3c5', y: '#40838a', d: '#a18b64' }, sky: { top: 0x679ad1, hor: 0xf3e8db, k: 0.25 }, fog: [22, 85], murk: 0.45,
-      treeProp: { kind: 'containers', rate: 0.6 }, harborProps: true, flowerRate: 0.025, fx: 'gulls' },
+      treeProp: { kind: null, rate: 0.6 }, harborProps: true, flowerRate: 0.025, fx: 'gulls' },
   };
   const th = (area, k) => { const a = ATMOS[area.id]; return (a && a.theme[k]) || (area.theme && area.theme[k]) || DEF[k]; };
 
@@ -40,6 +40,9 @@
   // 太陽の影: キャラの周り（±range タイル）だけ。スマホ（指で触る画面）は軽くするため解像度を下げる
   const SUNSHADOW = { size: 1024, sizeCoarse: 512, range: 15, off: /[?&]shadow=0\b/.test(location.search), near: 1, far: 60, bias: -0.0005, normalBias: 0.03, exposure: 1 };
   // あわせの竿のあおり（秒・角度）。early は早すぎたときの小さい動き
+  // アタリの見せ方。餌釣りはウキ（前アタリ＝かすかにふるえる／つつき＝ちょん／食う＝ぐっと沈む）、ルアーは竿のしなり
+  const FLOAT = { pre: 0.015, tap: 0.1, bite: 0.5, biteSec: 0.07 }, ROD_BITE = { pre: 0.04, tap: 0.3, bite: 1.2, biteSec: 0.08 };
+  const nibPhase = fs => { const n = fs.nibble, e = n.seq[n.i]; return { el: e.t - n.t, k: Math.min(1, Math.max(0, (e.t - n.t) / e.t)) }; };
   const STRIKE = { dur: 0.4, rod: 1.0, arm: 0.8, bend: 0.5, early: 0.6 };
   const MAT = { roughness: 0.8, metalness: 0 }, LIGHT = { sun: 0.7, amb: 0.65 };   // LIGHT: 昼夜の光の強さにかける倍率
   const toon = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color }, MAT, o));
@@ -58,7 +61,7 @@
       sh.fragmentShader = 'varying vec3 vWPos;\nuniform vec3 uPlayer;\nuniform float uFloor;\nuniform float uRadius;\n' + sh.fragmentShader.replace('void main() {', `void main() {
         vec3 abF = uPlayer - cameraPosition; float tF = clamp(dot(vWPos - cameraPosition, abF) / max(dot(abF, abF), 0.001), 0.0, 1.0);
         float segF = distance(vWPos, cameraPosition + abF * tF);
-        float keepF = min(smoothstep(uRadius, uRadius + 1.4, segF) + step(0.98, tF), 1.0);            // キャラとの間は消す
+        float keepF = min(smoothstep(uRadius, uRadius + 0.3, segF) + step(0.98, tF), 1.0);            // キャラとの間は消す
         keepF = min(keepF, smoothstep(2.0, 4.0, distance(vWPos, cameraPosition)));       // カメラのすぐ近くも消す
         vec2 qF = mod(floor(gl_FragCoord.xy), 4.0); float thF = (mod(qF.x + qF.y * 2.0, 4.0) * 4.0 + qF.y) / 16.0 + 0.03;
         if (vWPos.y > uFloor && keepF < thF) discard;`);
@@ -534,7 +537,7 @@
       let base = 'adqc'.includes(ch) ? th(area, ch) : th(area, 'grass')[0];
       const y = ch === 'd' ? 0.06 : ch === 'q' ? 0.04 + hash(c, r, 9) * 0.1 : 0;
       quad(lp, lc, c, y, r, ch === 'q' ? tint(base, c, r) : base, !'adqc'.includes(ch));
-      if (ch === '#') { if (atm.treeProp && hash(c, r, 61) < atm.treeProp.rate) swaps.push([c, r]); else trees.push([c, r]); }
+      if (ch === '#') { if (atm.treeProp && hash(c, r, 61) < atm.treeProp.rate) { if (atm.treeProp.kind) swaps.push([c, r]); } else trees.push([c, r]); }   // kind が null なら、その木は何も置かずに空き地にする
       if (ch === 'd' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isW(area.tileAt(c + dx, r + dy)))) {
         if (ch === 'd') { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => area.tileAt(c + dx, r + dy)).find(isW); quad(wp, wc, c, WATER_Y, r, th(area, nb || 'w')); }
         [[1, 0, c + 1, r, c + 1, r + 1], [-1, 0, c, r + 1, c, r], [0, 1, c + 1, r + 1, c, r + 1], [0, -1, c, r, c + 1, r]].forEach(([dx, dy, x0, z0, x1, z1]) => {
@@ -543,7 +546,7 @@
       }
     }
     const mk = (P, C, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
-    { const land = mk(lp, lc, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); land.receiveShadow = true; group.add(land); }
+    { const land = mk(lp, lc, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); land.receiveShadow = true; group.add(land); group.userData.land = land; }
     const water = mk(wp, wc, waterMaterial()); addShore(area, water.geometry); water.material.uniforms = Object.assign(water.material.uniforms, waterU, { murk: { value: atm.murk || 0 } }); water.renderOrder = 1; group.add(water);
     // 水面の波模様（白い筋がゆっくり流れてきらきら見える）。UVはワールド座標
     { const g = water.geometry, p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) * 0.25; uv[i * 2 + 1] = p.getZ(i) * 0.25; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -746,6 +749,7 @@
   // 模様のテクスチャを側面に貼る。ひれ・尾はイラストを薄い板にして胴体に差し込む。尾に近いほど大きくくねって泳ぐ
   const fishU = { time: { value: 0 } }, fishArt = {}, Art = window.GameFishArt;
   // 魚影の濃さ（釣り中／泳いでいる魚）・大物とみなす大きさ（種の最小〜最大の割合）・背びれの色・寄ってくる距離
+  const OPENSEA = { fog: [16, 56] };   // 大型ボートで沖に出たとき。岸の木は描かず、この霧で隠す
   const SHADOW = { alpha: 0.9, shoalAlpha: 0.65, bigFrac: 0.7, fin: 0x1b2433, nearDist: 1.5 };
   function swimShader(mat, amp, speed) {
     mat.onBeforeCompile = sh => {
@@ -847,6 +851,8 @@
   function buildFx() {
     const lure = new THREE.Group(); lure.add(part(new THREE.SphereGeometry(0.07, 8, 6), 0xff5a5a));
     const tail = part(new THREE.ConeGeometry(0.05, 0.14, 6), 0xdfe6ee); tail.rotation.x = Math.PI / 2; tail.position.z = -0.1; lure.add(tail); fx.lure = lure;
+    const fl = new THREE.Group(), flB = part(new THREE.SphereGeometry(0.08, 8, 6), 0xffffff), flC = part(new THREE.SphereGeometry(0.083, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2.4), 0xe5392e), flS = part(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 5), 0xe5392e);
+    flB.scale.y = 1.3; flC.scale.y = 1.3; flC.position.y = 0.02; flS.position.y = 0.2; [flB, flC, flS].forEach(o => fl.add(o)); fx.float = fl;
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(16 * 3), 3));
     fx.line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffffff })); fx.line.frustumCulled = false; fx.lineN = 16;
     const ringG = new THREE.RingGeometry(0.2, 0.28, 24); ringG.rotateX(-Math.PI / 2);
@@ -858,7 +864,7 @@
     const finM = new THREE.MeshBasicMaterial({ color: SHADOW.fin, side: THREE.DoubleSide });
     const shadowMesh = alpha => { const m = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ transparent: true, opacity: alpha, depthWrite: false })); m.renderOrder = 2; m.userData.fin = new THREE.Mesh(finG, finM); m.add(m.userData.fin); return m; };
     fx.fish = shadowMesh(SHADOW.alpha);
-    [fx.lure, fx.line, fx.splash, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
+    [fx.lure, fx.float, fx.line, fx.splash, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
     // 水中を泳ぐ魚影（なんとなく見える程度に薄く）
     fx.shoal = [];
     for (let i = 0; i < root.GameCore.SHOAL.count; i++) { const m = shadowMesh(SHADOW.shoalAlpha); m.visible = false; scene.add(m); fx.shoal.push(m); }
@@ -973,15 +979,16 @@
     const indoor = !!view.interior;
     skyDome.visible = !indoor; clouds.forEach(c => { c.visible = !indoor; });
     if (indoor) { sunSprite.visible = false; renderer.setClearColor(0x2b2230); scene.fog.near = 200; scene.fog.far = 400; sun.color.set(0xfff0d8); sun.intensity = 0.38; hemi.intensity = 0.46; hemi.color.set(0xfff6ea); hemi.groundColor.set(0xb89a7a); }
-    else { const fg = (atm && atm.fog) || [22, 80], wet = state.weather === 'rainy' ? 0.6 : state.weather === 'cloudy' ? 0.85 : 1; scene.fog.near = fg[0] * wet; scene.fog.far = fg[1] * wet; hemi.color.set(0xffffff); }
+    else { const fg = game.big ? OPENSEA.fog : (atm && atm.fog) || [22, 80], wet = state.weather === 'rainy' ? 0.6 : state.weather === 'cloudy' ? 0.85 : 1; scene.fog.near = fg[0] * wet; scene.fog.far = fg[1] * wet; hemi.color.set(0xffffff); }
     updateLife(atm || {}, camera.position.x, camera.position.z, t, dt, state.clock, state.weather, indoor);
     { const lh = view.group && view.group.userData.lighthouse; if (lh) { lh.userData.beam.rotation.y = t * 0.8; lh.userData.beam.visible = night || state.clock >= 17.5 || state.weather !== 'sunny'; }
       const lamps = view.group && view.group.userData.lamps; if (lamps) lamps.forEach(m => m.color.set(night || state.clock >= 17.5 ? 0xfff0b0 : 0xd8d8d0));
       const bts = view.group && view.group.userData.boats; if (bts) bts.forEach(b => { b.position.y = Math.sin(t * 1.2 + b.userData.bob) * 0.05; b.rotation.z = Math.sin(t * 0.9 + b.userData.bob) * 0.04; }); }
     // 木: 霧の向こうは描かない。プレイヤーに近いかたまりだけ、見通し用の材質にする
+    if (view.group && view.group.userData.land) view.group.userData.land.visible = !game.big;   // 沖では陸（海の外の緑の縁）を描かない
     (view.group && view.group.userData.trees || []).forEach(({ im, center, tree }) => {
       const flat = (a) => Math.hypot(a.x - center.x, a.z - center.z);
-      im.visible = flat(camera.position) - 26 < scene.fog.far;
+      im.visible = !game.big && flat(camera.position) - 26 < scene.fog.far;
       im.material = flat({ x: game.x * U, z: game.y * U }) < 34 ? tree.fade : tree.plain; });
     if (!indoor) clouds.forEach(c => { const u = c.userData; u.a += 0.004 * dt; c.position.set(camera.position.x + Math.cos(u.a) * u.d, camera.position.y + u.y - 6, camera.position.z + Math.sin(u.a) * u.d); c.material.opacity = state.weather === 'sunny' ? 0.92 : 1; c.material.color.copy(night ? new THREE.Color(0x44507a) : state.weather === 'rainy' ? new THREE.Color(0x8a94a2) : new THREE.Color(0xffffff)); c.visible = true; });
 
@@ -1037,6 +1044,8 @@
       else { const k = (u - 0.5) / 0.25; rodX = lerp(0.15, -0.6, k); armX = -1.0; bend = lerp(0.7, 0.1, k); }
     } else if (phase === 'retrieve') { rodX = -0.55 + Math.sin(t * 3) * 0.02; bend = 0.1; }
     else if (phase === 'fight') { rodX = -0.95; bend = 0.25 + 0.75 * Math.min(1, Math.max(0, fs.tension)) + Math.sin(t * 25) * 0.03 * (fs.mode === 'run' ? 1 : 0.3); armX = -1.25; }
+    const isLure = !!fs.bait && fs.bait.kind === 'lure', nibbling = phase === 'retrieve' && !!fs.nibble;
+    if (nibbling && isLure) { const { el, k } = nibPhase(fs); bend += fs.peck === 'pre' ? Math.sin(t * 35) * ROD_BITE.pre * Math.sin(Math.PI * k) : fs.peck === 'tap' ? ROD_BITE.tap * Math.sin(Math.PI * k) : fs.peck === 'bite' ? ROD_BITE.bite * Math.min(1, el / ROD_BITE.biteSec) + Math.sin(t * 40) * 0.06 : 0; }   // ルアー: アタリは竿に出る
     if ((fs.strikeSeq || 0) !== strikeSeen) { strikeSeen = fs.strikeSeq || 0; strikeT = t; strikeK = phase === 'fight' ? 1 : STRIKE.early; }   // あわせ: 竿を上へあおる
     if (fishing && t - strikeT < STRIKE.dur) { const f = Math.sin((t - strikeT) / STRIKE.dur * Math.PI) * strikeK; rodX -= STRIKE.rod * f; armX -= STRIKE.arm * f; bend += STRIKE.bend * f; }
     P.rod.rotation.x += (rodX - P.rod.rotation.x) * Math.min(1, 18 * dt);
@@ -1068,7 +1077,7 @@
     P.root.updateMatrixWorld(true); P.tip.getWorldPosition(tipPos);
 
     { const bt = root.GameData.BAITS.find(b => b.id === state.bait); if (bt && bt.hex && fx.lureHex !== bt.hex) { fx.lureHex = bt.hex; fx.lure.children[0].children[0].material.color.set(bt.hex); } }
-    fx.lure.visible = fx.line.visible = fishing;
+    fx.line.visible = fishing; fx.lure.visible = fishing && !(fs.bait && fs.bait.kind !== 'lure'); fx.float.visible = fishing && !!fs.bait && fs.bait.kind !== 'lure';
     const nib = phase === 'retrieve' && fs.nibble, shadowFish = phase === 'fight' ? fs : nib;
     if (shadowFish) setShadow(fx.fish, shadowFish.fish, shadowFish.size);
     fx.fish.visible = !!shadowFish && fx.fish.userData.ready; if (fx.fightFish && phase !== 'fight') fx.fightFish.visible = false;
@@ -1080,6 +1089,8 @@
       else lurePos.copy(land);
       if (u >= 0.8 && splashT < -1) splashT = t;
       fx.lure.position.copy(lurePos); fx.lure.rotation.y = fyaw;
+      let fdy = 0; if (nib && !isLure) { const { el, k } = nibPhase(fs); fdy = fs.peck === 'pre' ? Math.sin(t * 35) * FLOAT.pre * Math.sin(Math.PI * k) : fs.peck === 'tap' ? -FLOAT.tap * Math.sin(Math.PI * k) : fs.peck === 'bite' ? -FLOAT.bite * Math.min(1, el / FLOAT.biteSec) + Math.sin(t * 50) * 0.01 : 0; }   // 餌: アタリはウキに出る（食うとぐっと沈む）
+      fx.float.position.set(lurePos.x, lurePos.y + 0.04 + fdy, lurePos.z);
       const pos = fx.line.geometry.attributes.position, sag = phase === 'fight' ? (1 - Math.min(1, fs.tension * 1.2)) * 0.25 : (u < 0.8 ? 0.15 : 0.5);
       for (let i = 0; i < fx.lineN; i++) { const k = i / (fx.lineN - 1); pos.setXYZ(i, lerp(tipPos.x, lurePos.x, k), lerp(tipPos.y, lurePos.y, k) - Math.sin(Math.PI * k) * sag * Math.max(0.3, Math.min(3, tipPos.distanceTo(lurePos) * 0.2)), lerp(tipPos.z, lurePos.z, k)); }
       pos.needsUpdate = true;
