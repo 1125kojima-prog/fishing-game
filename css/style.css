@@ -429,3 +429,11 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   #wp-list { grid-area: wp; overflow-y: auto; min-height: 0; } #wp-list button { font-size: 15px; padding: 8px 12px; }
   #btn-map-close { width: 44px; height: 44px; font-size: 28px; }
 }
+
+/* 縦画面（幅の狭いスマホ）: メニューの文字が1字ずつ折り返さないようにする */
+@media (max-width: 480px) {
+  .mp-next { font-size: 13px; letter-spacing: 0; }
+  .mp-row { flex-wrap: wrap; column-gap: 8px; letter-spacing: .02em; } .mp-row span { white-space: nowrap; } .mp-row b { text-align: right; margin-left: auto; }
+  .eq-card { flex-wrap: wrap; gap: 8px 10px; } .eq-icon { width: 56px; } .eq-icon svg { width: 56px; } .eq-kind { width: 56px; }
+  .eq-text { flex: 1 1 100%; order: 1; } .eq-card button { margin-left: auto; }
+}
