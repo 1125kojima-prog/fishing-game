@@ -42,6 +42,8 @@
   // あわせの竿のあおり（秒・角度）。early は早すぎたときの小さい動き
   // アタリの見せ方。餌釣りはウキ（前アタリ＝かすかにふるえる／つつき＝ちょん／食う＝ぐっと沈む）、ルアーは竿のしなり
   // 見やすさ: 竿は太く・自分で少し光らせ、ウキは大きく、ラインは画面でいつも約2pxの太さのリボンにする
+  // 一人称視点: 目の高さ（注視点から上へ）と少し前、まっすぐ前を向くときの cam.pitch（これより小さいと見上げ、大きいと見下ろす）
+  const FPV = { eye: 0.5, fwd: 0.12, level: 0.35, turnSec: 0.8, rodSide: 0.42, rodUp: 0.4, rodFwd: 0.3 };   // rodSide/rodUp/rodFwd: 竿の根もとを目の前（画面の右下）へ寄せる量
   const SEE = { rod: 2.2, rodGlow: 0.45, float: 1.8, linePx: 2.2, lineMin: 0.012 };
   const FLOAT = { pre: 0.015, tap: 0.1, bite: 0.5, biteSec: 0.07 }, ROD_BITE = { pre: 0.04, tap: 0.3, bite: 1.2, biteSec: 0.08 };
   const nibPhase = fs => { const n = fs.nibble, e = n.seq[n.i]; return { el: e.t - n.t, k: Math.min(1, Math.max(0, (e.t - n.t) / e.t)) }; };
@@ -932,7 +934,17 @@
   R3.resize = function (w, h, dpr) { if (!R3.ready) return; renderer.setPixelRatio(dpr || 1); renderer.setSize(w, h, false); camera.aspect = w / h;
     // 縦長の画面では横の見える範囲が狭くなりすぎないよう、縦の視野角を広げる
     camera.fov = w / h >= 0.9 ? 58 : Math.min(76, 2 * Math.atan(Math.tan(29 * Math.PI / 180) * 0.9 / (w / h)) * 180 / Math.PI); camera.updateProjectionMatrix(); };
+  // 一人称のときは、ロッド以外のキャラのメッシュを隠す（元の見え方は userData._v に覚えておく）
+  let fpvOn = null, fpvRoot = null;
+  function applyFpv(on) {
+    if (on === fpvOn && P.root === fpvRoot) return; fpvOn = on; fpvRoot = P.root;
+    P.rod.position.set(on ? FPV.rodSide : 0.12, on ? 0.18 + FPV.rodUp : 0.18, on ? 0.32 + FPV.rodFwd : 0.32);
+    P.root.traverse(m => { if (!m.isMesh) return;
+      if (on) { if (m.userData._v === undefined) m.userData._v = m.visible; let inRod = false; for (let o = m; o; o = o.parent) if (o === P.rod) { inRod = true; break; } m.visible = inRod ? m.userData._v : false; }
+      else if (m.userData._v !== undefined) { m.visible = m.userData._v; delete m.userData._v; } });
+  }
   R3.camForward = () => ({ x: Math.sin(cam.yaw), y: Math.cos(cam.yaw) });
+  R3.playerRig = () => P;   // テスト・デバッグ用
   R3.cameraPos = () => camera && { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: cam.yaw };   // テスト・デバッグ用
   R3.zoom = k => { cam.dist = Math.min(10, Math.max(2.2, cam.dist * k)); };   // ホイール／ピンチでズーム
   R3.snap = () => { cam.init = false; };
@@ -1131,6 +1143,8 @@
     if (indoor) { cam.yaw = Math.PI; cam.pitch = 0.74; }   // 室内は奥の壁の方を、少し上から見る（手前の壁は低い）
     camTarget.set(px, groundY + (so ? 1.9 : 1.15), pz);
     if (!cam.init) { cam.pivot.copy(camTarget); cam.init = true; } else cam.pivot.lerp(camTarget, 1 - Math.exp(-14 * dt));
+    const fpv = !!state.fpv && !indoor && !so;
+    if (fpv && fishing && u < FPV.turnSec) cam.yaw += angDiff(cam.yaw, fyaw) * Math.min(1, 6 * dt);   // 投げた直後は、投げた方（ウキの方）へ顔を向ける
     const pitch = so ? lerp(cam.pitch, 0.06, Math.min(1, so.t * 2.5)) : cam.pitch, cp = Math.cos(pitch), sp2 = Math.sin(pitch), fx0 = Math.sin(cam.yaw), fz0 = Math.cos(cam.yaw);
     let dist = indoor ? 8.4 * (camera.aspect < 0.9 ? 1.25 : 1) : camera.aspect < 0.9 && !so ? cam.dist * 0.78 * (phase === 'fight' ? 0.92 : 1) : so ? lerp(cam.dist, 5, Math.min(1, so.t * 2.5)) : cam.dist * (phase === 'fight' ? 0.92 : 1);
     for (let k = 0; k < 10 && !indoor; k++) { // 建物・地面に埋まるときは手前に寄る
@@ -1138,8 +1152,13 @@
       if (cy > groundY + 0.35 && ch !== 'h' && ch !== 'b' && ch !== 'g') break;   // 木は透けるので寄らない
       dist = Math.max(1.3, dist - 0.5);
     }
+    applyFpv(fpv);
+    if (fpv) { const el = FPV.level - cam.pitch, ce = Math.cos(el); camera.position.set(cam.pivot.x + fx0 * FPV.fwd, cam.pivot.y + FPV.eye, cam.pivot.z + fz0 * FPV.fwd);
+      camera.lookAt(camera.position.x + fx0 * ce, camera.position.y + Math.sin(el), camera.position.z + fz0 * ce); }
+    else {
     camera.position.set(cam.pivot.x - fx0 * cp * dist, Math.max(groundY + 0.35, cam.pivot.y + sp2 * dist), cam.pivot.z - fz0 * cp * dist);
     if (indoor) camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1, cam.pivot.z - 1.6); else camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1 - (so ? Math.min(1, so.t * 2.5) * 1.1 : 0), cam.pivot.z);
+    }
 
     // --- 雨 ---
     rain.visible = state.weather === 'rainy' && !view.interior;
