@@ -469,13 +469,13 @@ body #message:empty { display: none; }
   #btn-action { width: 78px !important; height: 78px !important; font-size: 15px !important; }
   #stick { width: 88px; height: 88px; bottom: calc(12px + env(safe-area-inset-bottom)); } #stick-knob { width: 38px; height: 38px; left: 25px; top: 25px; }
   #pad-area { bottom: calc(12px + env(safe-area-inset-bottom)); gap: 5px; } #pad-area button { font-size: 11px; padding: 4px 10px; }
-  #btn-strike { padding: 8px 12px; font-size: 13px; bottom: 112px; } #btn-stop { padding: 8px 8px; font-size: 11px; bottom: 112px; right: 108px; }
+  #btn-strike { padding: 8px 12px; font-size: 13px; bottom: calc(18px + env(safe-area-inset-bottom)); right: calc(114px + env(safe-area-inset-right)); } #btn-stop { padding: 8px 8px; font-size: 11px; bottom: calc(18px + env(safe-area-inset-bottom)); right: calc(206px + env(safe-area-inset-right)); }   /* 水面が見える右の真ん中をあける */
   body #message, body #message:not(:empty) { font-size: 11px; padding: 4px 8px; }
 }
 @media (max-height: 340px) and (orientation: landscape) {
   :root { --mm-w: 78px; --mm-h: 54px; }
   #btn-action { width: 68px !important; height: 68px !important; font-size: 13px !important; }
   #stick { width: 78px; height: 78px; } #stick-knob { width: 34px; height: 34px; left: 22px; top: 22px; }
-  #btn-strike { bottom: 96px; } #btn-stop { bottom: 96px; right: 100px; }
+  #btn-strike { right: calc(104px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); } #btn-stop { right: calc(196px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); }
   #pad-area button { font-size: 10.5px; padding: 3px 8px; }
 }
