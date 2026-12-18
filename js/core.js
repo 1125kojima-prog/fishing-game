@@ -17,6 +17,7 @@
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
       clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
+      tipSeen: false,   // はじめの案内を出したか（初回だけ出す。古いセーブは出さない）
       pos: null,   // 最後にいた場所 { area, x, y }（再読み込みで続きから。main.js の save() が入れる）
       ad: null,    // ホテルの掲示板の広告 { type:'bigboat' } / { type:'tourney', kind:'size'|'count', area }
       entry: null, // 釣り大会の参加登録 { kind, area, day }（開催日の朝に始まる）
