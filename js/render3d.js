@@ -32,7 +32,7 @@
     rocks:    { theme: { grass: ['#8b9f81'], q: '#5e656a', x: '#26597b', a: '#c6bfae' }, sky: { top: 0x7292b4, hor: 0xdee6ec, k: 0.45 }, fog: [18, 72],
       treeProp: { kind: 'crag', rate: 0.35 }, lighthouse: true, flowerRate: 0.02, fx: 'gulls' },
     harbor:   { theme: { grass: ['#a6bc8c'], c: '#bfc3c5', y: '#40838a', d: '#a18b64' }, sky: { top: 0x679ad1, hor: 0xf3e8db, k: 0.25 }, fog: [22, 85], murk: 0.45,
-      treeProp: { kind: 'containers', rate: 0.6 }, harborProps: true, flowerRate: 0.025, fx: 'gulls' },
+      treeProp: { kind: null, rate: 0.6 }, harborProps: true, flowerRate: 0.025, fx: 'gulls' },
   };
   const th = (area, k) => { const a = ATMOS[area.id]; return (a && a.theme[k]) || (area.theme && area.theme[k]) || DEF[k]; };
 
@@ -534,7 +534,7 @@
       let base = 'adqc'.includes(ch) ? th(area, ch) : th(area, 'grass')[0];
       const y = ch === 'd' ? 0.06 : ch === 'q' ? 0.04 + hash(c, r, 9) * 0.1 : 0;
       quad(lp, lc, c, y, r, ch === 'q' ? tint(base, c, r) : base, !'adqc'.includes(ch));
-      if (ch === '#') { if (atm.treeProp && hash(c, r, 61) < atm.treeProp.rate) swaps.push([c, r]); else trees.push([c, r]); }
+      if (ch === '#') { if (atm.treeProp && hash(c, r, 61) < atm.treeProp.rate) { if (atm.treeProp.kind) swaps.push([c, r]); } else trees.push([c, r]); }   // kind が null なら、その木は何も置かずに空き地にする
       if (ch === 'd' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isW(area.tileAt(c + dx, r + dy)))) {
         if (ch === 'd') { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => area.tileAt(c + dx, r + dy)).find(isW); quad(wp, wc, c, WATER_Y, r, th(area, nb || 'w')); }
         [[1, 0, c + 1, r, c + 1, r + 1], [-1, 0, c, r + 1, c, r], [0, 1, c + 1, r + 1, c, r + 1], [0, -1, c, r, c + 1, r]].forEach(([dx, dy, x0, z0, x1, z1]) => {
