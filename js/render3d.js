@@ -543,7 +543,7 @@
       }
     }
     const mk = (P, C, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
-    { const land = mk(lp, lc, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); land.receiveShadow = true; group.add(land); }
+    { const land = mk(lp, lc, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); land.receiveShadow = true; group.add(land); group.userData.land = land; }
     const water = mk(wp, wc, waterMaterial()); addShore(area, water.geometry); water.material.uniforms = Object.assign(water.material.uniforms, waterU, { murk: { value: atm.murk || 0 } }); water.renderOrder = 1; group.add(water);
     // 水面の波模様（白い筋がゆっくり流れてきらきら見える）。UVはワールド座標
     { const g = water.geometry, p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) * 0.25; uv[i * 2 + 1] = p.getZ(i) * 0.25; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -980,6 +980,7 @@
       const lamps = view.group && view.group.userData.lamps; if (lamps) lamps.forEach(m => m.color.set(night || state.clock >= 17.5 ? 0xfff0b0 : 0xd8d8d0));
       const bts = view.group && view.group.userData.boats; if (bts) bts.forEach(b => { b.position.y = Math.sin(t * 1.2 + b.userData.bob) * 0.05; b.rotation.z = Math.sin(t * 0.9 + b.userData.bob) * 0.04; }); }
     // 木: 霧の向こうは描かない。プレイヤーに近いかたまりだけ、見通し用の材質にする
+    if (view.group && view.group.userData.land) view.group.userData.land.visible = !game.big;   // 沖では陸（海の外の緑の縁）を描かない
     (view.group && view.group.userData.trees || []).forEach(({ im, center, tree }) => {
       const flat = (a) => Math.hypot(a.x - center.x, a.z - center.z);
       im.visible = !game.big && flat(camera.position) - 26 < scene.fog.far;
