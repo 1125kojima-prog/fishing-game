@@ -560,5 +560,28 @@ console.log('ALL OK');
   for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, st2, 0.6, 0.02, rng);
   F.strike(fs, rng); assert(fs.strikeSeq === 1, '早すぎるあわせにも合図'); console.log('ok あおり合図'); }
 
+// ファイトの左右の走りと竿の倒し
+{ let seed = 9; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const mk = (fish, tilt, dir) => ({ phase: 'fight', rod: D.RODS[0], reel: D.REELS[0], fish, size: fish.size[0], fishDist: 20, maxDist: 99, tension: 0.5, danger: 0, mode: 'run', modeT: 99, burst: 0, runDir: dir, lat: 0, tilt });
+  const probe = (fish, tilt, dir) => { const fs = mk(fish, tilt, dir); for (let i = 0; i < 20; i++) { F.update(fs, {}, 0.3, 1 / 30, rng); fs.danger = 0; } return { d: fs.fishDist, t: fs.tension, lat: fs.lat }; };
+  const hardF = D.FISH.find(f => f.difficulty >= F.TUNE.latFull), easyF = D.FISH.find(f => f.difficulty === 1);
+  const none = probe(hardF, 0, 1), against = probe(hardF, -1, 1), along = probe(hardF, 1, 1);
+  assert(against.d < none.d && none.d < along.d && against.t < none.t && none.t < along.t, '逆倒しで引き・テンションが下がり、同じ向きで上がる ' + JSON.stringify([against, none, along]));
+  assert(Math.abs(probe(hardF, 1, -1).d - against.d) < 1e-9, '向きと倒しの符号の積だけで決まる');
+  const e = [probe(easyF, -1, 1), probe(easyF, 0, 1), probe(easyF, 1, 1)];
+  assert(Math.abs(e[2].t - e[0].t) < Math.abs(along.t - against.t), '序盤の魚は竿の倒しの効きが弱い');
+  assert(none.lat > 0 && probe(hardF, 0, -1).lat < 0 && Math.abs(probe(easyF, 0, 1).lat) < none.lat, '魚は走る向きへ横にふれる（弱い魚は小さい）');
+  const calm = mk(hardF, 1, 1); calm.mode = 'calm'; calm.lat = 2; F.update(calm, {}, 0.3, 1 / 30, rng); assert(calm.lat < 2, '落ち着くと戻る');
+  // 暴れに入るたびに向きが決まり、左右の両方が出る。主は大暴れの途中で向きが変わることがある
+  const seen = new Set(), fs = mk(hardF, 0, 0); fs.mode = 'calm'; fs.modeT = 0.01;
+  for (let i = 0; i < 6000; i++) { F.update(fs, {}, 0.3, 1 / 30, rng); fs.danger = 0; fs.fishDist = 20; if (fs.mode === 'run') seen.add(fs.runDir); }
+  assert(seen.has(1) && seen.has(-1) && !seen.has(0), '走る向きは左右どちらも出る');
+  const nf = D.FISH.find(f => f.difficulty >= 3); let flips = 0;
+  for (let sz = 0; sz < 40; sz++) { const q = mk(Object.assign({}, nf, { nushi: true }), 0, 0); q.size = nf.size[0] + sz; q.mode = 'calm'; q.modeT = 0.01; let was = 0;
+    for (let i = 0; i < 1500 && (q.bigRuns || 0) < 1 + 0; i++) { F.update(q, {}, 0.3, 1 / 30, rng); q.danger = 0; q.fishDist = 20; }
+    for (let i = 0; i < 200 && q.mode === 'run'; i++) { const d0 = q.runDir; F.update(q, {}, 0.3, 1 / 30, rng); q.danger = 0; q.fishDist = 20; if (q.mode === 'run' && q.runDir !== d0) { flips++; break; } } }
+  assert(flips > 0 && flips < 40, '主の大暴れは途中で向きが変わることがある ' + flips);
+  console.log('ok 左右の走りと竿の倒し'); }
+
 // ---- 効果音（#1）: 新しい音が、音の出せない環境（Node）でも落ちずに呼べる ----
 { const Sfx = require('./js/sfx.js'); ['strike', 'near', 'flock', 'nushi', 'levelup'].forEach(k => { assert(typeof Sfx[k] === 'function', '効果音 ' + k); Sfx[k](); }); console.log('ok 効果音'); }

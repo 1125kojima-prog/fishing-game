@@ -15,7 +15,8 @@
   // ---- 難しさ: 「魚のレア度 − 道具のレア度」の差で決める（issue #6）----
   // 魚が道具より上（差が大きい）ほど、暴れる引きが強く・長く、テンションが上がりやすく、切れやすい。道具が魚と同じか上なら、これまでどおり優しい。
   // 釣り上げるまでの時間は、魚のレア度が高いほど長くなる（道具がよいほど短くできる）。数字は simulator（tests / 作業メモ）で合わせた出発点
-  const TUNE = { runPull: 0.2, runTension: 0.8, runLen: 0.2, calmCut: 0.1, weight: 0.2, burst: 1, escape: 0.9, slip: 5, slipTh: 0.1, calmTension: 1.2, runLoad: 1.6, runLoadAt: 0.25, nushiRuns: 2, nushiRunLen: 1.6 };   // 主は最初の nushiRuns 回、いちばん強く・nushiRunLen 倍長く暴れる（#20）   // burst: 暴れるたびの引きの強さのばらつき（手ごわい魚ほど大きい。これで「ときどき釣れる」になる）
+  const TUNE = { runPull: 0.2, runTension: 0.8, runLen: 0.2, calmCut: 0.1, weight: 0.2, burst: 1, escape: 0.9, slip: 5, slipTh: 0.1, calmTension: 1.2, runLoad: 1.6, runLoadAt: 0.25, nushiRuns: 2, nushiRunLen: 1.6, tilt: 0.25, latMin: 0.4, latFull: 3, latRange: 4, latSpeed: 1.5, nushiFlip: 0.6 };   // 左右の走り: 竿を逆に倒すと引き・テンション -tilt、同じ向きだと +tilt。弱い魚（difficulty 1）は latMin 倍、latFull 以上で満額。latRange は魚の横ぶれ（タイル）。主の大暴れは nushiFlip の確率で途中で向きが変わる
+     // 主は最初の nushiRuns 回、いちばん強く・nushiRunLen 倍長く暴れる（#20）   // burst: 暴れるたびの引きの強さのばらつき（手ごわい魚ほど大きい。これで「ときどき釣れる」になる）
   const fishLv = fs => RAR_LV[fs.fish && fs.fish.rarity] || 0;
   const gearLv = fs => ((RAR_LV[fs.rod && fs.rod.rarity] || 0) + (RAR_LV[fs.reel && fs.reel.rarity] || 0)) / 2;   // 0〜4
   const hardness = fs => Math.max(0, Math.min(1, (fishLv(fs) - gearLv(fs)) / 4));                                  // 0〜1
@@ -23,6 +24,9 @@
   const grip = fs => hardness(fs) * (0.25 + 0.75 * fishLv(fs) / 4);
   const weight = fs => 1 + TUNE.weight * fishLv(fs) / 4 * (1 - 0.5 * ease(fs));                                    // 巻いて寄せるときの重さ
   const create = () => ({ phase: 'idle' });
+  const latK = fish => TUNE.latMin + (1 - TUNE.latMin) * Math.max(0, Math.min(1, (fish.difficulty - 1) / (TUNE.latFull - 1)));
+  // 走る向き用の乱数。rng を使うと既存の乱数列がずれてバランステストが変わるので、サイズと回数から決める
+  const coin = fs => { const x = Math.sin(fs.size * 12.9898 + (fs.runN = (fs.runN || 0) + 1) * 78.233) * 43758.5453; return x - Math.floor(x); };
   const lureDist = fs => fs.phase === 'fight' ? fs.fishDist : fs.dist;
 
   function begin(fs, state, dist) {
@@ -66,7 +70,7 @@
     fs.strikeSeq = (fs.strikeSeq || 0) + 1;   // 竿をあおる動きの合図（見た目が数の変化を見る）
     if (fs.peck === 'bite') {
       const { fish, size } = fs.nibble; fs.nibble = null; fs.peck = null;
-      Object.assign(fs, { phase: 'fight', fish, size, fishDist: fs.dist, maxDist: fs.dist + 3 * (1 - TUNE.escape * grip({ fish, rod: fs.rod, reel: fs.reel })), tension: 0.5, danger: 0, mode: 'calm', modeT: 2 + rng() * 2, burst: 0, msg: 'ヒット！ まわして寄せろ！' });
+      Object.assign(fs, { phase: 'fight', fish, size, fishDist: fs.dist, maxDist: fs.dist + 3 * (1 - TUNE.escape * grip({ fish, rod: fs.rod, reel: fs.reel })), tension: 0.5, danger: 0, mode: 'calm', modeT: 2 + rng() * 2, burst: 0, runDir: 0, lat: 0, flipT: 0, tilt: 0, msg: 'ヒット！ まわして寄せろ！' });
       return 'hit';
     }
     fs.nibble = null; fs.peck = null; fs.coolT = 2; fs.msg = 'あわせが早すぎた！ 魚は逃げた。もう一度誘おう'; return 'early';
@@ -84,20 +88,23 @@
       const sizeK = 0.8 + 0.4 * (fs.size - fish.size[0]) / (fish.size[1] - fish.size[0]);
       const ez = ease(fs), big = Math.max(0, Math.min(1, (fs.size - fish.size[0]) / (fish.size[1] - fish.size[0] || 1)));
       const hard = hardness(fs), burst = 1 + TUNE.burst * hard * (fs.burst || 0);   // fs.burst: -1〜1（暴れが始まるたびに決まる）
-      const pull = (fs.mode === 'run' ? Math.max(0.15, 0.35 + 0.18 * fish.difficulty - 0.04 * rod.power) * sizeK * (1 + TUNE.runPull * hard) * burst * (1 + TUNE.slip * grip(fs) * (1 - Math.min(1, ratio / (0.25 + TUNE.slipTh * grip(fs)))))
+      const kt = 1 + TUNE.tilt * latK(fish) * (fs.mode === 'run' ? (fs.tilt || 0) * (fs.runDir || 0) : 0);   // 竿の倒し: 魚と逆なら <1、同じ向きなら >1
+      const pull = (fs.mode === 'run' ? kt * Math.max(0.15, 0.35 + 0.18 * fish.difficulty - 0.04 * rod.power) * sizeK * (1 + TUNE.runPull * hard) * burst * (1 + TUNE.slip * grip(fs) * (1 - Math.min(1, ratio / (0.25 + TUNE.slipTh * grip(fs)))))
                                      : 0.05 * fish.difficulty) * (1 - ez * (0.12 + 0.3 * big));   // レアな道具ほど、大物の引きに負けない
       fs.fishDist = Math.max(0, fs.fishDist + (pull - v * FIGHT_TILES * reel.gear / weight(fs)) * dt);
       // tension: 0=たるみすぎ(青) / 0.5=ちょうどいい / 1=巻きすぎ(赤)。どちらの端でもラインが切れる
-      const target = fs.mode === 'run' ? (0.3 + 0.45 * ratio * (1 + TUNE.runTension * hard * sizeK) + TUNE.runLoad * hard * sizeK * Math.min(1, ratio / TUNE.runLoadAt)) * (1 + 0.03 * fish.difficulty) * (1 - 0.15 * ez) : 0.62 * ratio * (1 + TUNE.calmTension * hard);   // 手ごわい魚ほど、落ち着いている間も速巻きでテンションが上がる（#13）
+      const target = fs.mode === 'run' ? kt * (0.3 + 0.45 * ratio * (1 + TUNE.runTension * hard * sizeK) + TUNE.runLoad * hard * sizeK * Math.min(1, ratio / TUNE.runLoadAt)) * (1 + 0.03 * fish.difficulty) * (1 - 0.15 * ez) : 0.62 * ratio * (1 + TUNE.calmTension * hard);   // 手ごわい魚ほど、落ち着いている間も速巻きでテンションが上がる（#13）
       fs.tension += (target - fs.tension) * Math.min(1, 1.6 * dt); // ゲージはゆっくり動く
       // 端に触れても少しの間は猶予がある（約0.8秒続いたら切れる）
       const inDanger = fs.tension > 0.95 || fs.tension < 0.05;
       fs.danger = Math.max(0, fs.danger + (inDanger ? dt : -dt * 0.5));
       fs.modeT -= dt;
+      fs.lat = (fs.lat || 0) + ((fs.mode === 'run' ? (fs.runDir || 0) * TUNE.latRange * latK(fish) : 0) - (fs.lat || 0)) * Math.min(1, TUNE.latSpeed * dt);
+      if (fs.flipT > 0 && (fs.flipT -= dt) <= 0) fs.runDir = -fs.runDir;
       if (fs.modeT <= 0) {
-        fs.mode = fs.mode === 'calm' ? 'run' : 'calm'; fs.burst = fs.mode === 'run' ? rng() * 2 - 1 : 0;
+        fs.mode = fs.mode === 'calm' ? 'run' : 'calm'; fs.burst = fs.mode === 'run' ? rng() * 2 - 1 : 0; if (fs.mode === 'run') fs.runDir = coin(fs) < 0.5 ? -1 : 1;
         fs.modeT = fs.mode === 'run' ? (1 + rng()) * (1 + TUNE.runLen * hard) : (2.5 + rng() * 2) * (1 - TUNE.calmCut * hard);
-        if (fs.mode === 'run' && fish.nushi && (fs.bigRuns || 0) < TUNE.nushiRuns) { fs.bigRuns = (fs.bigRuns || 0) + 1; fs.burst = 1; fs.modeT *= TUNE.nushiRunLen; }
+        if (fs.mode === 'run' && fish.nushi && (fs.bigRuns || 0) < TUNE.nushiRuns) { fs.bigRuns = (fs.bigRuns || 0) + 1; fs.burst = 1; fs.modeT *= TUNE.nushiRunLen; if (coin(fs) < TUNE.nushiFlip) fs.flipT = fs.modeT * (0.35 + 0.3 * coin(fs)); }
       }
       fs.msg = fs.mode === 'run' ? '暴れてる！ ゆっくり！' : '今だ！ 巻け！';
       // レアな道具ほど、切れるまでの猶予が長い

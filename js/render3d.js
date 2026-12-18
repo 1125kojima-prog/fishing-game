@@ -44,6 +44,7 @@
   // 見やすさ: 竿は太く・自分で少し光らせ、ウキは大きく、ラインは画面でいつも約2pxの太さのリボンにする
   // 一人称視点: 目の高さ（注視点から上へ）と少し前、まっすぐ前を向くときの cam.pitch（これより小さいと見上げ、大きいと見下ろす）
   const FPV = { eye: 0.5, fwd: 0.12, level: 0.35, turnSec: 0.8, rodSide: 0.42, rodUp: 0.4, rodFwd: 0.3 };   // rodSide/rodUp/rodFwd: 竿の根もとを目の前（画面の右下）へ寄せる量
+  const SWIM = { turn: 0.9 };   // ファイト中、横へ走る魚が走る向きへ頭を向ける量（ラジアン）
   const SEE = { rod: 2.2, rodGlow: 0.45, float: 1.8, linePx: 2.2, lineMin: 0.012 };
   const FLOAT = { pre: 0.015, tap: 0.1, bite: 0.5, biteSec: 0.07 }, ROD_BITE = { pre: 0.04, tap: 0.3, bite: 1.2, biteSec: 0.08 };
   const nibPhase = fs => { const n = fs.nibble, e = n.seq[n.i]; return { el: e.t - n.t, k: Math.min(1, Math.max(0, (e.t - n.t) / e.t)) }; };
@@ -946,6 +947,7 @@
   R3.camForward = () => ({ x: Math.sin(cam.yaw), y: Math.cos(cam.yaw) });
   R3.playerRig = () => P;   // テスト・デバッグ用
   R3.cameraPos = () => camera && { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: cam.yaw };   // テスト・デバッグ用
+  R3.fishPos = () => fx.fightFish && fx.fightFish.visible ? { x: fx.fightFish.position.x, z: fx.fightFish.position.z, sx: fx.fightFish.position.clone().project(camera).x } : null;   // テスト・デバッグ用
   R3.zoom = k => { cam.dist = Math.min(10, Math.max(2.2, cam.dist * k)); };   // ホイール／ピンチでズーム
   R3.snap = () => { cam.init = false; };
   // 確認用: 魚の3Dモデルをカメラの前に並べる（R3.previewFish(['madai', ...], 列数)）
@@ -1101,6 +1103,9 @@
     if (fishing) {
       const dist = (phase === 'fight' ? fs.fishDist : fs.dist), cd = game.castDir;
       const land = tmp.set((game.x + cd.x * dist * T) * U, WATER_Y + 0.05 + Math.sin(t * 4) * 0.015, (game.y + cd.y * dist * T) * U);
+      let lat = phase === 'fight' ? fs.lat || 0 : 0;   // 走る向き（右＝投げた向きから見て右）へ魚が横にふれる。陸にはみ出さないよう、水の上までに止める
+      { const wet = k => game.area.isWaterPx((land.x - cd.y * lat * k) * T, (land.z + cd.x * lat * k) * T); let k = 1; while (k > 0 && !wet(k)) k -= 0.25; fx.latK = (fx.latK == null ? k : fx.latK) + (k - (fx.latK == null ? k : fx.latK)) * Math.min(1, 8 * dt); lat *= fx.latK; }
+      land.x -= cd.y * lat; land.z += cd.x * lat;
       if (u < 0.3) lurePos.copy(tipPos).y -= 0.25;
       else if (u < 0.8) { const s = (u - 0.3) / 0.5, e = s * s * (3 - 2 * s); lurePos.lerpVectors(tipPos, land, e); lurePos.y += Math.sin(Math.PI * s) * 2.4; }
       else lurePos.copy(land);
@@ -1122,7 +1127,7 @@
           const ff = new THREE.Group(), m = buildFish3D(fs.fish, { amp: 0.14, speed: 20 }); m.scale.setScalar(fishLen(fs.size, 0.95)); ff.add(m); fx.fightFish = ff; scene.add(ff); }
         const ff = fx.fightFish, jumpT = (t * 0.55 + (fs.size % 7) * 0.13) % 1, jump = jumpT < 0.18 ? Math.sin(jumpT / 0.18 * Math.PI) : 0;
         ff.visible = true; ff.position.set(lurePos.x, WATER_Y - 0.06 + jump * (0.5 + 0.3 * Math.min(1, fs.size / 100)), lurePos.z);
-        ff.rotation.set(0, Math.atan2(cd.x, cd.y) + Math.PI / 2 + Math.sin(t * 5) * 0.6, jump ? (jumpT / 0.18 - 0.5) * -1.4 : Math.sin(t * 7) * 0.25, 'YXZ');
+        ff.rotation.set(0, Math.atan2(cd.x, cd.y) + Math.PI / 2 + Math.sin(t * 5) * 0.6 + Math.max(-1, Math.min(1, lat / root.GameFishing.TUNE.latRange)) * SWIM.turn, jump ? (jumpT / 0.18 - 0.5) * -1.4 : Math.sin(t * 7) * 0.25, 'YXZ');
       }
       if (phase === 'fight') { fx.fish.position.set(lurePos.x, WATER_Y + 0.02, lurePos.z); fx.fish.rotation.y = fx.fightFish.rotation.y; }
       // アタリ中: 沖側から仕掛けへ寄ってきて、つつく間は小さく揺れる（頭は仕掛けの方）
