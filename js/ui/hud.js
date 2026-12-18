@@ -63,6 +63,7 @@
       const spot = app.nearSpot(); $('btn-interact').hidden = fishing || !spot || !$('banner').hidden; if (spot) $('btn-interact').textContent = spot.label;
       const bt = C.byId(D.BAITS, state.bait); $('bait-bar').hidden = fishing;
       $('btn-kind').textContent = (bt.kind === 'lure' ? 'ルアー：' : '餌：') + bt.name + (C.finiteBait(bt) ? ` ×${C.baitLeft(state, bt.id)}` : ''); $('btn-kind').classList.toggle('lure', bt.kind === 'lure');
+      { const many = D.BAITS.filter(b => b.kind === bt.kind && C.baitUsable(state, b.id)).length > 1; $('btn-next').hidden = !many; $('btn-next').textContent = (bt.kind === 'lure' ? 'ルアー' : '餌') + 'つぎ ▶'; }   // 同じ種類で1つしか持っていないときは隠す
       $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';
       $('meters').hidden = fs.phase !== 'fight'; $('arch').hidden = fs.phase !== 'fight';
       if (fs.phase === 'fight') { drawArch(fs.tension); $('bar-dist').style.width = Math.max(0, 100 - (fs.fishDist / fs.maxDist) * 100) + '%'; }
