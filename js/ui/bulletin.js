@@ -35,7 +35,7 @@
           + (b.noRod ? note('いまのロッドでは参加できません（パワーの強いロッドを買おう）') : b.noCoin ? note('コインが足りません') : '');
         go.hidden = false; go.textContent = '出発する'; go.disabled = !b.ok; go.onclick = () => {
           const s = bigBoatState(); if (!s.ok) return;
-          state.coins -= s.fee; state.ad = null; const bb = Wd.areas.sand.bigBoat; app.switchArea('sand', bb.x, bb.y); app.game.big = true;
+          state.coins -= s.fee; state.ad = null; const from = app.baseAreaId(), bb = Wd.areas.sand.bigBoat; app.switchArea('sand', bb.x, bb.y); app.game.big = true; app.game.bigFrom = from;
           $('bulletin-overlay').hidden = true; app.save(); app.renderHud(); app.say('大型ボートで沖合へ出港！ 向きを変えてキャスト。戻るときは「もどる」', 7);
         };
       } else {

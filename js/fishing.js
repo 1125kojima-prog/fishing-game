@@ -27,7 +27,7 @@
 
   function begin(fs, state, dist) {
     Object.assign(fs, { phase: 'retrieve', dist, rod: C.rodOf(state), reel: C.reelOf(state),
-      bait: C.byId(root.GameData.BAITS, state.bait), result: null, msg: 'リールをまわして誘おう', mode: 'calm', nibble: null, peck: null, peckSeq: 0, coolT: 0 });
+      bait: C.byId(root.GameData.BAITS, state.bait), result: null, msg: '', mode: 'calm', nibble: null, peck: null, peckSeq: 0, coolT: 0 });
   }
   function cancel(fs) { fs.phase = 'done'; fs.result = { type: 'cancel' }; }
 
@@ -39,25 +39,24 @@
 
 
   // ---- アタリの駆け引き（#7）: 魚影が寄る → つつく（1〜2回）→ 食う。「食う」の間だけ あわせる と掛かる ----
+  const PRE = { min: 0.5, span: 0.5 };   // 前アタリ（ウキ・竿がかすかにふるえる）の長さ（秒）
   const BITE_WIN = 0.6;   // あわせを受け付ける基準の秒数
   // 魚ごとに ±2割くらい（レアほど短い）、道具のレア度が高いほど最大3割広い
   const biteWindow = (fish, rod, reel) => BITE_WIN * (1.2 - 0.1 * fishLv({ fish })) * (1 + 0.075 * gearLv({ rod, reel }));
   function startNibble(fs, fish, rng) {
-    const taps = 1 + Math.floor(rng() * 2), seq = [{ k: 'near', t: 1.0 + rng() }];
+    const taps = 1 + Math.floor(rng() * 2), seq = [{ k: 'near', t: 1.0 + rng() }, { k: 'pre', t: PRE.min + rng() * PRE.span }];
     for (let i = 0; i < taps; i++) { seq.push({ k: 'tap', t: 0.25 }); seq.push({ k: 'gap', t: 0.5 + rng() * 0.7 }); }
     seq.push({ k: 'bite', t: biteWindow(fish, fs.rod, fs.reel) });
     fs.nibble = { fish, size: fs.shoal ? fs.shoal.size : C.rollSize(fish, rng, Math.max(fs.jiai ? C.JIAI.up : 0, fs.offshore ? C.SHOAL.offUp : 0)), seq, i: 0, t: seq[0].t };
     if (fs.shoal) { fs.shoal.taken = true; fs.shoal = null; }   // 食いついた魚影は仕掛けへ寄る。もとの影は別の場所へ移る
-    fs.peck = 'near'; fs.msg = nearMsg(fs);
+    fs.peck = 'near'; fs.msg = '';   // アタリは文字では教えない（ウキ・竿・手ごたえで見分ける）
   }
-  const nearMsg = fs => `魚影が${fs.bait && fs.bait.kind === 'lure' ? 'ルアー' : '餌'}に寄ってきた…`;
-  const PECK_MSG = { tap: 'コツン！ まだ待て…', gap: '…', bite: 'いまだ！ あわせろ！' };
   function nibbleStep(fs, dt) {
     const n = fs.nibble; n.t -= dt;
     while (n.t <= 0 && fs.nibble) {
       n.i++;
       if (n.i >= n.seq.length) { fs.nibble = null; fs.peck = null; fs.coolT = 2; fs.msg = 'あわせ遅れ…魚は逃げた。もう一度誘おう'; return; }
-      const e = n.seq[n.i]; n.t += e.t; fs.peck = e.k; fs.msg = PECK_MSG[e.k];
+      const e = n.seq[n.i]; n.t += e.t; fs.peck = e.k; fs.msg = '';
       if (e.k === 'tap' || e.k === 'bite') fs.peckSeq++;
     }
   }

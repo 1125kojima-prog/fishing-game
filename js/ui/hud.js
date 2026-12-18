@@ -52,7 +52,7 @@
       let water = game.big || !!game.boat;
       if (!water && !game.riding) { const rg = 3 + C.rodOf(state).power; for (let k = 0; k < 16 && !water; k++) { const a = k * Math.PI / 8; if (game.area.findCastTarget(game.x, game.y, { x: Math.cos(a), y: Math.sin(a) }, rg)) water = true; } }
       $('btn-action').hidden = !fishing && !water; game.farWater = !fishing && !water;
-      const nib = fs.phase === 'retrieve' && !!fs.nibble; $('btn-strike').hidden = !nib; $('btn-strike').classList.toggle('bite', nib && fs.peck === 'bite');
+      const nib = fs.phase === 'retrieve' && !!fs.nibble; $('btn-strike').hidden = fs.phase !== 'retrieve';   // 食う間だけ光らせない（アタリは見て・感じて判断する）
       $('pad-label').textContent = fishing ? 'まわす' : 'なげる';
       const b = app.nearestBoat(); $('btn-board').hidden = fishing || game.riding || !(game.boat || b || game.big);
       $('btn-bike').hidden = fishing || !state.ownedBike || !(game.riding || app.nearBike()); $('btn-bike').textContent = game.riding ? 'バイクをおりる' : 'バイクにのる';
