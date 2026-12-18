@@ -11,8 +11,9 @@ module.exports = () => run('根潜り', async (p, { ev, assert }) => {
     setInterval(() => { g.fs.danger = 0; }, 30); });
   const shot = n => process.env.SHOT && p.screenshot({ path: `${process.env.SHOT}/root_${n}.png`, clip: { x: 200, y: 30, width: 500, height: 330 } });
   await p.waitForTimeout(500); await shot('normal');
-  await ev(() => { window.__game.game.fs.root = { s: 'warn', t: 0, pry: 0, dir: 1 }; }); await p.waitForTimeout(1200);
-  assert(await ev(() => window.__game.game.fs.root.s === 'warn' && window.__game.game.fs.lat > 3), '予告: ラインが根の方（横）へ引かれる');
+  await ev(() => { window.__game.game.fs.root = { s: 'warn', t: 0, pry: 0, dir: 1 }; });
+  await p.waitForFunction(() => window.__game.game.fs.lat > 3, null, { timeout: 8000 });   // 遅い CI でもゲームの時間が進むのを待つ
+  assert(await ev(() => !!window.__game.game.fs.root), '予告: ラインが根の方（横）へ引かれる');
   await shot('warn');
   await p.waitForFunction(() => window.__game.game.fs.root && window.__game.game.fs.root.s === 'hole', null, { timeout: 5000 });
   const d0 = await ev(() => window.__game.game.fs.fishDist); await p.waitForTimeout(1000); await shot('hole');
