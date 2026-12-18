@@ -586,5 +586,33 @@ console.log('ALL OK');
 // ゲージの端: 適正付近は0、端（0.95/0.05）で1
 { assert(F.edge(0.5) === 0 && F.edge(0.7) === 0 && F.edge(0.95) > 0.999 && F.edge(0.05) > 0.999 && F.edge(0.85) > 0 && F.edge(0.85) < 1, 'F.edge'); console.log('ok ゲージの端'); }
 
+// 根潜り（根魚・難しい魚が暴れ始めるときに予告→引き剥がすか、根に入られる）
+{ let seed = 4; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647, T = F.TUNE;
+  const mk = (fish, rod, reel, k = 0) => ({ phase: 'fight', rod, reel, fish, size: fish.size[0] + (fish.size[1] - fish.size[0]) * (k % 10) / 10, fishDist: 10, maxDist: 13, tension: 0.5, danger: 0, mode: 'calm', modeT: 0.5, burst: 0, root: null, rootN: 0, runDir: 0, lat: 0 });
+  const vm = fs => F.vmax(fs.rod) * (1 + fs.reel.drag), base = fs => fs.mode === 'run' ? 0.1 * vm(fs) : 0.8 * vm(fs);
+  const warns = (fish, n = 60) => { let w = 0; for (let k = 0; k < n; k++) { const fs = mk(fish, D.RODS[1], D.REELS[1], k); let seen = false; for (let i = 0; i < 6000 && fs.phase === 'fight'; i++) { F.update(fs, {}, base(fs), 1 / 30, rng); if (fs.root) seen = true; } if (seen) w++; } return w; };
+  const fid = id => D.FISH.find(f => f.id === id);
+  assert(D.FISH.find(f => f.reef && f.difficulty < T.rootMinDiff) && warns(D.FISH.find(f => f.reef && f.difficulty < T.rootMinDiff)) === 0, '序盤の魚（難しさ低）は根潜りしない（根魚でも）');
+  assert(warns(D.FISH.find(f => !f.reef && f.difficulty >= T.rootMinDiff && f.difficulty < T.rootHard)) === 0, '根魚でない・難しくない魚は根潜りしない');
+  assert(fid('kasago').reef && warns(fid('kasago')) > 5, '根魚（カサゴ）は根潜りする');
+  assert(warns(D.FISH.find(f => !f.reef && f.difficulty >= T.rootHard)) > 0, '難しい魚は根魚でなくても根潜りする');
+  // 予告中に速巻きで引き剥がす: 根が外れ、テンションが跳ね、距離が縮む
+  let fs = mk(fid('kasago'), D.RODS[1], D.REELS[1]); fs.mode = 'run'; fs.modeT = 9; fs.root = { s: 'warn', t: 0, pry: 0, dir: 1 }; const d0 = fs.fishDist, t0 = fs.tension;
+  for (let i = 0; i < 90 && fs.root; i++) F.update(fs, {}, vm(fs), 1 / 30, rng);
+  assert(!fs.root && fs.rootWon === 1 && fs.tension > t0 + 0.1 && fs.fishDist < d0, '速巻きで引き剥がせる ' + JSON.stringify([fs.rootWon, fs.tension, fs.fishDist]));
+  // 何もしないと根に入られる: 巻けない・テンションは下がる・距離が戻る。一定時間でおわる
+  fs = mk(fid('kasago'), D.RODS[1], D.REELS[1]); fs.mode = 'run'; fs.modeT = 9; fs.root = { s: 'warn', t: 0, pry: 0, dir: 1 }; fs.tension = 0.7;
+  for (let i = 0; i < 200 && fs.root && fs.root.s === 'warn'; i++) F.update(fs, {}, 0, 1 / 30, rng);
+  assert(fs.root && fs.root.s === 'hole', '予告のあいだ巻かないと根に入られる');
+  const dh = fs.fishDist, th = fs.tension; for (let i = 0; i < 30; i++) F.update(fs, {}, vm(fs), 1 / 30, rng);
+  assert(fs.fishDist > dh && fs.tension < th && fs.phase === 'fight', '根の中では巻いても寄らず、距離が戻り、テンションが下がる');
+  for (let i = 0; i < 200 && fs.root; i++) F.update(fs, {}, 0, 1 / 30, rng); assert(!fs.root && fs.phase === 'fight', '根の中は一定時間で終わる');
+  // 引き剥がしの後も速巻きを続けると切れうる（弱い道具）。ふつうの道具できれいに巻けば釣れる
+  const tryIt = (gi, lag) => { const r = {}; for (let k = 0; k < 30; k++) { const f = mk(fid('kasago'), D.RODS[gi], D.REELS[gi], k); let until = -1, t = 0;
+    for (let i = 0; i < 6000 && f.phase === 'fight'; i++) { t += 1 / 30; if (f.root && f.root.s === 'warn') until = t + (lag ? 0.5 : 0); F.update(f, {}, f.root && f.root.s === 'warn' || t < until ? vm(f) : base(f), 1 / 30, rng); } r[f.result.type] = (r[f.result.type] || 0) + 1; } return r; };
+  const weak = tryIt(0, true), ok = tryIt(1, false);
+  assert((weak.break || 0) > 0 && (ok.caught || 0) === 30, '引き剥がし失敗（切れる）もあり、ふつうの道具できれいに巻けば釣れる ' + JSON.stringify([weak, ok]));
+  console.log('ok 根潜り', JSON.stringify([weak, ok])); }
+
 // ---- 効果音（#1）: 新しい音が、音の出せない環境（Node）でも落ちずに呼べる ----
 { const Sfx = require('./js/sfx.js'); ['strike', 'near', 'flock', 'nushi', 'levelup'].forEach(k => { assert(typeof Sfx[k] === 'function', '効果音 ' + k); Sfx[k](); }); console.log('ok 効果音'); }

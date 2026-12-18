@@ -111,3 +111,8 @@
 
 ## テンションゲージの質感
 - 表示だけバネ＋減衰で追従（`hud.js` の `GAUGE`。`tension` 本体は変えない）。色は青→緑→赤の連続グラデーション。端に近いほど（`GameFishing.edge`）針が震え、色が濃くなり、画面のふち（`#danger-edge`）が色づき、竿が余計にしなって震える（`render3d.js` の `EDGE_BEND`）。
+
+## 根潜り（実装 2/2）
+- `data.js` の `reef`（学名の属で判定した根魚）か、difficulty が `TUNE.rootHard` 以上の魚が、暴れ始めるときに `TUNE.rootChance(Hard)` で根潜りの予告に入る（difficulty が `rootMinDiff` 未満は出ない。1回のファイトで最大 `rootMax` 回）。
+- 予告（`rootWarn` 秒）: ウキ・ラインが横へ引かれ、竿が曲がって震える。`rootFast` 以上の速さで合計 `rootNeed` 秒巻くと引き剥がせる（テンション +`rootSpike`・距離 -`rootPry`）。失敗すると `rootHole` 秒は巻けず、テンションは下がり、距離が戻る。
+- 引き剥がしたあとも速巻きを続けると、弱い道具では切れる。文字では教えない。
