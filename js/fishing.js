@@ -27,7 +27,7 @@
 
   function begin(fs, state, dist) {
     Object.assign(fs, { phase: 'retrieve', dist, rod: C.rodOf(state), reel: C.reelOf(state),
-      bait: C.byId(root.GameData.BAITS, state.bait), result: null, msg: 'リールをまわして誘おう', mode: 'calm', nibble: null, peck: null, peckSeq: 0, coolT: 0 });
+      bait: C.byId(root.GameData.BAITS, state.bait), result: null, msg: '', mode: 'calm', nibble: null, peck: null, peckSeq: 0, coolT: 0 });
   }
   function cancel(fs) { fs.phase = 'done'; fs.result = { type: 'cancel' }; }
 
