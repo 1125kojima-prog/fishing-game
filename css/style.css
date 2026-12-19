@@ -480,3 +480,20 @@ body #message:empty { display: none; }
   #btn-strike { right: calc(104px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); } #btn-stop { right: calc(196px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); }
   #pad-area button { font-size: 10.5px; padding: 3px 8px; }
 }
+
+/* ===== 左手で押すボタン／まわす・眠るを大きく ===== */
+/* 「あわせる」「巻き上げてやめる」は、左のスティックの真上に縦に並べる（左手の親指で押せる）。--stk-top はスティックの上端の高さ */
+:root { --stk-top: 124px; --strike-h: 48px; }
+#btn-strike, #btn-stop { position: fixed !important; left: calc(24px + env(safe-area-inset-left)) !important; right: auto !important; white-space: nowrap; }
+#btn-strike { bottom: calc(var(--stk-top) + 12px + env(safe-area-inset-bottom)) !important; padding: 12px 20px !important; font-size: 17px !important; }
+#btn-stop { bottom: calc(var(--stk-top) + 20px + var(--strike-h) + env(safe-area-inset-bottom)) !important; padding: 10px 14px !important; font-size: 13px !important; }
+#btn-action { width: 110px !important; height: 110px !important; font-size: 19px !important; }
+#btn-day-sleep { font-size: 20px; padding: 14px 48px; min-width: 200px; }
+@media (max-width: 600px) and (orientation: portrait) { #btn-action { width: 104px !important; height: 104px !important; } }
+@media (max-height: 480px) and (orientation: landscape) {
+  :root { --stk-top: 100px; --strike-h: 42px; }
+  #btn-strike { padding: 9px 16px !important; font-size: 15px !important; } #btn-stop { padding: 8px 12px !important; font-size: 12px !important; }
+  #btn-action { width: 114px !important; height: 114px !important; font-size: 19px !important; }   /* 横画面は親指で押しやすく大きく */
+  #pad-area { right: calc(44px + env(safe-area-inset-right)) !important; }   /* 端から少し中心へ寄せる（親指が画面の縁に当たらない） */
+}
+@media (max-height: 340px) and (orientation: landscape) { :root { --stk-top: 90px; --strike-h: 38px; } #btn-action { width: 98px !important; height: 98px !important; font-size: 17px !important; } }
