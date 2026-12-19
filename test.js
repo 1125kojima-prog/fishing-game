@@ -600,6 +600,11 @@ console.log('ALL OK');
   let fs = mk(fid('kasago'), D.RODS[1], D.REELS[1]); fs.mode = 'run'; fs.modeT = 9; fs.root = { s: 'warn', t: 0, pry: 0, dir: 1 }; const d0 = fs.fishDist, t0 = fs.tension;
   for (let i = 0; i < 90 && fs.root; i++) F.update(fs, {}, vm(fs), 1 / 30, rng);
   assert(!fs.root && fs.rootWon === 1 && fs.tension > t0 + 0.1 && fs.fishDist < d0, '速巻きで引き剥がせる ' + JSON.stringify([fs.rootWon, fs.tension, fs.fishDist]));
+  // 画面の文字は、根潜りのときは普段と逆の指示になる
+  fs = mk(fid('kasago'), D.RODS[1], D.REELS[1]); fs.mode = 'run'; fs.modeT = 9; fs.root = { s: 'warn', t: 0, pry: 0, dir: 1 }; F.update(fs, {}, 0, 1 / 30, rng);
+  assert(fs.msg === '根に潜る！ 一気に巻け！', '予告のときの文字 ' + fs.msg);
+  fs.root.s = 'hole'; F.update(fs, {}, 0, 1 / 30, rng); assert(fs.msg === '根に入られた…待て', '根の中の文字 ' + fs.msg);
+  fs.root = null; fs.mode = 'run'; F.update(fs, {}, 0, 1 / 30, rng); assert(fs.msg === '暴れてる！ ゆっくり！', '根潜りでなければ今まで通り ' + fs.msg);
   // 何もしないと根に入られる: 巻けない・テンションは下がる・距離が戻る。一定時間でおわる
   fs = mk(fid('kasago'), D.RODS[1], D.REELS[1]); fs.mode = 'run'; fs.modeT = 9; fs.root = { s: 'warn', t: 0, pry: 0, dir: 1 }; fs.tension = 0.7;
   for (let i = 0; i < 200 && fs.root && fs.root.s === 'warn'; i++) F.update(fs, {}, 0, 1 / 30, rng);
