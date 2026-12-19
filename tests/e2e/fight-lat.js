@@ -15,6 +15,8 @@ module.exports = () => run('ファイトの左右の走り', async (p, { ev, ass
   for (const dir of [1, -1]) {
     await ev(d => { window.__game.game.fs.runDir = d; }, dir); await p.waitForTimeout(2500);
     out[dir] = await side(); assert(out[dir] !== null && Math.sign(out[dir]) === dir * await cam(), `走る向き ${dir} へ魚が寄る（画面で ${out[dir]}）`);
+    { const w = await ev(() => { const r = GameRender3D.runFx(), c = window.__game.game.castDir; return { ...r, side: r.dx * -c.y + r.dz * c.x }; });
+      if (Math.abs(out[dir]) > 0.1) assert(w.wake && w.shadow && Math.sign(w.side) === -dir, `航跡は走る向きの後ろに出る ${JSON.stringify(w)}`); }
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/lat_${dir}.png` });
   }
   // 画面の右へスティックを倒す: 魚が画面の右にいる間は「同じ向き」なので tilt×runDir が正

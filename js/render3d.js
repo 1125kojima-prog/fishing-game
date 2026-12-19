@@ -47,6 +47,7 @@
   const SWIM = { turn: 0.9 };   // ファイト中、横へ走る魚が走る向きへ頭を向ける量（ラジアン）
   const EDGE_BEND = { add: 0.15, shake: 0.07, hz: 48 };   // 端に近いとき、竿が余計にしなって細かく震える量
   const ROOT_FX = { bend: 0.3, holeBend: 0.15, shake: 0.06, hz: 55, dip: 0.12, sink: 0.4 };   // 根潜り: 予告で竿先が沈み、根に入られると竿がぐっと曲がったまま震える。ウキ・魚は沈む
+  const RUNFX = { view: 1.5, shadow: 1.5, shadowRun: 0.4, splash: 1.2, wakeLen: 4.5, wakeW: 1.8, wakeAlpha: 1, minLen: 2.4 };   // 魚の走る向きを見やすく: 横ぶれの見た目の倍率・ファイト中の魚影の倍率（走るときさらに）・水しぶきの増え方・走る向きの後ろに伸びる白い航跡
   const SEE = { rod: 2.2, rodGlow: 0.45, float: 1.8, linePx: 2.2, lineMin: 0.012 };
   const FLOAT = { pre: 0.015, tap: 0.1, bite: 0.5, biteSec: 0.07 }, ROD_BITE = { pre: 0.04, tap: 0.3, bite: 1.2, biteSec: 0.08 };
   const nibPhase = fs => { const n = fs.nibble, e = n.seq[n.i]; return { el: e.t - n.t, k: Math.min(1, Math.max(0, (e.t - n.t) / e.t)) }; };
@@ -867,6 +868,7 @@
       fx.ribbon = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); fx.ribbon.frustumCulled = false; }
     const ringG = new THREE.RingGeometry(0.2, 0.28, 24); ringG.rotateX(-Math.PI / 2);
     fx.splash = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+    { const wg = new THREE.PlaneGeometry(1, 1); wg.rotateX(-Math.PI / 2); fx.wake = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); fx.wake.renderOrder = 5; }
     fx.aim = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
     // 魚影: 魚種ごとのシルエット（頭が -X）。大物は背びれが水面から出る
     const sg = new THREE.PlaneGeometry(1, Art.ASPECT); sg.rotateX(-Math.PI / 2);
@@ -874,7 +876,7 @@
     const finM = new THREE.MeshBasicMaterial({ color: SHADOW.fin, side: THREE.DoubleSide });
     const shadowMesh = alpha => { const m = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ transparent: true, opacity: alpha, depthWrite: false })); m.renderOrder = 2; m.userData.fin = new THREE.Mesh(finG, finM); m.add(m.userData.fin); return m; };
     fx.fish = shadowMesh(SHADOW.alpha);
-    [fx.lure, fx.float, fx.line, fx.ribbon, fx.splash, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
+    [fx.lure, fx.float, fx.line, fx.ribbon, fx.splash, fx.wake, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
     // 水中を泳ぐ魚影（なんとなく見える程度に薄く）
     fx.shoal = [];
     for (let i = 0; i < root.GameCore.SHOAL.count; i++) { const m = shadowMesh(SHADOW.shoalAlpha); m.visible = false; scene.add(m); fx.shoal.push(m); }
@@ -949,6 +951,7 @@
   R3.camForward = () => ({ x: Math.sin(cam.yaw), y: Math.cos(cam.yaw) });
   R3.playerRig = () => P;   // テスト・デバッグ用
   R3.cameraPos = () => camera && { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: cam.yaw };   // テスト・デバッグ用
+  R3.runFx = () => ({ wake: fx.wake.visible, dx: fx.wake.position.x - fx.fish.position.x, dz: fx.wake.position.z - fx.fish.position.z, shadow: fx.fish.visible });   // テスト・デバッグ用
   R3.fishPos = () => fx.fightFish && fx.fightFish.visible ? { x: fx.fightFish.position.x, z: fx.fightFish.position.z, sx: fx.fightFish.position.clone().project(camera).x } : null;   // テスト・デバッグ用
   R3.zoom = k => { cam.dist = Math.min(10, Math.max(2.2, cam.dist * k)); };   // ホイール／ピンチでズーム
   R3.snap = () => { cam.init = false; };
@@ -1105,7 +1108,8 @@
     if (fishing) {
       const dist = (phase === 'fight' ? fs.fishDist : fs.dist), cd = game.castDir;
       const land = tmp.set((game.x + cd.x * dist * T) * U, WATER_Y + 0.05 + Math.sin(t * 4) * 0.015, (game.y + cd.y * dist * T) * U);
-      let lat = phase === 'fight' ? fs.lat || 0 : 0;   // 走る向き（右＝投げた向きから見て右）へ魚が横にふれる。陸にはみ出さないよう、水の上までに止める
+      const rk = phase === 'fight' ? Math.min(1, Math.abs(fs.lat || 0) / root.GameFishing.TUNE.latRange) : 0;   // 走っている強さ 0〜1
+      let lat = phase === 'fight' ? (fs.lat || 0) * RUNFX.view : 0;   // 走る向き（右＝投げた向きから見て右）へ魚が横にふれる。陸にはみ出さないよう、水の上までに止める
       { const wet = k => game.area.isWaterPx((land.x - cd.y * lat * k) * T, (land.z + cd.x * lat * k) * T); let k = 1; while (k > 0 && !wet(k)) k -= 0.25; fx.latK = (fx.latK == null ? k : fx.latK) + (k - (fx.latK == null ? k : fx.latK)) * Math.min(1, 8 * dt); lat *= fx.latK; }
       land.x -= cd.y * lat; land.z += cd.x * lat; if (phase === 'fight' && fs.root) land.y -= ROOT_FX.dip;
       if (u < 0.3) lurePos.copy(tipPos).y -= 0.25;
@@ -1123,7 +1127,7 @@
           sd.crossVectors(tg, vw).normalize().multiplyScalar(Math.max(SEE.lineMin, vw.length() * SEE.linePx * 0.0016) / 2); rp.setXYZ(2 * i, a.x - sd.x, a.y - sd.y, a.z - sd.z); rp.setXYZ(2 * i + 1, a.x + sd.x, a.y + sd.y, a.z + sd.z); }
         rp.needsUpdate = true; }
       const sp = t - splashT; fx.splash.visible = sp >= 0 && sp < 0.7 || phase === 'fight';
-      if (fx.splash.visible) { const k = phase === 'fight' ? (t * 1.5) % 1 : sp / 0.7; fx.splash.position.set(lurePos.x, WATER_Y + 0.03, lurePos.z); fx.splash.scale.setScalar(0.6 + k * 2.2); fx.splash.material.opacity = (1 - k) * 0.85; }
+      if (fx.splash.visible) { const k = phase === 'fight' ? (t * 1.5) % 1 : sp / 0.7; fx.splash.position.set(lurePos.x, WATER_Y + 0.03, lurePos.z); fx.splash.scale.setScalar((0.6 + k * 2.2) * (1 + RUNFX.splash * rk)); fx.splash.material.opacity = Math.min(1, (1 - k) * (0.85 + 0.3 * rk)); }
       if (phase === 'fight') {
         if (fx.fightKey !== fs.fish.id + fs.size) { if (fx.fightFish) scene.remove(fx.fightFish); fx.fightKey = fs.fish.id + fs.size;
           const ff = new THREE.Group(), m = buildFish3D(fs.fish, { amp: 0.14, speed: 20 }); m.scale.setScalar(fishLen(fs.size, 0.95)); ff.add(m); fx.fightFish = ff; scene.add(ff); }
@@ -1135,8 +1139,10 @@
       // アタリ中: 沖側から仕掛けへ寄ってきて、つつく間は小さく揺れる（頭は仕掛けの方）
       if (nib) { const n = fs.nibble, k = fs.peck === 'near' ? n.t / n.seq[0].t : 0, off = SHADOW.nearDist * k + fx.fish.userData.len * 0.5 + (fs.peck === 'tap' ? Math.sin(t * 40) * 0.04 : 0);
         fx.fish.position.set(lurePos.x + cd.x * off, WATER_Y + 0.01, lurePos.z + cd.y * off); fx.fish.rotation.y = Math.atan2(-cd.y, cd.x) + Math.sin(t * 6) * 0.08; }
-      fx.fish.scale.setScalar(fx.fish.userData.len);
-    } else fx.splash.visible = false;
+      fx.fish.scale.setScalar(phase === 'fight' ? Math.max(RUNFX.minLen, fx.fish.userData.len * RUNFX.shadow) * (1 + RUNFX.shadowRun * rk) : fx.fish.userData.len);
+      { const w = fx.wake, dir = phase === 'fight' && fs.lat ? Math.sign(fs.lat) : 0, on = rk > 0.15 && dir;   // 走る向きの後ろへ白い航跡（魚が進む向きがひと目で分かる）
+        w.visible = !!on; if (on) { const dx = -cd.y * dir, dz = cd.x * dir, L = RUNFX.wakeLen * rk; w.position.set(lurePos.x - dx * L / 2, WATER_Y + 0.06, lurePos.z - dz * L / 2); w.rotation.y = -Math.atan2(dz, dx); w.scale.set(L, 1, RUNFX.wakeW); w.material.opacity = RUNFX.wakeAlpha * Math.min(1, rk * 1.3) * (0.8 + 0.2 * Math.sin(t * 12)); } }
+    } else { fx.splash.visible = false; fx.wake.visible = false; }
     // 泳いでいる魚影は釣りの側（game.shoal）が持っている。ここは描くだけ
     fx.shoal.forEach((m, i) => { const sh = game.shoal[i], u2 = m.userData;
       if (!sh || !sh.wet || game.area.interior) { m.visible = false; return; }
