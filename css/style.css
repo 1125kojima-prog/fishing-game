@@ -493,6 +493,6 @@ body #message:empty { display: none; }
 @media (max-height: 480px) and (orientation: landscape) {
   :root { --stk-top: 100px; --strike-h: 42px; }
   #btn-strike { padding: 9px 16px !important; font-size: 15px !important; } #btn-stop { padding: 8px 12px !important; font-size: 12px !important; }
-  #btn-action { width: 90px !important; height: 90px !important; font-size: 16px !important; }
+  #btn-action { width: 114px !important; height: 114px !important; font-size: 19px !important; }   /* 横画面は親指で押しやすく大きく */
 }
-@media (max-height: 340px) and (orientation: landscape) { :root { --stk-top: 90px; --strike-h: 38px; } #btn-action { width: 78px !important; height: 78px !important; font-size: 14px !important; } }
+@media (max-height: 340px) and (orientation: landscape) { :root { --stk-top: 90px; --strike-h: 38px; } #btn-action { width: 98px !important; height: 98px !important; font-size: 17px !important; } }
