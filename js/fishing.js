@@ -119,7 +119,7 @@
         if (fs.mode === 'run' && fish.nushi && (fs.bigRuns || 0) < TUNE.nushiRuns) { fs.bigRuns = (fs.bigRuns || 0) + 1; fs.burst = 1; fs.modeT *= TUNE.nushiRunLen; if (coin(fs) < TUNE.nushiFlip) fs.flipT = fs.modeT * (0.35 + 0.3 * coin(fs)); }
         if (fs.mode === 'run' && (fs.rootN || 0) < TUNE.rootMax && fish.difficulty >= TUNE.rootMinDiff && (fish.reef || fish.difficulty >= TUNE.rootHard) && coin(fs) < (fish.reef ? TUNE.rootChance : TUNE.rootChanceHard)) { fs.rootN = (fs.rootN || 0) + 1; fs.root = { s: 'warn', t: 0, pry: 0, dir: fs.runDir }; }   // 根潜りの予告（暴れが始まるときに判定）
       }
-      fs.msg = fs.mode === 'run' ? '暴れてる！ ゆっくり！' : '今だ！ 巻け！';
+      fs.msg = fs.root ? (fs.root.s === 'warn' ? '根に潜る！ 一気に巻け！' : '根に入られた…待て') : fs.mode === 'run' ? '暴れてる！ ゆっくり！' : '今だ！ 巻け！';   // 根潜りは普段と逆（予告は速巻きが正解、根の中は巻けない）なので先に見る
       // レアな道具ほど、切れるまでの猶予が長い
       if (fs.danger > DANGER_LIMIT * (1 + 0.9 * ez)) { fs.phase = 'done'; fs.result = { type: fs.tension >= 0.5 ? 'break' : 'slack' }; }
       else if (fs.fishDist >= fs.maxDist) { fs.phase = 'done'; fs.result = { type: 'escape' }; }
