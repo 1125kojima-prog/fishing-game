@@ -9,6 +9,7 @@ const test = (w, h) => run(`左手のボタン（${w}×${h}）`, async (p, { ev,
   ['strike', 'stop'].forEach(k => { assert(r[k].r < r.W / 2 && r[k].l >= 0, `${k} は画面の左半分`); assert(r[k].b <= r.stick.t, `${k} はスティックの上`); assert(!hit(r[k], r.stick) && !hit(r[k], r.act) && !hit(r[k], r.mm), `${k} が他と重ならない`); assert(r[k].t >= 0, `${k} が画面の中`); });
   assert(!hit(r.strike, r.stop) && r.strike.t > r.stop.b - 1, '「あわせる」が下（親指に近い）、「やめる」がその上');
   assert(r.act.w >= (w > h && h <= 340 ? 98 : w > h && h <= 480 ? 114 : 104), '「まわす」は大きめ ' + r.act.w);
+  if (w > h && h <= 480) assert(r.W - r.act.r >= 40, '「まわす」は右の端から少し中心へ ' + (r.W - r.act.r));
   if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/lefthand_${w}x${h}.png` });
   await ev(() => { window.__game.app.openDaySummary(() => {}); });
   const s = await ev(() => { const b = document.getElementById('btn-day-sleep').getBoundingClientRect(); return { w: b.width, h: b.height, b: b.bottom, H: innerHeight }; });
