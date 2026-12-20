@@ -619,5 +619,8 @@ console.log('ALL OK');
   assert((weak.break || 0) > 0 && (ok.caught || 0) === 30, '引き剥がし失敗（切れる）もあり、ふつうの道具できれいに巻けば釣れる ' + JSON.stringify([weak, ok]));
   console.log('ok 根潜り', JSON.stringify([weak, ok])); }
 
+// 掲示板は、駐輪場・自販機とは反対側（ホテルのドアの右）にある
+for (const id of W.order) { const A = W.areas[id]; if (!A.bulletin || !A.hotel) continue; const door = A.hotelDoor.x / A.T; assert(A.bulletin.c > door && A.vending.c < door && A.parking.c < door, id + ' 掲示板は駐輪場の反対側'); assert(A.bulletin.c + 1 <= A.shop.c, id + ' 掲示板は釣具屋にかぶらない'); } console.log('ok 掲示板の位置');
+
 // ---- 効果音（#1）: 新しい音が、音の出せない環境（Node）でも落ちずに呼べる ----
 { const Sfx = require('./js/sfx.js'); ['strike', 'near', 'flock', 'nushi', 'levelup'].forEach(k => { assert(typeof Sfx[k] === 'function', '効果音 ' + k); Sfx[k](); }); console.log('ok 効果音'); }
