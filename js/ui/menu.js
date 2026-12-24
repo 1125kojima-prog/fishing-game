@@ -94,7 +94,7 @@
 
     // ---------- ショップ ----------
     function renderShop() {
-      const state = app.state, bought = () => { app.save(); renderAll(); };
+      const state = app.state, bought = () => { C.guideDone(state, 3); app.save(); renderAll(); };
       $('shop-list').innerHTML = '';
       // ウェア（服）: 部位ごとに並べる。買ったらバッグの「服」かクローゼットで着がえ
       ['hat', 'top', 'bottom', 'shoes'].forEach(slot => D.CLOTHES.filter(c => c.slot === slot && c.price > 0).forEach(c => {

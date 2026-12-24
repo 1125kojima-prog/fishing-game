@@ -19,6 +19,7 @@ GameFont.ready(function () {
       if (raw.priceScale !== D0.PRICE_SCALE) { const k = D0.PRICE_SCALE / (raw.priceScale || 1); s.coins = Math.round((s.coins || 0) * k); s.cooler.forEach(c => { c.coins = Math.round(c.coins * k); }); (s.quests || []).forEach(q => { q.coins = Math.round(q.coins * k); }); s.priceScale = D0.PRICE_SCALE; }   // 古いセーブの所持金も同じ桁に
       if (!raw.baitCount) { s.baitCount = {}; D0.BAITS.forEach(b => { if (C.finiteBait(b) && s.ownedBaits.includes(b.id)) s.baitCount[b.id] = 30; }); }   // 古いセーブ: 持っていた餌は30個ずつ
       if (raw.tipSeen == null && Object.keys(raw).length) s.tipSeen = true;   // 古いセーブには案内を出さない
+      if (raw.guide == null && Object.keys(raw).length) s.guide = C.GUIDE.length;   // 同じく、続きの案内も出さない
       C.fixBait(s); Q.ensure(s); Q.checkRank(s); return s; }
     catch (e) {   // 読めないセーブは消さずに別のキーへ残してから、新しく始める（#17）
       try { const old = localStorage.getItem(KEY); if (old != null) { localStorage.setItem(KEY + '-backup', old); loadFailed = true; } } catch (e2) { /* 保存できない環境 */ }
@@ -58,7 +59,7 @@ GameFont.ready(function () {
     state.location = tg.zone;
     if (!C.canFish(state)) { app.say(`このロッドでは${C.locOf(state).name}は厳しい…もっと強いロッドが必要。`); return; }
     game.castDir = { x: dir.x, y: dir.y }; game.face = { x: dir.x, y: dir.y };
-    F.begin(game.fs, state, tg.dist);
+    F.begin(game.fs, state, tg.dist); C.guideDone(state, 0);
     app.say(C.locOf(state).name + 'にキャスト！ 右のボタンをぐるぐる回して巻こう', 4);
   }
 
@@ -133,7 +134,7 @@ GameFont.ready(function () {
   function finishFishing() {
     const r = game.fs.result; game.fs.phase = 'idle'; game.fs.result = null;
     if (r.type === 'caught') {
-      const rec = C.recordCatch(state, r.fish, r.size);
+      const rec = C.recordCatch(state, r.fish, r.size); C.guideDone(state, 1);
       if (state.event && game.area.id === state.event.area) Tn.recordPlayer(state.event, r.fish, r.size); // 大会の記録
       const ub = C.useBait(state); game.notes = game.notes || [];
       if (ub.empty) { const alt = C.fixBait(state); game.notes.push(`🪱 ${ub.name}を使い切った。${alt}に切り替えた（ショップで買える）`); }
