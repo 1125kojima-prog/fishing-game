@@ -1,14 +1,48 @@
-# リアルな魚（ニジマス）。assets/models/fish_nijimasu.blend と確認用の画像を作る。
-# 使い方: blender -b --factory-startup -P tools/blender_fish.py
-# 単位は m（体長 0.55）。頭は -Y、背は +Z。素材は Blender の手続き素材（テクスチャ画像なし）。
-import bpy, bmesh, math, os
+# リアルな魚。assets/models/fish_<id>.blend と確認用の画像 preview_fish_<id>_*.png を作る。
+# 使い方: blender -b --factory-startup -P tools/blender_fish.py -- yamame   （id は下の FISH。省くと nijimasu）
+# 単位は m。どの魚も体長 0.55 で形を作り、最後に実物の体長（len）へ縮める。頭は -Y、背は +Z。素材は Blender の手続き素材（テクスチャ画像なし）。
+import bpy, bmesh, math, os, sys
 from mathutils import Vector
 
 assert bpy.app.background, 'blender -b で実行する（開いているファイルを消さないため）'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
 MODELS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'models')
-L = 0.55  # 体長
+L = 0.55  # 形を作るときの体長
+
+# ---------- 魚ごとの設定（ニジマスが基準。ほかの魚は違うところだけ書く） ----------
+# depth/width: 体高・体幅の倍率 / eye: 目の大きさの倍率 / mouth: 口の長さ / fork: 尾の切れこみ
+# base: 腹(0)→背(1) の色 / band・gill: 帯とエラの赤み（色, 強さ） / black: 黒点の (細かさ, しきい値)
+# parr: 小判形の模様 (数, 色, 濃さ) / dots: 丸い点 [(細かさ, 半径, 出る割合, 色, 腹側の端, 背側の端)]
+# ヒレ: (付け根の色, 先の色, 黒点の濃さ, 前のふちを白く)
+NIJIMASU = dict(
+    len=0.55, depth=1, width=1, eye=1, mouth=0.11, fork=0.1,
+    base=[(0.0, 0xe6e0d2), (0.25, 0xd3ccb8), (0.40, 0xaea385), (0.52, 0x8f8566), (0.66, 0x6f6749), (0.82, 0x534d35), (1.0, 0x3a3626)],
+    band=(0xb47a88, 0.6), gill=(0xc66a72, 0.8), black=(330, 0.60), parr=None, dots=[],
+    dorsal=(0x6a6550, 0x8a8470, 1.0, False), paired=(0xc27e45, 0xdb9c5e, 0.0, True), anal=(0xbf8048, 0xd89c62, 0.0, True),
+    tail=(0x5e5842, 0x6e6450, 1.0, False), adipose=(0x4e4a36, 0x5e5842))
+YAMAME = dict(
+    NIJIMASU, len=0.25, depth=1.02, width=0.92, eye=1.3, mouth=0.095, fork=0.22,
+    base=[(0.0, 0xe8e6de), (0.25, 0xd2d0c4), (0.40, 0xa8a896), (0.52, 0x858772), (0.66, 0x5f624a), (0.82, 0x444832), (1.0, 0x2c3022)],
+    band=(0xb08a88, 0.25), gill=(0xb98a86, 0.35), black=(200, 0.63), parr=(8, 0x2c3a48, 0.8),
+    dorsal=(0x605d48, 0x7c7458, 0.35, False), paired=(0xb08a4a, 0xcfae72, 0.0, False), anal=(0xb08a50, 0xcfae78, 0.0, True),
+    tail=(0x5a5844, 0x70684e, 0.0, False), adipose=(0x55543a, 0x7a6038))
+FISH = {
+    'nijimasu': NIJIMASU,
+    'yamame': YAMAME,
+    # アマゴ: ヤマメに朱点
+    'amago': dict(YAMAME, dots=[(85, 0.25, 0.9, 0xc81e08, 0.36, 0.84)]),
+    # イワナ: 黒点なし、背と脇に白っぽい点、腹は橙がかり、ヒレの前のふちが白い
+    'iwana': dict(
+        NIJIMASU, len=0.30, depth=0.88, width=1.02, eye=1.15, mouth=0.13, fork=0.08,
+        base=[(0.0, 0xdcc9a4), (0.22, 0xcbb287), (0.36, 0x94825c), (0.50, 0x665c42), (0.66, 0x4a4432), (0.82, 0x363226), (1.0, 0x25231b)],
+        band=(0x8a6a4a, 0.15), gill=(0x9a7a58, 0.25), black=None,
+        dots=[(95, 0.27, 0.75, 0x9c9478, 0.34, 0.97), (110, 0.22, 0.45, 0xb8701c, 0.26, 0.5)],
+        dorsal=(0x4c4632, 0x6a6048, 0.0, False), paired=(0xa8602c, 0xbf7a3e, 0.0, True), anal=(0xa8602c, 0xbf7a3e, 0.0, True),
+        tail=(0x4a4430, 0x655638, 0.0, False), adipose=(0x443f2d, 0x5a5038)),
+}
+ID = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else 'nijimasu'
+P = FISH[ID]
 
 
 def lin(c):
@@ -41,12 +75,12 @@ def surf(t, th):
     edge = 0.19 + 0.014 * abs(math.cos(th))  # エラぶた（ここから後ろは少し低くなる）
     k = 1 + 0.02 * sig((edge - t) / 0.004) * sig((t - 0.07) / 0.03)
     c, s = math.cos(th), math.sin(th)
-    z = curve(TOP if s > 0 else BOT, t) * k * spow(s, 2 / 2.4)
-    return Vector((curve(HW, t) * k * spow(c, 2 / 2.4) * L, (t - 0.5) * L, z * L))
+    z = curve(TOP if s > 0 else BOT, t) * k * P['depth'] * spow(s, 2 / 2.4)
+    return Vector((curve(HW, t) * k * P['width'] * spow(c, 2 / 2.4) * L, (t - 0.5) * L, z * L))
 
 
 # ---------- 部品づくり ----------
-root = bpy.data.objects.new('fish_nijimasu', None)
+root = bpy.data.objects.new('fish_' + ID, None)
 S.collection.objects.link(root)
 
 
@@ -120,11 +154,15 @@ def mix(nt, a, b, fac, blend='MIX'):
     return n.outputs[2]
 
 
-def mul(nt, a, b):
-    n = node(nt, 'ShaderNodeMath', operation='MULTIPLY')
+def calc(nt, op, a, b=0.0):
+    n = node(nt, 'ShaderNodeMath', operation=op)
     for i, v in enumerate((a, b)):
         nt.links.new(v, n.inputs[i]) if isinstance(v, bpy.types.NodeSocket) else setattr(n.inputs[i], 'default_value', v)
     return n.outputs[0]
+
+
+def mul(nt, a, b):
+    return calc(nt, 'MULTIPLY', a, b)
 
 
 def spots(nt, scale, lo, hi):
@@ -135,20 +173,49 @@ def spots(nt, scale, lo, hi):
     return ramp(nt, n.outputs['Fac'], [(lo, 0.0), (hi, 1.0)])
 
 
+def dots(nt, scale, radius, rate):
+    """丸い点。升目ごとに1つ、rate の割合だけ出す"""
+    vo = node(nt, 'ShaderNodeTexVoronoi')
+    vo.inputs['Scale'].default_value = scale
+    nt.links.new(node(nt, 'ShaderNodeTexCoord').outputs['Object'], vo.inputs['Vector'])
+    rnd = node(nt, 'ShaderNodeSeparateColor')
+    nt.links.new(vo.outputs['Color'], rnd.inputs[0])
+    return mul(nt, ramp(nt, vo.outputs['Distance'], [(radius * 0.75, 1.0), (radius, 0.0)]), calc(nt, 'LESS_THAN', rnd.outputs[0], rate))
+
+
+def parr(nt, dv, tl, count):
+    """体の横に並ぶ小判形の模様（パーマーク）"""
+    no = node(nt, 'ShaderNodeTexNoise')  # ふちと並びを少しゆらす
+    no.inputs['Scale'].default_value = 22
+    nt.links.new(node(nt, 'ShaderNodeTexCoord').outputs['Object'], no.inputs['Vector'])
+    wob = calc(nt, 'SUBTRACT', no.outputs['Fac'], 0.5)
+    x = calc(nt, 'ADD', mul(nt, calc(nt, 'SUBTRACT', tl, 0.22), count / 0.76), mul(nt, wob, 0.9))
+    u = calc(nt, 'DIVIDE', calc(nt, 'SUBTRACT', calc(nt, 'FRACT', x), 0.5), 0.33)
+    v = calc(nt, 'DIVIDE', calc(nt, 'ADD', calc(nt, 'SUBTRACT', dv, 0.52), mul(nt, wob, 0.12)), 0.27)
+    d = calc(nt, 'SQRT', calc(nt, 'ADD', mul(nt, u, u), mul(nt, v, v)))
+    return mul(nt, ramp(nt, d, [(0.7, 1.0), (1.0, 0.0)]), ramp(nt, tl, [(0.21, 0.0), (0.23, 1.0), (0.97, 1.0), (0.98, 0.0)]))
+
+
 def body_mat():
-    m, nt, b = new_mat('trout_body')
+    m, nt, b = new_mat('fish_body')
     dv, tl = attr(nt, 'dv'), attr(nt, 'tl')
-    base = ramp(nt, dv, [(0.0, 0xe6e0d2), (0.25, 0xd3ccb8), (0.40, 0xaea385), (0.52, 0x8f8566),
-                         (0.66, 0x6f6749), (0.82, 0x534d35), (1.0, 0x3a3626)])
+    base = ramp(nt, dv, P['base'])
     band = mul(nt, ramp(nt, dv, [(0.36, 0.0), (0.48, 1.0), (0.60, 0.0)]),
-               ramp(nt, tl, [(0.18, 0.0), (0.30, 0.6), (0.85, 0.6), (1.0, 0.2)]))  # 薄い赤紫の帯
-    col = mix(nt, base, 0xb47a88, band)
-    gill = mul(nt, ramp(nt, tl, [(0.09, 0.0), (0.13, 0.8), (0.185, 0.8), (0.20, 0.0)]),
+               ramp(nt, tl, [(0.18, 0.0), (0.30, P['band'][1]), (0.85, P['band'][1]), (1.0, P['band'][1] / 3)]))  # 薄い赤紫の帯
+    col = mix(nt, base, P['band'][0], band)
+    gill = mul(nt, ramp(nt, tl, [(0.09, 0.0), (0.13, P['gill'][1]), (0.185, P['gill'][1]), (0.20, 0.0)]),
                ramp(nt, dv, [(0.22, 0.0), (0.38, 1.0), (0.62, 1.0), (0.75, 0.0)]))  # エラぶたの赤み
-    col = mix(nt, col, 0xc66a72, gill)
-    sp = mul(nt, spots(nt, 330, 0.60, 0.615), mul(nt, ramp(nt, dv, [(0.36, 0.0), (0.52, 1.0)]),
-                                                   ramp(nt, tl, [(0.02, 0.4), (0.20, 1.0)])))
-    col = mix(nt, col, 0x101208, sp)
+    col = mix(nt, col, P['gill'][0], gill)
+    if P['parr']:
+        col = mix(nt, col, P['parr'][1], mul(nt, parr(nt, dv, tl, P['parr'][0]), P['parr'][2]))
+    if P['black']:
+        scale, lo = P['black']
+        sp = mul(nt, spots(nt, scale, lo, lo + 0.015), mul(nt, ramp(nt, dv, [(0.36, 0.0), (0.52, 1.0)]),
+                                                           ramp(nt, tl, [(0.02, 0.4), (0.20, 1.0)])))
+        col = mix(nt, col, 0x101208, sp)
+    for scale, radius, rate, c, lo, hi in P['dots']:
+        area = mul(nt, ramp(nt, dv, [(lo, 0.0), (lo + 0.06, 1.0), (hi - 0.02, 1.0), (hi, 0.0)]), ramp(nt, tl, [(0.17, 0.0), (0.24, 1.0)]))
+        col = mix(nt, col, c, mul(nt, mul(nt, dots(nt, scale, radius, rate), area), 0.85))
     vo = node(nt, 'ShaderNodeTexVoronoi')  # うろこ
     vo.inputs['Scale'].default_value = 450
     nt.links.new(node(nt, 'ShaderNodeTexCoord').outputs['Object'], vo.inputs['Vector'])
@@ -244,11 +311,13 @@ def fan(base, direction, length):
     return lambda s, r: base(s) + direction(s) * (length(s) * r)
 
 
-M_DORSAL = fin_mat('trout_dorsal', 0x6a6550, 0x8a8470, 14, spot=1.0, alpha=0.8)
-M_PAIRED = fin_mat('trout_paired', 0xc27e45, 0xdb9c5e, 14, white_edge=True, alpha=0.85)
-M_ANAL = fin_mat('trout_anal', 0xbf8048, 0xd89c62, 10, white_edge=True, alpha=0.85)
-M_TAIL = fin_mat('trout_tail', 0x5e5842, 0x6e6450, 24, spot=1.0, alpha=0.9)
-M_ADIPOSE = fin_mat('trout_adipose', 0x4e4a36, 0x5e5842, 2, alpha=0.95)
+def fm(part, rays, alpha):
+    base, tip, spot, edge = P[part]
+    return fin_mat('fish_' + part, base, tip, rays, spot, edge, alpha)
+
+
+M_DORSAL, M_PAIRED, M_ANAL, M_TAIL = fm('dorsal', 14, 0.8), fm('paired', 14, 0.85), fm('anal', 10, 0.85), fm('tail', 24, 0.9)
+M_ADIPOSE = fin_mat('fish_adipose', *P['adipose'], 2, alpha=0.95)
 
 
 def sm(x, w):
@@ -283,7 +352,7 @@ for sgn in (1, -1):
 def tail(s, r):
     z = 2 * s - 1
     root = 0.04 * L
-    return Vector((0, L / 2 - 0.03 + r * 0.17 * L * (0.9 + 0.1 * abs(z) ** 1.6),
+    return Vector((0, L / 2 - 0.03 + r * 0.17 * L * (1 - P['fork'] + P['fork'] * abs(z) ** 1.6),
                    z * (root + r ** 0.6 * (0.14 * L - root)) * (1 - 0.12 * r * abs(z) ** 4)))  # 早く広がる幅広の尾、角は少し丸く
 
 
@@ -293,11 +362,11 @@ fin('caudal', tail, 24, 10, M_TAIL)
 EYE_T, EYE_TH = 0.10, math.radians(20)
 for sgn in (1, -1):
     p = surf(EYE_T, EYE_TH)
-    c = Vector((sgn * (p.x - 0.0025), p.y, p.z))
+    c = Vector((sgn * (p.x - 0.0025 * P['eye']), p.y, p.z))
     out = Vector((sgn, 0.12, 0.04)).normalized()
-    for name, rad, off, m in (('iris', 0.0105, 0, solid('iris', 0xc9a24a, 0.3, 0.7)),
-                              ('pupil', 0.0066, 0.0052, solid('pupil', 0x050505, 0.1)),
-                              ('cornea', 0.0108, 0, None)):
+    for name, rad, off, m in (('iris', 0.0105 * P['eye'], 0, solid('iris', 0xc9a24a, 0.3, 0.7)),
+                              ('pupil', 0.0066 * P['eye'], 0.0052 * P['eye'], solid('pupil', 0x050505, 0.1)),
+                              ('cornea', 0.0108 * P['eye'], 0, None)):
         b = bmesh.new()
         bmesh.ops.create_uvsphere(b, u_segments=32, v_segments=16, radius=rad)
         bmesh.ops.translate(b, verts=b.verts, vec=c + out * off)
@@ -316,7 +385,7 @@ for sgn in (1, -1):
         q = surf(t, th)
         q.x *= sgn
         return q
-    tube('mouth', [S_(0.008 + 0.11 * u / 20, math.radians(-10 - 10 * u / 20)) for u in range(21)], 0.0013, solid('mouth', 0x2a1613, 0.5))
+    tube('mouth', [S_(0.008 + P['mouth'] * u / 20, math.radians(-10 - 10 * u / 20)) for u in range(21)], 0.0013, solid('mouth', 0x2a1613, 0.5))
     edge = lambda th: 0.19 + 0.014 * abs(math.cos(th))  # surf() のエラぶたの段と同じ線
     tube('gill', [S_(edge(math.radians(a)) + 0.0006, math.radians(a)) for a in range(56, -64, -6)], 0.0006, solid('gill', 0x5a3a34, 0.45))
 
@@ -330,7 +399,7 @@ def shoot(name, eye, target, lens=85, size=(1400, 800)):
     cam.data.lens = lens
     S.camera = cam
     S.render.resolution_x, S.render.resolution_y = size
-    S.render.filepath = os.path.join(MODELS, 'preview_fish_%s.png' % name)
+    S.render.filepath = os.path.join(MODELS, 'preview_fish_%s_%s.png' % (ID, name))
     bpy.ops.render.render(write_still=True)
 
 
@@ -354,9 +423,12 @@ bg = next(n for n in wo.node_tree.nodes if n.type == 'BACKGROUND')
 bg.inputs['Color'].default_value, bg.inputs['Strength'].default_value = lin(0xdfe2e4), 0.45
 S.world = wo
 S.render.engine = 'CYCLES'
-S.cycles.samples, S.cycles.use_denoising = 64, True
+DRAFT = os.environ.get('FISH_DRAFT') == '1'  # 途中の確認用に、半分の大きさで速く撮る
+S.render.resolution_percentage = 50 if DRAFT else 100
+S.cycles.samples, S.cycles.use_denoising = 12 if DRAFT else 64, True
 S.view_settings.view_transform = 'Standard'
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(MODELS, 'fish_nijimasu.blend'))
 if os.environ.get('FISH_NO_RENDER') != '1':
     shoot('side', (1.7, 0, 0.06), (0, 0, 0))
     shoot('three_quarter', (1.0, -1.15, 0.5), (0, 0.02, 0))
+root.scale = [P['len'] / L] * 3  # 撮り終えてから実物の大きさにする
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(MODELS, 'fish_%s.blend' % ID))
