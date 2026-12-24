@@ -54,7 +54,7 @@ def lin(c):
 T = [0, .015, .05, .10, .16, .25, .35, .45, .55, .65, .75, .85, .93, 1]
 TOP = [0, .024, .046, .064, .078, .096, .106, .106, .097, .083, .068, .055, .046, .032]
 BOT = [0, .018, .040, .060, .074, .098, .114, .118, .110, .094, .074, .057, .048, .034]
-HW = [0, .018, .036, .048, .057, .064, .067, .066, .060, .051, .040, .029, .020, .010]
+HW = [0, .018, .036, .048, .057, .064, .067, .066, .060, .051, .040, .028, .016, .002]
 
 
 def curve(tab, t):  # なめらかな補間（接線を前後の点から決める）
@@ -76,7 +76,9 @@ def surf(t, th):
     k = 1 + 0.02 * sig((edge - t) / 0.004) * sig((t - 0.07) / 0.03)
     c, s = math.cos(th), math.sin(th)
     z = curve(TOP if s > 0 else BOT, t) * k * P['depth'] * spow(s, 2 / 2.4)
-    return Vector((curve(HW, t) * k * P['width'] * spow(c, 2 / 2.4) * L, (t - 0.5) * L, z * L))
+    x = curve(HW, t) * k * P['width'] * spow(c, 2 / 2.4)
+    y = t - 0.5 + 0.022 * max(0, (t - 0.9) / 0.1) ** 2 * (1 - s * s)  # 尾の付け根は後ろへ丸くふくらむ
+    return Vector((x * L, y * L, z * L))
 
 
 # ---------- 部品づくり ----------
@@ -216,6 +218,7 @@ def body_mat():
     for scale, radius, rate, c, lo, hi in P['dots']:
         area = mul(nt, ramp(nt, dv, [(lo, 0.0), (lo + 0.06, 1.0), (hi - 0.02, 1.0), (hi, 0.0)]), ramp(nt, tl, [(0.17, 0.0), (0.24, 1.0)]))
         col = mix(nt, col, c, mul(nt, mul(nt, dots(nt, scale, radius, rate), area), 0.85))
+    col = mix(nt, col, P['tail'][0], ramp(nt, tl, [(0.95, 0.0), (1.0, 0.85)]))  # 尾びれの色へなじませる
     vo = node(nt, 'ShaderNodeTexVoronoi')  # うろこ
     vo.inputs['Scale'].default_value = 450
     nt.links.new(node(nt, 'ShaderNodeTexCoord').outputs['Object'], vo.inputs['Vector'])
@@ -320,14 +323,16 @@ M_DORSAL, M_PAIRED, M_ANAL, M_TAIL = fm('dorsal', 14, 0.8), fm('paired', 14, 0.8
 M_ADIPOSE = fin_mat('fish_adipose', *P['adipose'], 2, alpha=0.95)
 
 
-def sm(x, w):
-    return 0.55 + 0.45 * math.sin(min(1.0, (x + 0.06) / w) * math.pi / 2)
+def rnd(s, front=0.35, back=0.35):
+    """ヒレの先の前後の角を丸める"""
+    arc = lambda x: math.sqrt(1 - (1 - min(1.0, x)) ** 2)
+    return (0.6 + 0.4 * arc(s / front)) * (0.55 + 0.45 * arc((1 - s) / back))
 
 
 # 背びれ
 fin('dorsal', fan(lambda s: surf(0.385 + 0.12 * s, math.pi / 2) - Vector((0, 0, 0.004)),
                   lambda s: Vector((0, 0.45, 1)).normalized(),
-                  lambda s: 0.11 * L * (1 - 0.6 * s) * sm(s, 0.16)), 20, 8, M_DORSAL)
+                  lambda s: 0.11 * L * (1 - 0.6 * s) * rnd(s)), 48, 8, M_DORSAL)
 # あぶらびれ
 fin('adipose', fan(lambda s: surf(0.855 + 0.03 * s, math.pi / 2) - Vector((0, 0, 0.002)),
                    lambda s: Vector((0, 0.5, 1)).normalized(),
@@ -335,7 +340,7 @@ fin('adipose', fan(lambda s: surf(0.855 + 0.03 * s, math.pi / 2) - Vector((0, 0,
 # しりびれ
 fin('anal', fan(lambda s: surf(0.765 + 0.08 * s, -math.pi / 2) + Vector((0, 0, 0.004)),
                 lambda s: Vector((0, 0.45, -1)).normalized(),
-                lambda s: 0.10 * L * (1 - 0.5 * s) * sm(s, 0.2)), 16, 8, M_ANAL)
+                lambda s: 0.10 * L * (1 - 0.5 * s) * rnd(s)), 40, 8, M_ANAL)
 for sgn in (1, -1):
     mir = sgn < 0
     # むなびれ
@@ -345,7 +350,7 @@ for sgn in (1, -1):
     # はらびれ
     fin('pelvic', fan(lambda s: surf(0.50 + 0.035 * s, -math.radians(70)) - Vector((0.002, 0, 0)),
                       lambda s: Vector((0.3, 0.8, -0.5)).normalized(),
-                      lambda s: 0.085 * L * (1 - 0.45 * s) * sm(s, 0.2)), 12, 8, M_PAIRED, mir)
+                      lambda s: 0.085 * L * (1 - 0.45 * s) * rnd(s)), 32, 8, M_PAIRED, mir)
 
 
 # 尾びれ（ゆるく二股。付け根は尾の筒に少しもぐらせる）
@@ -362,13 +367,17 @@ fin('caudal', tail, 24, 10, M_TAIL)
 EYE_T, EYE_TH = 0.10, math.radians(20)
 for sgn in (1, -1):
     p = surf(EYE_T, EYE_TH)
-    c = Vector((sgn * (p.x - 0.0025 * P['eye']), p.y, p.z))
-    out = Vector((sgn, 0.12, 0.04)).normalized()
+    out = (surf(EYE_T, EYE_TH + 0.05) - p).cross(p - surf(EYE_T - 0.01, EYE_TH)).normalized()  # 体の面の向き
+    out *= math.copysign(1, out.x)
+    c = p - out * 0.0012 * P['eye']
+    c.x, out.x = sgn * c.x, sgn * out.x
     for name, rad, off, m in (('iris', 0.0105 * P['eye'], 0, solid('iris', 0xc9a24a, 0.3, 0.7)),
-                              ('pupil', 0.0066 * P['eye'], 0.0052 * P['eye'], solid('pupil', 0x050505, 0.1)),
+                              ('pupil', 0.0066 * P['eye'], 0.0024 * P['eye'], solid('pupil', 0x050505, 0.1)),
                               ('cornea', 0.0108 * P['eye'], 0, None)):
         b = bmesh.new()
         bmesh.ops.create_uvsphere(b, u_segments=32, v_segments=16, radius=rad)
+        bmesh.ops.scale(b, vec=(1, 1, 0.45), verts=b.verts)  # 平たくして体の面に沿わせる
+        bmesh.ops.rotate(b, matrix=out.to_track_quat('Z', 'Y').to_matrix(), verts=b.verts)
         bmesh.ops.translate(b, verts=b.verts, vec=c + out * off)
         if m is None:
             m, nt, bs = new_mat('cornea')
