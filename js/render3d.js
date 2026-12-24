@@ -588,6 +588,10 @@
     if (area.parking) buildParking(group, area.parking);
     if (area.vending) buildVending(group, area.vending);
     if (area.kayakSale) { const s = area.kayakSale.seller, n = npc(0x3aa0a0, 0x5a3a28); n.position.set(s.x / T, 0.06, s.y / T); n.rotation.y = Math.PI; group.add(n); }   // 仮の売主（見た目担当が作り直す）
+    // 自家用の船（港の売り物）。防波堤に横づけ（boat.yaw は海へ向く横腹の向き）。看板は買うまで
+    let saleSign = null;
+    if (area.boatSale) { const s = area.boatSale.boat, g = new THREE.Group(), boat = model('boat_private'); saleSign = model('boat_private_sign'); [boat, saleSign].forEach(m => { m.position.y = WATER_Y + 0.15; g.add(m); });
+      g.position.set(s.x / T + 0.35, 0, s.y / T); g.rotation.y = s.yaw - Math.PI / 2; g.userData.bob = 0; group.add(g); (group.userData.boats = group.userData.boats || []).push(g); }
     if (area.bulletin) {
       const b = area.bulletin, g = new THREE.Group(); g.position.set(b.c + 0.5, 0, b.r + 0.5); g.scale.setScalar(1.5);
       [-0.38, 0.38].forEach(x => { const p = part(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), 0x8a5a2b); p.position.set(x, 0.65, 0); g.add(p); });
@@ -606,7 +610,7 @@
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.6, 24), new THREE.MeshBasicMaterial({ color: 0x31e0ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; g.add(ring);
       group.add(g); return { id: w.id, crystal, ring, on: true };
     });
-    return { group, board, wps, water };
+    return { group, board, wps, water, saleSign };
   }
 
   // ===== プレイヤー（原神のようなアニメ調の3Dキャラ。約5.5頭身）と竿・リール =====
@@ -1023,6 +1027,7 @@
       d.fade += ((between ? 0.3 : 1) - d.fade) * Math.min(1, 8 * dt);
       dg.traverse(o => { if (o.material) o.material.opacity = o.userData.op * Math.max(d.fade, o.userData.keep || 0); }); }); }
     // --- 掲示板・ワープポイント ---
+    if (view.saleSign) view.saleSign.visible = !state.ownedBoat;
     if (view.board) { view.board.face.material.map = state.ad ? view.board.texAd : view.board.texNo; view.board.mark.visible = !!state.ad; view.board.mark.position.y = view.board.baseY + Math.sin(t * 6) * 0.1; }
     view.wps.forEach((w, i) => { const on = state.waypoints.includes(w.id); w.crystal.rotation.y = t * 1.5; w.crystal.position.y = 1.1 + Math.sin(t * 2 + i) * 0.1;
       if (on !== w.on) { w.on = on; w.crystal.material.color.set(on ? 0x31e0ff : 0x9aa4ad); w.crystal.material.emissive.set(on ? 0x1a90b0 : 0x222222); w.ring.material.color.set(on ? 0x31e0ff : 0x9aa4ad); } });
