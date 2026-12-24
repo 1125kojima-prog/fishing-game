@@ -56,6 +56,7 @@ assert(W.order.length === 7);
 for (const id of W.order) {
   const a = W.areas[id];
   a.waypoints.forEach(w => assert(a.canStand(w.x, w.y, 'foot'), id + ' wp ' + w.id));
+  a.waypoints.forEach((w, i) => a.waypoints.slice(i + 1).forEach(q => assert(Math.hypot(w.c - q.c, w.r - q.r) >= 4, id + ' wp 重なり ' + w.name + '/' + q.name)));   // 地図で2つ重ならない
   a.createBoats().forEach(b => assert(a.canStand(b.x, b.y, 'boat'), id + ' boat ' + b.id));
   assert(a.spawn && a.canStand(a.spawn.x, a.spawn.y, 'foot'), id + ' spawn');
   assert(a.W >= 160 && a.H >= 120, id + ' is big'); assert(a.waypoints.length >= 5, id + ' waypoints');
@@ -251,9 +252,10 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
   const toKind = (fs, kind) => { for (let i = 0; i < 4000 && fs.peck !== kind; i++) F.update(fs, st, 0.0, 0.02, rng); };
   const nib = () => { const fs = mkfs(); for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, st, 0.6, 0.02, rng); return fs; };
   let fs = nib(); assert(fs.phase === 'retrieve' && fs.nibble && fs.peck === 'near', 'アタリはまず魚影が寄るだけ（まだ掛からない）');
-  assert(fs.msg === '魚影が餌に寄ってきた…', '餌のときは「餌に寄ってきた」');
+  assert(fs.msg === '', 'アタリは文字で教えない');
   assert(F.strike(fs, rng) === 'early' && !fs.nibble && fs.phase === 'retrieve', '寄っている最中のあわせは早すぎ');
   const cool = fs.coolT; assert(cool > 0, '逃げた直後はしばらくアタリが来ない');
+  fs = nib(); toKind(fs, 'pre'); assert(fs.peck === 'pre' && F.strike(fs, rng) === 'early', '前アタリの最中のあわせも早すぎ');
   fs = nib(); toKind(fs, 'tap'); assert(fs.peck === 'tap' && F.strike(fs, rng) === 'early', 'つつきの最中のあわせも早すぎ');
   fs = nib(); toKind(fs, 'bite'); assert(fs.peck === 'bite', '最後に食う'); assert(F.strike(fs, rng) === 'hit' && fs.phase === 'fight' && fs.fish && fs.size, '食う間にあわせると掛かる');
   fs = nib(); toKind(fs, 'bite'); for (let i = 0; i < 200 && fs.nibble; i++) F.update(fs, st, 0, 0.02, rng);
@@ -515,3 +517,110 @@ console.log('ALL OK');
   const o = Q.onCatch(s, nf, 100, n.loc); assert(o.nushi === n && s.nushi.harbor.size === 100 && Q.titles(s).includes(n.title), '釣ると記録と称号');
   assert(count(s) === 0 && !Q.nushiRumors(s).some(r => r.nushi === n), '1回釣ったらもう出ない・うわさも消える');
   console.log('ok 主', hit); }
+
+// ---- 泳ぐ魚影（#33）: 近くに投げると、その影が食いつきやすい ----
+{ const Sh = require('./js/shoal.js'), K = C.SHOAL, s = C.newState(); let seed = 11; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647, wet = () => true;
+  const list = Sh.create(rng); Sh.update(list, s, 0, 0, 0.1, wet, rng);
+  assert(list.length === K.count && list.every(x => x.fish && x.size >= x.fish.size[0] && x.wet), '魚影は魚種と大きさを持つ');
+  const sh = list[0], c0 = sh.cx; Sh.update(list, s, 3, 3, 1, wet, rng); assert(sh.cx === c0, '魚影は人について来ない');
+  Sh.update(list, s, 100, 100, 0.1, wet, rng); assert(Math.hypot(sh.cx - 100, sh.cz - 100) <= K.spread, '遠く離れたら人の近くへ移る');
+  assert(Sh.near(list, sh.x, sh.z) && Sh.near(list, sh.x + K.radius * 10, sh.z + K.radius * 10) === null, '近くの影だけ見つかる');
+  sh.wet = false; assert(Sh.near([sh], sh.x, sh.z) === null, '見えていない影は数えない');
+  const bites = shoal => { let n = 0; for (let k = 0; k < 400; k++) { const fs = F.create(); F.begin(fs, s, 20); fs.shoal = shoal && { fish: sh.fish, size: sh.size }; let sd = k * 7919 + 99991; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 3 && !fs.nibble; i++) F.update(fs, s, 0, 1 / 30, r); if (fs.nibble) n++; } return n; };
+  const b0 = bites(false), b1 = bites(true); assert(b1 > b0 * 1.8 && b1 < 400, '影の近くでは食いつきやすい（必ずではない） ' + b0 + ' → ' + b1);
+  const fs = F.create(); F.begin(fs, s, 20); const mine = list[1]; mine.taken = false; mine.size = mine.fish.size[1]; fs.shoal = mine; fs.jiai = true;
+  for (let i = 0; i < 5000 && !fs.nibble; i++) F.update(fs, s, 0.6, 0.02, rng);
+  assert(fs.nibble.size === mine.size, '影の大きさの魚が掛かる（引き直さない）')
+  assert(fs.nibble.fish === mine.fish && mine.taken && !fs.shoal, '食いつくのはその影の魚。影は別の場所へ移る');
+  const cx = mine.cx; Sh.update(list, s, 0, 0, 0.1, wet, rng); assert(!mine.taken && mine.cx !== cx, '食いついた影は移動する');
+  console.log('ok 魚影', b0, '→', b1); }
+
+// ---- カヤック（#38）: 沖では影のない所の魚が大きめ ----
+{ const s = C.newState(), avg = off => { let sum = 0, n = 0; for (let k = 0; k < 300; k++) { const fs = F.create(); F.begin(fs, s, 20); fs.offshore = off; let sd = k * 7919 + 4242; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, s, 0.6, 0.02, r); const f = fs.nibble.fish; sum += (fs.nibble.size - f.size[0]) / (f.size[1] - f.size[0]); n++; } return sum / n; };
+  const a0 = avg(false), a1 = avg(true); assert(a1 > a0 * 1.2, '沖では大きい魚が出やすい ' + a0.toFixed(2) + ' → ' + a1.toFixed(2)); console.log('ok 沖', a0.toFixed(2), '→', a1.toFixed(2)); }
+
+// ---- 一定の速さで巻き続けるだけでは、伝説の魚は釣れない（#25）----
+{ const legs = D.FISH.filter(f => f.rarity === 'legendary');
+  const win = (rod, reel, v, fish, sf, seed) => { let a = seed * 7919 + 13; const rng = () => (a = (a * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    const s2 = C.newState(); s2.rod = rod; s2.reel = reel; s2.location = fish.locs[0]; s2.bait = fish.baits[0];
+    const fs = F.create(); F.begin(fs, s2, 12); Object.assign(fs, { phase: 'fight', fish, size: fish.size[0] + (fish.size[1] - fish.size[0]) * sf, fishDist: 12, maxDist: 12 + 3 * (1 - F.TUNE.escape * F.grip({ fish, rod: fs.rod, reel: fs.reel })), tension: 0.5, danger: 0, mode: 'calm', modeT: 3, burst: 0 });
+    for (let t = 0; t < 180 && fs.phase === 'fight'; t += 1 / 30) F.update(fs, s2, typeof v === 'function' ? v(fs) : v, 1 / 30, rng);
+    return fs.result && fs.result.type === 'caught'; };
+  const rate = (rod, reel, v) => { let n = 0, k = 0; for (const f of legs) for (const sf of [0.2, 0.5, 0.8]) for (let i = 1; i <= 4; i++) { if (win(rod, reel, v, f, sf, i)) n++; k++; } return n / k; };
+  for (const v of [0.6, 0.8, 1.2, 1.6, 2, 2.4]) { const u = rate('iso', 'hispeed', v), r = rate('carbon', 'smooth', v); assert(u <= 0.05 && r <= 0.1, `一定の速さ ${v} で巻き続けても、アンコモン ${u}・レア ${r} の道具では伝説は釣れない`); }
+  const skilled = v => fs => fs.mode === 'run' ? F.vmax(fs.rod) * (1 + (fs.reel.drag || 0)) * 0.15 : F.vmax(fs.rod) * (1 + (fs.reel.drag || 0)) * 0.85;
+  assert(rate('iso', 'hispeed', skilled()) <= 0.05, 'アンコモンの道具では、上手く巻いても伝説は釣れない'); const sr = rate('carbon', 'smooth', skilled()); assert(sr >= 0.4, 'レアの道具なら、暴れる間ゆるめれば伝説も釣れる ' + sr);
+  console.log('ok 伝説の抜け道', sr.toFixed(2)); }
+
+// ---- あわせで竿をあおる合図（#7）: あわせるたびに strikeSeq が増える。何もいない時は増えない ----
+{ const st2 = C.newState(), fs = F.create(); F.begin(fs, st2, 20); let seed = 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  F.strike(fs, rng); assert(!fs.strikeSeq, '何もいない時のあわせは合図なし');
+  for (let i = 0; i < 20000 && !fs.nibble; i++) F.update(fs, st2, 0.6, 0.02, rng);
+  F.strike(fs, rng); assert(fs.strikeSeq === 1, '早すぎるあわせにも合図'); console.log('ok あおり合図'); }
+
+// ファイトの左右の走りと竿の倒し
+{ let seed = 9; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const mk = (fish, tilt, dir) => ({ phase: 'fight', rod: D.RODS[0], reel: D.REELS[0], fish, size: fish.size[0], fishDist: 20, maxDist: 99, tension: 0.5, danger: 0, mode: 'run', modeT: 99, burst: 0, runDir: dir, lat: 0, tilt });
+  const probe = (fish, tilt, dir) => { const fs = mk(fish, tilt, dir); for (let i = 0; i < 20; i++) { F.update(fs, {}, 0.3, 1 / 30, rng); fs.danger = 0; } return { d: fs.fishDist, t: fs.tension, lat: fs.lat }; };
+  const hardF = D.FISH.find(f => f.difficulty >= F.TUNE.latFull), easyF = D.FISH.find(f => f.difficulty === 1);
+  const none = probe(hardF, 0, 1), against = probe(hardF, -1, 1), along = probe(hardF, 1, 1);
+  assert(against.d < none.d && none.d < along.d && against.t < none.t && none.t < along.t, '逆倒しで引き・テンションが下がり、同じ向きで上がる ' + JSON.stringify([against, none, along]));
+  assert(Math.abs(probe(hardF, 1, -1).d - against.d) < 1e-9, '向きと倒しの符号の積だけで決まる');
+  const e = [probe(easyF, -1, 1), probe(easyF, 0, 1), probe(easyF, 1, 1)];
+  assert(Math.abs(e[2].t - e[0].t) < Math.abs(along.t - against.t), '序盤の魚は竿の倒しの効きが弱い');
+  assert(none.lat > 0 && probe(hardF, 0, -1).lat < 0 && Math.abs(probe(easyF, 0, 1).lat) < none.lat, '魚は走る向きへ横にふれる（弱い魚は小さい）');
+  const calm = mk(hardF, 1, 1); calm.mode = 'calm'; calm.lat = 2; F.update(calm, {}, 0.3, 1 / 30, rng); assert(calm.lat < 2, '落ち着くと戻る');
+  // 暴れに入るたびに向きが決まり、左右の両方が出る。主は大暴れの途中で向きが変わることがある
+  const seen = new Set(), fs = mk(hardF, 0, 0); fs.mode = 'calm'; fs.modeT = 0.01;
+  for (let i = 0; i < 6000; i++) { F.update(fs, {}, 0.3, 1 / 30, rng); fs.danger = 0; fs.fishDist = 20; if (fs.mode === 'run') seen.add(fs.runDir); }
+  assert(seen.has(1) && seen.has(-1) && !seen.has(0), '走る向きは左右どちらも出る');
+  const nf = D.FISH.find(f => f.difficulty >= 3); let flips = 0;
+  for (let sz = 0; sz < 40; sz++) { const q = mk(Object.assign({}, nf, { nushi: true }), 0, 0); q.size = nf.size[0] + sz; q.mode = 'calm'; q.modeT = 0.01; let was = 0;
+    for (let i = 0; i < 1500 && (q.bigRuns || 0) < 1 + 0; i++) { F.update(q, {}, 0.3, 1 / 30, rng); q.danger = 0; q.fishDist = 20; }
+    for (let i = 0; i < 200 && q.mode === 'run'; i++) { const d0 = q.runDir; F.update(q, {}, 0.3, 1 / 30, rng); q.danger = 0; q.fishDist = 20; if (q.mode === 'run' && q.runDir !== d0) { flips++; break; } } }
+  assert(flips > 0 && flips < 40, '主の大暴れは途中で向きが変わることがある ' + flips);
+  console.log('ok 左右の走りと竿の倒し'); }
+
+// ゲージの端: 適正付近は0、端（0.95/0.05）で1
+{ assert(F.edge(0.5) === 0 && F.edge(0.7) === 0 && F.edge(0.95) > 0.999 && F.edge(0.05) > 0.999 && F.edge(0.85) > 0 && F.edge(0.85) < 1, 'F.edge'); console.log('ok ゲージの端'); }
+
+// 根潜り（根魚・難しい魚が暴れ始めるときに予告→引き剥がすか、根に入られる）
+{ let seed = 4; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647, T = F.TUNE;
+  const mk = (fish, rod, reel, k = 0) => ({ phase: 'fight', rod, reel, fish, size: fish.size[0] + (fish.size[1] - fish.size[0]) * (k % 10) / 10, fishDist: 10, maxDist: 13, tension: 0.5, danger: 0, mode: 'calm', modeT: 0.5, burst: 0, root: null, rootN: 0, runDir: 0, lat: 0 });
+  const vm = fs => F.vmax(fs.rod) * (1 + fs.reel.drag), base = fs => fs.mode === 'run' ? 0.1 * vm(fs) : 0.8 * vm(fs);
+  const warns = (fish, n = 60) => { let w = 0; for (let k = 0; k < n; k++) { const fs = mk(fish, D.RODS[1], D.REELS[1], k); let seen = false; for (let i = 0; i < 6000 && fs.phase === 'fight'; i++) { F.update(fs, {}, base(fs), 1 / 30, rng); if (fs.root) seen = true; } if (seen) w++; } return w; };
+  const fid = id => D.FISH.find(f => f.id === id);
+  assert(D.FISH.find(f => f.reef && f.difficulty < T.rootMinDiff) && warns(D.FISH.find(f => f.reef && f.difficulty < T.rootMinDiff)) === 0, '序盤の魚（難しさ低）は根潜りしない（根魚でも）');
+  assert(warns(D.FISH.find(f => !f.reef && f.difficulty >= T.rootMinDiff && f.difficulty < T.rootHard)) === 0, '根魚でない・難しくない魚は根潜りしない');
+  assert(fid('kasago').reef && warns(fid('kasago')) > 5, '根魚（カサゴ）は根潜りする');
+  assert(warns(D.FISH.find(f => !f.reef && f.difficulty >= T.rootHard)) > 0, '難しい魚は根魚でなくても根潜りする');
+  // 予告中に速巻きで引き剥がす: 根が外れ、テンションが跳ね、距離が縮む
+  let fs = mk(fid('kasago'), D.RODS[1], D.REELS[1]); fs.mode = 'run'; fs.modeT = 9; fs.root = { s: 'warn', t: 0, pry: 0, dir: 1 }; const d0 = fs.fishDist, t0 = fs.tension;
+  for (let i = 0; i < 90 && fs.root; i++) F.update(fs, {}, vm(fs), 1 / 30, rng);
+  assert(!fs.root && fs.rootWon === 1 && fs.tension > t0 + 0.1 && fs.fishDist < d0, '速巻きで引き剥がせる ' + JSON.stringify([fs.rootWon, fs.tension, fs.fishDist]));
+  // 画面の文字は、根潜りのときは普段と逆の指示になる
+  fs = mk(fid('kasago'), D.RODS[1], D.REELS[1]); fs.mode = 'run'; fs.modeT = 9; fs.root = { s: 'warn', t: 0, pry: 0, dir: 1 }; F.update(fs, {}, 0, 1 / 30, rng);
+  assert(fs.msg === '根に潜る！ 一気に巻け！', '予告のときの文字 ' + fs.msg);
+  fs.root.s = 'hole'; F.update(fs, {}, 0, 1 / 30, rng); assert(fs.msg === '根に入られた…待て', '根の中の文字 ' + fs.msg);
+  fs.root = null; fs.mode = 'run'; F.update(fs, {}, 0, 1 / 30, rng); assert(fs.msg === '暴れてる！ ゆっくり！', '根潜りでなければ今まで通り ' + fs.msg);
+  // 何もしないと根に入られる: 巻けない・テンションは下がる・距離が戻る。一定時間でおわる
+  fs = mk(fid('kasago'), D.RODS[1], D.REELS[1]); fs.mode = 'run'; fs.modeT = 9; fs.root = { s: 'warn', t: 0, pry: 0, dir: 1 }; fs.tension = 0.7;
+  for (let i = 0; i < 200 && fs.root && fs.root.s === 'warn'; i++) F.update(fs, {}, 0, 1 / 30, rng);
+  assert(fs.root && fs.root.s === 'hole', '予告のあいだ巻かないと根に入られる');
+  const dh = fs.fishDist, th = fs.tension; for (let i = 0; i < 30; i++) F.update(fs, {}, vm(fs), 1 / 30, rng);
+  assert(fs.fishDist > dh && fs.tension < th && fs.phase === 'fight', '根の中では巻いても寄らず、距離が戻り、テンションが下がる');
+  for (let i = 0; i < 200 && fs.root; i++) F.update(fs, {}, 0, 1 / 30, rng); assert(!fs.root && fs.phase === 'fight', '根の中は一定時間で終わる');
+  // 引き剥がしの後も速巻きを続けると切れうる（弱い道具）。ふつうの道具できれいに巻けば釣れる
+  const tryIt = (gi, lag) => { const r = {}; for (let k = 0; k < 30; k++) { const f = mk(fid('kasago'), D.RODS[gi], D.REELS[gi], k); let until = -1, t = 0;
+    for (let i = 0; i < 6000 && f.phase === 'fight'; i++) { t += 1 / 30; if (f.root && f.root.s === 'warn') until = t + (lag ? 0.5 : 0); F.update(f, {}, f.root && f.root.s === 'warn' || t < until ? vm(f) : base(f), 1 / 30, rng); } r[f.result.type] = (r[f.result.type] || 0) + 1; } return r; };
+  const weak = tryIt(0, true), ok = tryIt(1, false);
+  assert((weak.break || 0) > 0 && (ok.caught || 0) === 30, '引き剥がし失敗（切れる）もあり、ふつうの道具できれいに巻けば釣れる ' + JSON.stringify([weak, ok]));
+  console.log('ok 根潜り', JSON.stringify([weak, ok])); }
+
+// 掲示板は、駐輪場・自販機とは反対側（ホテルのドアの右）にある
+for (const id of W.order) { const A = W.areas[id]; if (!A.bulletin || !A.hotel) continue; const door = A.hotelDoor.x / A.T; assert(A.bulletin.c > door && A.vending.c < door && A.parking.c < door, id + ' 掲示板は駐輪場の反対側'); assert(A.bulletin.c + 1 <= A.shop.c, id + ' 掲示板は釣具屋にかぶらない'); } console.log('ok 掲示板の位置');
+
+// ---- 効果音（#1）: 新しい音が、音の出せない環境（Node）でも落ちずに呼べる ----
+{ const Sfx = require('./js/sfx.js'); ['strike', 'near', 'flock', 'nushi', 'levelup'].forEach(k => { assert(typeof Sfx[k] === 'function', '効果音 ' + k); Sfx[k](); }); console.log('ok 効果音'); }

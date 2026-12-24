@@ -4,29 +4,56 @@
     const C = root.GameCore, Wd = root.GameWorld, R = root.GameRender, T = Wd.T;
     const { $ } = root.GameUI.common;
     const game = app.game, DPR = app.DPR;
+    const MARK = 2.2;   // 全体マップの印（ワープポイント・ボート・自分）の大きさの倍率。ミニマップは 1
     let mapArea = 'sand', mapPx = 3, mapBase = null, selectedWp = null;
     const mini = { px: 3 * DPR, base: null, areaId: null };
     { const mc = $('minimap'); mc.width *= DPR; mc.height *= DPR; }   // 表示サイズは CSS（スマホでは小さく）
 
     const areaUnlocked = id => C.areaUnlocked(app.state, id) && Wd.areas[id].waypoints.some(w => app.state.waypoints.includes(w.id));   // ランクで解放＋ワープポイントを見つけた
     function toggleMap() { if ($('map-overlay').hidden) openMap(); else $('map-overlay').hidden = true; }
-    function openMap() { if (!$('menu').hidden) return; mapArea = app.baseAreaId(); selectedWp = null; $('map-overlay').hidden = false; buildMap(); }
+    function openMap() { if (!$('menu').hidden) return; mapArea = app.baseAreaId(); selectedWp = null; $('map-overlay').hidden = false; buildTabs(); buildMap(); centerTab(false); paintTabs(); }
+    const MAP_SIDE = '(max-height: 520px) and (orientation: landscape)';
     function buildMap() {
-      const a = Wd.areas[mapArea], cv = $('map-canvas'), maxW = Math.min(innerWidth * 0.9, 1300), maxH = innerHeight * 0.52;
+      const a = Wd.areas[mapArea], cv = $('map-canvas'), side = matchMedia(MAP_SIDE).matches, maxW = side ? innerWidth * 0.96 - 330 : Math.min(innerWidth * 0.9, 1300), maxH = side ? innerHeight * 0.94 - 56 : innerHeight * 0.52;   // 横持ちの小さい画面は、地図を左いっぱいに・一覧を右に並べる（css の同じ条件）
       mapPx = Math.max(2, Math.min(36, maxW * DPR / a.W, maxH * DPR / a.H));
       cv.width = Math.round(a.W * mapPx); cv.height = Math.round(a.H * mapPx); cv.style.width = cv.width / DPR + 'px'; mapBase = R.buildBase(a, mapPx);
+      [...$('map-tabs').children].forEach(b => b.classList.toggle('active', b.dataset.id === mapArea));
+      renderWpList(); drawMap();
+    }
+    // エリアは横にスライドして選ぶ（ルーレット）。まん中で止まったエリアの地図が出る。解放前のエリアは止まっても戻る
+    const tabEl = id => [...$('map-tabs').children].find(b => b.dataset.id === id);
+    const gap = b => { const t = $('map-tabs').getBoundingClientRect(), r = b.getBoundingClientRect(); return r.left + r.width / 2 - (t.left + t.width / 2); };   // まん中からのずれ
+    const slideTo = (b, smooth) => $('map-tabs').scrollTo({ left: $('map-tabs').scrollLeft + gap(b), behavior: smooth ? 'smooth' : 'auto' });
+    function centerTab(smooth) { const b = tabEl(mapArea); if (b) slideTo(b, smooth); }
+    function buildTabs() {
       const tabs = $('map-tabs'); tabs.innerHTML = '';
       Wd.order.forEach(id => {
-        const b = document.createElement('button'); b.textContent = Wd.areas[id].name; b.className = (id === mapArea ? 'active ' : '') + (areaUnlocked(id) ? '' : 'locked');
-        b.onclick = () => { if (!areaUnlocked(id)) { if (!C.areaUnlocked(app.state, id)) app.say(`${Wd.areas[id].name}は釣り人ランク${C.areaRank(id)}で行けるようになる`, 4); return; } mapArea = id; selectedWp = null; buildMap(); }; tabs.appendChild(b);
+        const b = document.createElement('button'); b.textContent = C.areaUnlocked(app.state, id) ? Wd.areas[id].name : '？？？'; b.dataset.id = id;   // ランクが足りないエリアは名前も隠す
+         b.className = areaUnlocked(id) ? '' : 'locked';
+        b.onclick = () => slideTo(b, true); tabs.appendChild(b);
       });
-      renderWpList(); drawMap();
+    }
+    // ルーレット: まん中がいちばん大きく明るく、はなれるほど小さく・うすく・少し奥へ傾く
+    const WHEEL = { step: 120, shrink: 0.24, fade: 0.42, turn: 38 };   // step: 1つぶんのはば(px)
+    function paintTabs() {
+      [...$('map-tabs').children].forEach(b => { const d = gap(b) / WHEEL.step, a = Math.min(Math.abs(d), 2.5);
+        b.style.transform = `scale(${(1.3 - WHEEL.shrink * a).toFixed(3)}) rotateY(${(-Math.sign(d) * a * WHEEL.turn).toFixed(1)}deg)`; b.style.opacity = (Math.max(0.12, 1 - WHEEL.fade * a) * (b.classList.contains('locked') ? 0.6 : 1)).toFixed(2); });
+    }
+    let tabTimer = null;
+    function settleTab() {
+      const b = [...$('map-tabs').children].reduce((best, x) => !best || Math.abs(gap(x)) < Math.abs(gap(best)) ? x : best, null);
+      if (!b || b.dataset.id === mapArea) return;
+      const id = b.dataset.id;
+      if (!areaUnlocked(id)) { if (!C.areaUnlocked(app.state, id)) app.say(`？？？は釣り人ランク${C.areaRank(id)}で行けるようになる`, 4); centerTab(true); return; }
+      mapArea = id; selectedWp = null; buildMap();
     }
     function drawMap() {
       const a = Wd.areas[mapArea], cv = $('map-canvas'), ctx = cv.getContext('2d'); ctx.drawImage(mapBase, 0, 0);
-      R.drawMarkers(ctx, a, mapPx, game, app.state, game.area.id === mapArea); drawJiai(ctx, mapArea, mapPx / T);
-      if (selectedWp) { const w = a.waypoints.find(x => x.id === selectedWp); if (w) { const k = mapPx / T; ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(w.x * k, w.y * k, Math.max(10, mapPx * 2.5), 0, 7); ctx.stroke(); } }
+      R.drawMarkers(ctx, a, mapPx, game, app.state, game.area.id === mapArea, MARK); drawJiai(ctx, mapArea, mapPx / T);
+      if (selectedWp) { const w = a.waypoints.find(x => x.id === selectedWp); if (w) { const k = mapPx / T; ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(w.x * k, w.y * k, Math.max(10, mapPx * 2.5) * MARK, 0, 7); ctx.stroke(); } }
     }
+    $('map-tabs').addEventListener('scroll', () => { paintTabs(); clearTimeout(tabTimer); tabTimer = setTimeout(settleTab, 150); });
+    $('map-tabs').addEventListener('wheel', e => { e.preventDefault(); $('map-tabs').scrollLeft += e.deltaY + e.deltaX; }, { passive: false });   // マウスのホイールでも横にスライド
     const drawMapIfOpen = () => { if (!$('map-overlay').hidden) drawMap(); };
     function renderWpList() {
       const box = $('wp-list'); box.innerHTML = '';

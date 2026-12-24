@@ -171,6 +171,7 @@
   harbor.forest(0.7, 51, 8, 0.5); harbor.border();
   harbor.placeWaypoints('harbor', ['港の入口', '第一埠頭', '岸壁の南', '防波堤の根元', '漁協のそば', '灯台の見える岸'], [86, 60]);
   [20, 45, 70, 95, 120].forEach((r, i) => harbor.addWaypoint('harbor_pier' + (i + 1), '第' + (i + 1) + '埠頭の先', 130, r + 1));
+  harbor.waypoints = harbor.waypoints.filter(w => w.id.startsWith('harbor_pier') || !harbor.waypoints.some(q => q.id.startsWith('harbor_pier') && Math.hypot(q.c - w.c, q.r - w.r) < 4));   // 埠頭の先と重なる自動配置の印は、埠頭の方だけ残す
 
   // 防波堤（堤防）の南の端: 自家用の船と、売主が1人。話しかけると買える（はじめからいる。3Dのモデルは見た目担当）
   harbor.boatSale = { seller: { x: 150.6 * T, y: 131.6 * T, yaw: Math.PI / 2 }, boat: { x: 154.2 * T, y: 131.2 * T, yaw: Math.PI / 2 } };
@@ -196,7 +197,8 @@
   // ---- 各エリアにホテル（カウンター・掲示板つき）。入口のワープポイントの近くの空き地に建てる ----
   [stream, biglake, amazon, sand, rocks, harbor, tropical].forEach(A => {
     const g = A.spawn, gc = Math.floor(g.x / T), gr = Math.floor(g.y / T), landOk = ch => '.aqc#'.includes(ch);
-    // 実物大: ホテル 14×9m（3階建て）、その右に釣具屋 9×7m。正面（南）に広場、ホテルの左に駐輪場と掲示板
+    // 実物大: ホテル 14×9m（3階建て）、その右に釣具屋 9×7m。正面（南）に広場、ホテルの左に駐輪場、右手前に掲示板
+    const BULLETIN_DX = 11;   // 掲示板はホテルのドアの右手前（駐輪場・自販機は左）
     const X0 = -4, X1 = 29, Y0 = -2, Y1 = 13;   // 建物と広場で使う範囲（c, r からの相対）
     let best = null, bd = 1e9;
     for (let r = gr - 30; r <= gr + 30; r++) for (let c = gc - 30; c <= gc + 30; c++) {
@@ -209,8 +211,8 @@
     const [c, r] = best;
     for (let dy = Y0; dy <= Y1; dy++) for (let dx = X0; dx <= X1; dx++) { const ch = A.tileAt(c + dx, r + dy); if (ch === '#') A.grid[r + dy][c + dx] = '.'; }
     // どちらも正面のドアから中に入れる
-    A.rect(c, r, c + 13, r + 8, 'h'); A.set(c - 2, r + 10, 'b'); A.rect(c + 17, r + 2, c + 25, r + 8, 'g');   // g=釣具屋
-    A.hotel = { c, r, w: 14, h: 9 }; A.bulletin = { c: c - 2, r: r + 10 };
+    A.rect(c, r, c + 13, r + 8, 'h'); A.set(c + BULLETIN_DX, r + 10, 'b'); A.rect(c + 17, r + 2, c + 25, r + 8, 'g');   // g=釣具屋
+    A.hotel = { c, r, w: 14, h: 9 }; A.bulletin = { c: c + BULLETIN_DX, r: r + 10 };
     A.shop = { c: c + 17, r: r + 2, w: 9, h: 7 };
     A.hotelDoor = { x: (c + 7) * T, y: (r + 9.8) * T }; A.shopDoor = { x: (c + 21.5) * T, y: (r + 9.8) * T };
     addSolids(A, A.hotel, HOTEL_SOLIDS[A.id]); addSolids(A, A.shop, SHOP_SOLIDS);

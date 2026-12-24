@@ -6,7 +6,7 @@
   let renderer, scene, camera, hemi, sun, rain, skyDome, skyU, sunSprite, clouds;
   const cam = { yaw: 0, pitch: 0.42, dist: 5.6, init: false, pivot: new THREE.Vector3() };   // 原神風のオービットカメラ
   const areaViews = {};      // area.id -> { group, hotel, board, waypoints }
-  let curArea = null, prevPhase = 'idle', castStart = -9, castDist0 = 0, splashT = -9;
+  let curArea = null, prevPhase = 'idle', strikeSeen = 0, strikeT = -9, strikeK = 1, castStart = -9, castDist0 = 0, splashT = -9;
   const WATER_Y = -0.35;
 
   const V3 = THREE.Vector3;
@@ -15,31 +15,45 @@
   const hash = (x, y, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
   // ---- 配色（エリアの theme で上書き）----
-  const DEF = { grass: ['#9bdc8c', '#93d684'], r: '#7fd0f0', p: '#6cc6ec', s: '#58b4ea', o: '#3f93d6', w: '#6fe3d8', m: '#31b6c9', k: '#4fb0d0', f: '#4aa3e0', x: '#3d8fae', y: '#5fb0c8', a: '#f3e2b0', d: '#d9a86a', q: '#9a9da8', c: '#cfd2d6' };
+  const DEF = { grass: ['#a1cd90', '#9ac788'], r: '#87cce8', p: '#76c2e2', s: '#63b1df', o: '#4a92cb', w: '#78dad1', m: '#3cadbe', k: '#59abc6', f: '#55a1d5', x: '#458ba6', y: '#67acc0', a: '#e7dab0', d: '#c7a473', q: '#979ca1', c: '#c9cdcf' };
   // ===== エリアごとの雰囲気（空・霧・地面・水・木・小物・生きもの）=====
   // theme は world.js の配色より優先。sky は昼の空をその色へ k だけ寄せる。treeProp は木の一部を別の物（岩・コンテナなど）に置きかえる
   const ATMOS = {
-    stream:   { theme: { grass: ['#86cf7a'], r: '#4fc0c8', p: '#3fb0c4', q: '#8a9a8c' }, sky: { top: 0x3f9ae6, hor: 0xd8f4ff, k: 0.3 }, fog: [26, 90],
-      treeProp: { kind: 'boulder', rate: 0.18 }, reeds: true, flowers: [0xffffff, 0xffe066, 0xc9a7ff], fx: 'fireflies' },
-    biglake:  { theme: { grass: ['#a3b896'], a: '#d8d2c2', k: '#2a6a96', d: '#a8865a', q: '#8d96a0' }, sky: { top: 0x86a8c8, hor: 0xeaf0f4, k: 0.55 }, fog: [16, 62], sunTint: 0xdfe8ff,
-      snow: true, treeProp: { kind: 'snowrock', rate: 0.08 }, reeds: true, flowers: [0xffffff, 0xcfe0ff], flowerRate: 0.015, tuftHue: 0.17, fx: 'snow' },
-    amazon:   { theme: { grass: ['#5aa860'], r: '#8f7a46', a: '#b89a6a' }, sky: { top: 0x6fa888, hor: 0xeef2c8, k: 0.42 }, fog: [12, 52], murk: 0.85, sunTint: 0xfff2c0,
-      ferns: true, flowers: [0xff4a3a, 0xff9a2a, 0xffd23a, 0xd84aff], flowerRate: 0.07, tuftHue: 0.3, fx: 'fireflies', fireflyDay: true },
-    sand:     { theme: { grass: ['#a8d88a'], a: '#fbeccc', s: '#3cc8c8', f: '#2aa6d0', o: '#1f7fc4' }, sky: { top: 0x2f8ee8, hor: 0xd6f6ff, k: 0.35 }, fog: [30, 100],
+    stream:   { theme: { grass: ['#8fc07f'], r: '#58b8bf', p: '#49a9ba', q: '#889488' }, sky: { top: 0x5098d5, hor: 0xdcf2fb, k: 0.3 }, fog: [26, 90],
+      treeProp: { kind: 'boulder', rate: 0.18 }, reeds: true, flowers: [0xf7f7f7, 0xebd270, 0xc4a7f2], fx: 'fireflies' },
+    biglake:  { theme: { grass: ['#a1af95'], a: '#d0cbbe', k: '#32688e', d: '#998361', q: '#8b9599' }, sky: { top: 0x8da8c1, hor: 0xebf0f3, k: 0.55 }, fog: [16, 62], sunTint: 0xdfe8ff,
+      snow: true, treeProp: { kind: 'snowrock', rate: 0.08 }, reeds: true, flowers: [0xf7f7f7, 0xc9d9f7], flowerRate: 0.015, tuftHue: 0.17, fx: 'snow' },
+    amazon:   { theme: { grass: ['#649961'], r: '#8a784b', a: '#aa956f' }, sky: { top: 0x75a289, hor: 0xebeecc, k: 0.42 }, fog: [12, 52], murk: 0.85, sunTint: 0xfff2c0,
+      ferns: true, flowers: [0xe5574a, 0xe3943d, 0xe5c24a, 0xc858e7], flowerRate: 0.07, tuftHue: 0.3, fx: 'fireflies', fireflyDay: true },
+    sand:     { theme: { grass: ['#a9ca8e'], a: '#f2e5c8', s: '#46bdbd', f: '#36a0c4', o: '#2b7db8' }, sky: { top: 0x428dd5, hor: 0xdaf4fb, k: 0.35 }, fog: [30, 100],
       parasols: 0.0035, shells: true, fx: 'gulls' },
-    tropical: { theme: { grass: ['#b9e6a1'], a: '#fff8e6', w: '#4ff0dc', m: '#16acd0' }, sky: { top: 0x1f86ec, hor: 0xc4f6ff, k: 0.45 }, fog: [32, 110], sunTint: 0xfff6dc,
-      parasols: 0.006, shells: true, flowers: [0xff3a6a, 0xff7ab0, 0xffd23a], flowerRate: 0.08, fx: 'gulls' },
-    rocks:    { theme: { grass: ['#8aa880'], q: '#5e6370', x: '#1f5a82', a: '#cfc6b0' }, sky: { top: 0x6a92bc, hor: 0xdce6ee, k: 0.45 }, fog: [18, 72],
+    tropical: { theme: { grass: ['#b9d9a2'], a: '#f9f2dd', w: '#5be4d3', m: '#24a3c2' }, sky: { top: 0x3486d7, hor: 0xcaf2f9, k: 0.45 }, fog: [32, 110], sunTint: 0xfff6dc,
+      parasols: 0.006, shells: true, flowers: [0xe54a70, 0xed81ad, 0xe5c24a], flowerRate: 0.08, fx: 'gulls' },
+    rocks:    { theme: { grass: ['#8b9f81'], q: '#5e656a', x: '#26597b', a: '#c6bfae' }, sky: { top: 0x7292b4, hor: 0xdee6ec, k: 0.45 }, fog: [18, 72],
       treeProp: { kind: 'crag', rate: 0.35 }, lighthouse: true, flowerRate: 0.02, fx: 'gulls' },
-    harbor:   { theme: { grass: ['#a8c98a'], c: '#c4c7cc', y: '#3a8890', d: '#b0905e' }, sky: { top: 0x5a9ade, hor: 0xf6e8d8, k: 0.25 }, fog: [22, 85], murk: 0.45,
-      treeProp: { kind: 'containers', rate: 0.6 }, harborProps: true, flowerRate: 0.025, fx: 'gulls' },
+    harbor:   { theme: { grass: ['#a6bc8c'], c: '#bfc3c5', y: '#40838a', d: '#a18b64' }, sky: { top: 0x679ad1, hor: 0xf3e8db, k: 0.25 }, fog: [22, 85], murk: 0.45,
+      treeProp: { kind: null, rate: 0.6 }, harborProps: true, flowerRate: 0.025, fx: 'gulls' },
   };
   const th = (area, k) => { const a = ATMOS[area.id]; return (a && a.theme[k]) || (area.theme && area.theme[k]) || DEF[k]; };
 
-  // ---- トゥーン用マテリアル ----
-  const toonGrad = (() => { const t = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
-  const toon = (color, o = {}) => new THREE.MeshToonMaterial(Object.assign({ color, gradientMap: toonGrad }, o));
-  const outlineMat = new THREE.MeshBasicMaterial({ color: 0x1b1b2b, side: THREE.BackSide });
+  // ---- 材質: なめらかな陰影（輪郭線なし）----
+  // 太陽の影: キャラの周り（±range タイル）だけ。スマホ（指で触る画面）は軽くするため解像度を下げる
+  const SUNSHADOW = { size: 1024, sizeCoarse: 512, range: 15, off: /[?&]shadow=0\b/.test(location.search), near: 1, far: 60, bias: -0.0005, normalBias: 0.03, exposure: 1 };
+  // あわせの竿のあおり（秒・角度）。early は早すぎたときの小さい動き
+  // アタリの見せ方。餌釣りはウキ（前アタリ＝かすかにふるえる／つつき＝ちょん／食う＝ぐっと沈む）、ルアーは竿のしなり
+  // 見やすさ: 竿は太く・自分で少し光らせ、ウキは大きく、ラインは画面でいつも約2pxの太さのリボンにする
+  // 一人称視点: 目の高さ（注視点から上へ）と少し前、まっすぐ前を向くときの cam.pitch（これより小さいと見上げ、大きいと見下ろす）
+  const FPV = { eye: 0.5, fwd: 0.12, level: 0.35, turnSec: 0.8, rodSide: 0.42, rodUp: 0.4, rodFwd: 0.3 };   // rodSide/rodUp/rodFwd: 竿の根もとを目の前（画面の右下）へ寄せる量
+  const SWIM = { turn: 0.9 };   // ファイト中、横へ走る魚が走る向きへ頭を向ける量（ラジアン）
+  const EDGE_BEND = { add: 0.15, shake: 0.07, hz: 48 };   // 端に近いとき、竿が余計にしなって細かく震える量
+  const ROOT_FX = { bend: 0.3, holeBend: 0.15, shake: 0.06, hz: 55, dip: 0.12, sink: 0.4 };   // 根潜り: 予告で竿先が沈み、根に入られると竿がぐっと曲がったまま震える。ウキ・魚は沈む
+  const RUNFX = { view: 1.5, shadow: 1.5, shadowRun: 0.4, splash: 1.2, wakeLen: 4.5, wakeW: 1.8, wakeAlpha: 1, minLen: 2.4 };   // 魚の走る向きを見やすく: 横ぶれの見た目の倍率・ファイト中の魚影の倍率（走るときさらに）・水しぶきの増え方・走る向きの後ろに伸びる白い航跡
+  const SEE = { rod: 2.2, rodGlow: 0.45, float: 1.8, linePx: 2.2, lineMin: 0.012 };
+  const FLOAT = { pre: 0.015, tap: 0.1, bite: 0.5, biteSec: 0.07 }, ROD_BITE = { pre: 0.04, tap: 0.3, bite: 1.2, biteSec: 0.08 };
+  const nibPhase = fs => { const n = fs.nibble, e = n.seq[n.i]; return { el: e.t - n.t, k: Math.min(1, Math.max(0, (e.t - n.t) / e.t)) }; };
+  const STRIKE = { dur: 0.4, rod: 1.0, arm: 0.8, bend: 0.5, early: 0.6 };
+  const MAT = { roughness: 0.8, metalness: 0 }, LIGHT = { sun: 0.7, amb: 0.65 };   // LIGHT: 昼夜の光の強さにかける倍率
+  const toon = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color }, MAT, o));
   // 木の「見通し」: カメラのすぐ近くと、カメラ→キャラの線の周りにある部分を網点で消す。
   // 実物大の木の葉や幹が画面をふさいだり、キャラを隠したりしないように（uPlayer は毎フレーム更新）
   const seeThru = { uPlayer: { value: new THREE.Vector3(0, -999, 0) } };
@@ -55,18 +69,16 @@
       sh.fragmentShader = 'varying vec3 vWPos;\nuniform vec3 uPlayer;\nuniform float uFloor;\nuniform float uRadius;\n' + sh.fragmentShader.replace('void main() {', `void main() {
         vec3 abF = uPlayer - cameraPosition; float tF = clamp(dot(vWPos - cameraPosition, abF) / max(dot(abF, abF), 0.001), 0.0, 1.0);
         float segF = distance(vWPos, cameraPosition + abF * tF);
-        float keepF = min(smoothstep(uRadius, uRadius + 1.4, segF) + step(0.98, tF), 1.0);            // キャラとの間は消す
+        float keepF = min(smoothstep(uRadius, uRadius + 0.3, segF) + step(0.98, tF), 1.0);            // キャラとの間は消す
         keepF = min(keepF, smoothstep(2.0, 4.0, distance(vWPos, cameraPosition)));       // カメラのすぐ近くも消す
         vec2 qF = mod(floor(gl_FragCoord.xy), 4.0); float thF = (mod(qF.x + qF.y * 2.0, 4.0) * 4.0 + qF.y) / 16.0 + 0.03;
         if (vWPos.y > uFloor && keepF < thF) discard;`);
     };
     return mat;
   }
-  // 輪郭線つきの部品（アニメ風）
+  // 部品（ひとつのメッシュ）
   function part(geo, color, o = {}) {
-    const g = new THREE.Group(), m = new THREE.Mesh(geo, toon(color, o.mat));
-    g.add(m);
-    if (o.outline !== false) { const ol = new THREE.Mesh(geo, outlineMat); ol.scale.setScalar(o.ol || 1.09); g.add(ol); }
+    const g = new THREE.Group(); g.add(new THREE.Mesh(geo, toon(color, o.mat)));
     return g;
   }
 
@@ -155,14 +167,6 @@
   function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
   const modelCache = {};
   const unpack = (s, T) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
-  // 輪郭線: 同じ位置の頂点の法線を平均して、その向きに太らせる（角で線が割れない）
-  function outlineGeo(pos, nor, index, width) {
-    const sum = new Map(), keys = [];
-    for (let i = 0; i < pos.length; i += 3) { const k = pos[i] + ',' + pos[i + 1] + ',' + pos[i + 2]; keys.push(k); const s = sum.get(k) || [0, 0, 0]; s[0] += nor[i]; s[1] += nor[i + 1]; s[2] += nor[i + 2]; sum.set(k, s); }
-    const out = Float32Array.from(pos);
-    keys.forEach((k, v) => { const s = sum.get(k), l = Math.hypot(s[0], s[1], s[2]) || 1; for (let a = 0; a < 3; a++) out[v * 3 + a] += s[a] / l * width; });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3)); g.setIndex(index); return g;
-  }
   function labelMesh(l) {
     const rows = l.t.split('\n'), lh = 0.95, n = Math.max(...rows.map(r => [...r].length)), px = 64;
     const tex = canvasTex(Math.ceil((n + 0.4) * px), Math.ceil((rows.length * lh + 0.3) * px), (x, w, h) => {
@@ -179,12 +183,12 @@
     const key = name + (seeThrough ? '*' : '');
     if (!modelCache[key]) {
       const data = root.GameModels[name], g = new THREE.Group(), fade = m => (seeThrough ? nearFade(m, 2.15, 2.4) : m);
-      data.parts.forEach(([color, glow, line, p, n, ix]) => {
+      data.parts.forEach(([color, glow, , p, n, ix]) => {
         const pos = Float32Array.from(unpack(p, Int16Array), v => v / 1000), nor = unpack(n, Int8Array), index = new THREE.BufferAttribute(unpack(ix, Uint32Array), 1);
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); geo.setIndex(index);
         g.add(new THREE.Mesh(geo, fade(glow ? new THREE.MeshBasicMaterial({ color }) : toon(color, { side: THREE.DoubleSide }))));
-        if (line && !seeThrough) g.add(new THREE.Mesh(outlineGeo(pos, nor, index, line), outlineMat));   // 透かすモデルは輪郭線なし（内側が黒く残るため）
       });
+      g.traverse(m => { if (m.isMesh) m.castShadow = true; });
       data.labels.forEach(l => g.add(labelMesh(l)));
       modelCache[key] = g;
     }
@@ -210,7 +214,7 @@
   function npc(color, hair) {
     const g = new THREE.Group();
     const body = part(new THREE.CapsuleGeometry(0.2, 0.35, 4, 10), color); body.position.y = 0.75; g.add(body);
-    const apron = part(new THREE.BoxGeometry(0.3, 0.32, 0.05), 0xffffff, { outline: false }); apron.position.set(0, 0.7, 0.19); g.add(apron);
+    const apron = part(new THREE.BoxGeometry(0.3, 0.32, 0.05), 0xffffff); apron.position.set(0, 0.7, 0.19); g.add(apron);
     const head = part(new THREE.SphereGeometry(0.27, 16, 12), 0xffe0c4); head.position.y = 1.3; g.add(head);
     const hr = part(new THREE.SphereGeometry(0.285, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hair); hr.position.set(0, 1.33, -0.02); g.add(hr);
     [-0.1, 0.1].forEach(x => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0x222233 })); e.position.set(x, 1.28, 0.25); e.scale.set(1, 1.4, 0.6); g.add(e); });
@@ -308,7 +312,7 @@
         case 'sofa': add(part(new THREE.BoxGeometry(p.w, 0.4, 0.8), 0x5cc97a), cx, 0.2, cz); add(part(new THREE.BoxGeometry(p.w, 0.6, 0.25), 0x4ab36a), cx, 0.55, cz + 0.35);
           [-1, 1].forEach(s => add(part(new THREE.BoxGeometry(0.22, 0.55, 0.8), 0x4ab36a), cx + s * (p.w / 2 - 0.11), 0.4, cz)); break;
         case 'table': if (area.id === 'shop_in') { add(part(new THREE.BoxGeometry(p.w, 0.7, 0.8), 0xfff6e6), cx, 0.35, cz);
-            for (let i = 0; i < p.w * 3; i++) { const b = part(new THREE.BoxGeometry(0.22, 0.14, 0.16), [0xe8727a, 0x4aa3df, 0xf2b84b, 0x5cc97a, 0x8a6bd0][i % 5], { outline: false }); add(b, p.c + 0.2 + i * 0.3, 0.77, cz + ((i % 2) - 0.5) * 0.3); } }
+            for (let i = 0; i < p.w * 3; i++) { const b = part(new THREE.BoxGeometry(0.22, 0.14, 0.16), [0xe8727a, 0x4aa3df, 0xf2b84b, 0x5cc97a, 0x8a6bd0][i % 5]); add(b, p.c + 0.2 + i * 0.3, 0.77, cz + ((i % 2) - 0.5) * 0.3); } }
           else { add(part(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 16), 0xfff6e6), cx, 0.55, cz); add(part(new THREE.CylinderGeometry(0.05, 0.08, 0.55, 8), 0x8a5a2b), cx, 0.27, cz); add(part(new THREE.CylinderGeometry(0.08, 0.06, 0.15, 8), 0xffffff), cx, 0.65, cz); } break;
         case 'plant': add(part(new THREE.CylinderGeometry(0.22, 0.17, 0.35, 10), 0xd2733f), cx, 0.18, cz); [[0, 0.65, 0], [0.15, 0.55, 0.08], [-0.13, 0.58, -0.05]].forEach(([dx, y, dz]) => add(part(new THREE.SphereGeometry(0.28, 10, 8), 0x4fae5c), cx + dx, y, cz + dz)); break;
         case 'rug': { const m = new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.2, 0.02, p.h - 0.2), toon(p.color)); add(m, cx, 0.012, cz); const inner = new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.6, 0.025, p.h - 0.6), toon(0xfff6e6)); add(inner, cx, 0.014, cz); break; }
@@ -342,7 +346,7 @@
           { const shirt = canvasTex(64, 64, (x) => { x.fillStyle = '#fff6e6'; x.beginPath(); x.moveTo(20, 8); x.lineTo(4, 22); x.lineTo(12, 30); x.lineTo(18, 26); x.lineTo(18, 58); x.lineTo(46, 58); x.lineTo(46, 26); x.lineTo(52, 30); x.lineTo(60, 22); x.lineTo(44, 8); x.lineTo(38, 12); x.lineTo(26, 12); x.closePath(); x.fill(); });
             [-0.5, 0.5].forEach(dx => add(new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: shirt, transparent: true })), cx + dx * p.w * 0.5, 1.5, cz + 0.42)); }
           if (p.label) { const s = signText(p.label, '#c98a4b', 1.7); s.position.set(cx, 2.4, cz + 0.42); group.add(s); } break;
-        case 'desk': add(part(new THREE.BoxGeometry(p.w, 0.08, 0.8), 0xc98a4b), cx, 0.75, cz); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(part(new THREE.BoxGeometry(0.07, 0.75, 0.07), 0x8a5a2b, { outline: false }), cx + a * (p.w / 2 - 0.1), 0.37, cz + b * 0.32));
+        case 'desk': add(part(new THREE.BoxGeometry(p.w, 0.08, 0.8), 0xc98a4b), cx, 0.75, cz); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(part(new THREE.BoxGeometry(0.07, 0.75, 0.07), 0x8a5a2b), cx + a * (p.w / 2 - 0.1), 0.37, cz + b * 0.32));
           add(part(new THREE.BoxGeometry(0.35, 0.05, 0.25), 0xe8727a), cx - 0.3, 0.82, cz); add(part(new THREE.BoxGeometry(0.3, 0.2, 0.2), 0x4aa3df), cx + 0.35, 0.89, cz - 0.1); break;
         case 'chair': add(part(new THREE.BoxGeometry(0.45, 0.06, 0.45), 0xc98a4b), cx, 0.45, cz - 0.1); add(part(new THREE.BoxGeometry(0.45, 0.45, 0.06), 0xc98a4b), cx, 0.7, cz + 0.12); break;
         case 'lamp': add(part(new THREE.CylinderGeometry(0.05, 0.12, 1.4, 8), 0x9aa4b0), cx, 0.7, cz); add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.35, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3a8, side: THREE.DoubleSide })), cx, 1.5, cz); break;
@@ -361,7 +365,7 @@
         case 'mannequin': add(part(new THREE.CylinderGeometry(0.2, 0.25, 0.08, 12), 0x9aa4b0), cx, 0.04, cz); add(part(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 6), 0x9aa4b0), cx, 0.35, cz);
           add(part(new THREE.CapsuleGeometry(0.2, 0.35, 4, 10), p.color), cx, 0.95, cz); add(part(new THREE.SphereGeometry(0.17, 12, 8), 0xf6efe0), cx, 1.5, cz); add(part(new THREE.SphereGeometry(0.19, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0x2b2b3a), cx, 1.56, cz); break;
         case 'clothrack': { add(part(new THREE.CylinderGeometry(0.03, 0.03, p.w, 6), 0x9aa4b0), cx, 1.5, cz).rotation.z = Math.PI / 2; [-1, 1].forEach(s => add(part(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), 0x9aa4b0), cx + s * p.w / 2, 0.75, cz));
-          const cols = [0xff8a5c, 0x5cc97a, 0x4aa3df, 0xf2b84b, 0xe8727a, 0x8a6bd0, 0xffffff, 0x2b2b3a]; for (let i = 0; i < p.w * 3; i++) add(part(new THREE.BoxGeometry(0.08, 0.6, 0.45), cols[i % cols.length], { outline: false }), p.c + 0.2 + i * 0.33, 1.15, cz);
+          const cols = [0xff8a5c, 0x5cc97a, 0x4aa3df, 0xf2b84b, 0xe8727a, 0x8a6bd0, 0xffffff, 0x2b2b3a]; for (let i = 0; i < p.w * 3; i++) add(part(new THREE.BoxGeometry(0.08, 0.6, 0.45), cols[i % cols.length]), p.c + 0.2 + i * 0.33, 1.15, cz);
           const s = signText('ウェア', '#ff8a5c', 1.4); s.position.set(cx, 2.1, cz); group.add(s); break; }
         case 'bikestand': { const b = buildBike(); b.position.set(cx, 0, cz); b.rotation.y = 0.6; group.add(b); const s = signText('バイク 500', '#f2b84b', 1.6); s.position.set(cx, 1.4, cz + 0.3); group.add(s); break; }
       }
@@ -435,12 +439,12 @@
         const n = k === 'crag' ? 2 : 1;
         for (let i = 0; i < n; i++) { const s = (k === 'crag' ? 0.7 : 0.45) + hash(c, r, 72 + i) * 0.4, b = part(new THREE.DodecahedronGeometry(s, 0), k === 'crag' ? 0x585c68 : 0x8d949a);
           b.position.set((i - 0.5) * 0.4 * (n - 1), s * 0.55, (hash(c, r, 74) - 0.5) * 0.3); b.scale.set(1, k === 'crag' ? 1.3 : 0.75, 1); b.rotation.set(h, h * 3, 0); g.add(b);
-          if (k === 'snowrock') { const sn = part(new THREE.SphereGeometry(s * 0.85, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), 0xf4f8ff, { outline: false }); sn.position.copy(b.position); sn.position.y += s * 0.18; sn.scale.set(1, 0.55, 1); g.add(sn); }
-          if (k === 'boulder' && i === 0) { const moss = part(new THREE.SphereGeometry(s * 0.8, 10, 6, 0, Math.PI * 2, 0, Math.PI / 3), 0x6a9a4a, { outline: false }); moss.position.copy(b.position); moss.position.y += s * 0.2; moss.scale.set(1, 0.5, 1); g.add(moss); } }
+          if (k === 'snowrock') { const sn = part(new THREE.SphereGeometry(s * 0.85, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), 0xf4f8ff); sn.position.copy(b.position); sn.position.y += s * 0.18; sn.scale.set(1, 0.55, 1); g.add(sn); }
+          if (k === 'boulder' && i === 0) { const moss = part(new THREE.SphereGeometry(s * 0.8, 10, 6, 0, Math.PI * 2, 0, Math.PI / 3), 0x6a9a4a); moss.position.copy(b.position); moss.position.y += s * 0.2; moss.scale.set(1, 0.5, 1); g.add(moss); } }
       } else if (k === 'containers') {
-        const cols = [0xd8503a, 0x2f7fd0, 0x3aa86a, 0xf2a83a, 0x8a5ad0], n = 1 + Math.floor(h * 2.5);
-        for (let i = 0; i < n; i++) { const b = part(new THREE.BoxGeometry(0.95, 0.8, 1.9), cols[Math.floor(hash(c, r, 80 + i) * cols.length)], { ol: 1.03 }); b.position.set(0, 0.4 + i * 0.82, 0); g.add(b);
-          const rib = part(new THREE.BoxGeometry(0.97, 0.06, 1.92), 0xffffff, { outline: false }); rib.position.set(0, 0.62 + i * 0.82, 0); rib.scale.set(1, 1, 1); rib.children[0].material.opacity = 0.3; rib.children[0].material.transparent = true; g.add(rib); }
+        const cols = [0xbd5848, 0x4479af, 0x479067, 0xd39c4a, 0x8561ba], n = 1 + Math.floor(h * 2.5);
+        for (let i = 0; i < n; i++) { const b = part(new THREE.BoxGeometry(0.95, 0.8, 1.9), cols[Math.floor(hash(c, r, 80 + i) * cols.length)]); b.position.set(0, 0.4 + i * 0.82, 0); g.add(b);
+          const rib = part(new THREE.BoxGeometry(0.97, 0.06, 1.92), 0xffffff); rib.position.set(0, 0.62 + i * 0.82, 0); rib.scale.set(1, 1, 1); rib.children[0].material.opacity = 0.3; rib.children[0].material.transparent = true; g.add(rib); }
       }
       put(g, c, r, h * 6.28);
     });
@@ -469,16 +473,16 @@
     if (ferns.length) { const g = new THREE.PlaneGeometry(0.35, 1.1); g.translate(0, 0.55, 0); g.rotateX(-0.9);
       inst(g, 0x2f8a3a, ferns.flatMap(p => [0, 1, 2, 3, 4].map(j => [p[0], p[1], j])), (d, [c, r, j]) => { d.position.set(c + 0.5, 0, r + 0.5); d.rotation.set(0, j * 1.26 + hash(c, r, 3), 0); d.scale.setScalar(0.8 + hash(c, r, j) * 0.6); }); }
     if (shells.length) inst(new THREE.SphereGeometry(0.06, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xffd8c8, shells, (d, [c, r]) => { d.position.set(c + hash(c, r, 1), 0.01, r + hash(c, r, 2)); d.scale.set(1, 0.5, 1.3); });
-    pars.forEach(([c, r], i) => { const g = new THREE.Group(), cols = [0xe8503a, 0x2f9ae0, 0xffc83a, 0x3ac08a];
-      const pole = part(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 6), 0xffffff, { outline: false }); pole.position.y = 0.95; pole.rotation.z = 0.12; g.add(pole);
+    pars.forEach(([c, r], i) => { const g = new THREE.Group(), cols = [0xcb5949, 0x3f8ec2, 0xdfb64a, 0x4aa37f];
+      const pole = part(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 6), 0xffffff); pole.position.y = 0.95; pole.rotation.z = 0.12; g.add(pole);
       const top = part(new THREE.ConeGeometry(1.0, 0.4, 8, 1, true), cols[i % cols.length], { mat: { side: THREE.DoubleSide } }); top.position.set(0.12, 1.85, 0); g.add(top);
-      const towel = part(new THREE.BoxGeometry(0.6, 0.02, 1.2), cols[(i + 1) % cols.length], { outline: false }); towel.position.set(0.7, 0.02, 0.2); g.add(towel);
+      const towel = part(new THREE.BoxGeometry(0.6, 0.02, 1.2), cols[(i + 1) % cols.length]); towel.position.set(0.7, 0.02, 0.2); g.add(towel);
       put(g, c, r, hash(c, r, 5) * 6.28); });
     // 港: 岸壁にビット（係船柱）と街灯、つないだ遊漁船
     if (atm.harborProps) { let n = 0; const moored = [];
       for (let r = 2; r < H - 2; r++) for (let c = 2; c < W - 2; c++) { const ch = G[r][c]; if (!'cd'.includes(ch) || !nearW(c, r) || !far(c, r, 2)) continue; const h = hash(c, r, 111);
-        if (h < 0.12 && n < 60) { n++; const g = new THREE.Group(); const b = part(new THREE.CylinderGeometry(0.12, 0.14, 0.35, 8), 0x3a3a52); b.position.y = 0.18; g.add(b); const t = part(new THREE.SphereGeometry(0.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0x3a3a52, { outline: false }); t.position.y = 0.35; g.add(t); put(g, c, r); }
-        else if (h > 0.96) { const g = new THREE.Group(); const p = part(new THREE.CylinderGeometry(0.05, 0.07, 2.6, 6), 0x2b3a4a); p.position.y = 1.3; g.add(p); const arm = part(new THREE.BoxGeometry(0.5, 0.05, 0.05), 0x2b3a4a, { outline: false }); arm.position.set(0.22, 2.55, 0); g.add(arm);
+        if (h < 0.12 && n < 60) { n++; const g = new THREE.Group(); const b = part(new THREE.CylinderGeometry(0.12, 0.14, 0.35, 8), 0x3a3a52); b.position.y = 0.18; g.add(b); const t = part(new THREE.SphereGeometry(0.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0x3a3a52); t.position.y = 0.35; g.add(t); put(g, c, r); }
+        else if (h > 0.96) { const g = new THREE.Group(); const p = part(new THREE.CylinderGeometry(0.05, 0.07, 2.6, 6), 0x2b3a4a); p.position.y = 1.3; g.add(p); const arm = part(new THREE.BoxGeometry(0.5, 0.05, 0.05), 0x2b3a4a); arm.position.set(0.22, 2.55, 0); g.add(arm);
           const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff0b0 })); bulb.position.set(0.45, 2.48, 0); g.add(bulb); (group.userData.lamps = group.userData.lamps || []).push(bulb.material); put(g, c, r); }
         if (moored.length < 4 && h > 0.5) {   // 全長約8m・幅2.4m。船が入る広さの水面がある岸だけ
           const dir = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => [1, 2, 3].every(out => [-4, -2, 0, 2, 4].every(a => isW(area.tileAt(c + dx * out + dy * a, r + dy * out + dx * a)))));
@@ -541,7 +545,7 @@
       let base = 'adqc'.includes(ch) ? th(area, ch) : th(area, 'grass')[0];
       const y = ch === 'd' ? 0.06 : ch === 'q' ? 0.04 + hash(c, r, 9) * 0.1 : 0;
       quad(lp, lc, c, y, r, ch === 'q' ? tint(base, c, r) : base, !'adqc'.includes(ch));
-      if (ch === '#') { if (atm.treeProp && hash(c, r, 61) < atm.treeProp.rate) swaps.push([c, r]); else trees.push([c, r]); }
+      if (ch === '#') { if (atm.treeProp && hash(c, r, 61) < atm.treeProp.rate) { if (atm.treeProp.kind) swaps.push([c, r]); } else trees.push([c, r]); }   // kind が null なら、その木は何も置かずに空き地にする
       if (ch === 'd' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isW(area.tileAt(c + dx, r + dy)))) {
         if (ch === 'd') { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => area.tileAt(c + dx, r + dy)).find(isW); quad(wp, wc, c, WATER_Y, r, th(area, nb || 'w')); }
         [[1, 0, c + 1, r, c + 1, r + 1], [-1, 0, c, r + 1, c, r], [0, 1, c + 1, r + 1, c, r + 1], [0, -1, c, r, c + 1, r]].forEach(([dx, dy, x0, z0, x1, z1]) => {
@@ -550,7 +554,7 @@
       }
     }
     const mk = (P, C, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
-    group.add(mk(lp, lc, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })));
+    { const land = mk(lp, lc, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); land.receiveShadow = true; group.add(land); group.userData.land = land; }
     const water = mk(wp, wc, waterMaterial()); addShore(area, water.geometry); water.material.uniforms = Object.assign(water.material.uniforms, waterU, { murk: { value: atm.murk || 0 } }); water.renderOrder = 1; group.add(water);
     // 水面の波模様（白い筋がゆっくり流れてきらきら見える）。UVはワールド座標
     { const g = water.geometry, p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) * 0.25; uv[i * 2 + 1] = p.getZ(i) * 0.25; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -574,7 +578,7 @@
       // 画面外の判定に使う球を、並べた木ぜんぶを包む大きさにする
       const center = new V3((list[0][0] >> 5) * 32 + 16, 11, (list[0][1] >> 5) * 32 + 16);
       geo.boundingSphere = new THREE.Sphere(center, 34);
-      group.userData.trees.push({ im, center, tree }); group.add(im); });
+      im.castShadow = true; group.userData.trees.push({ im, center, tree }); group.add(im); });
 
     if (swaps.length || atm.lighthouse || atm.reeds || atm.ferns || atm.shells || atm.parasols || atm.harborProps) buildProps(group, area, atm, swaps);
     // ホテル・掲示板（町）
@@ -598,7 +602,7 @@
     // ワープポイント（光る水晶）
     const wps = area.waypoints.map(w => {
       const g = new THREE.Group(); g.position.set(w.c + 0.5, 0, w.r + 0.5);
-      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshToonMaterial({ color: 0x31e0ff, emissive: 0x1a90b0, gradientMap: toonGrad })); crystal.scale.y = 1.5; crystal.position.y = 1.1; g.add(crystal);
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshStandardMaterial({ color: 0x31e0ff, emissive: 0x1a90b0, roughness: 0.4 })); crystal.scale.y = 1.5; crystal.position.y = 1.1; g.add(crystal);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.6, 24), new THREE.MeshBasicMaterial({ color: 0x31e0ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; g.add(ring);
       group.add(g); return { id: w.id, crystal, ring, on: true };
     });
@@ -640,10 +644,10 @@
       const th = part(new THREE.CapsuleGeometry(0.075, 0.24, 4, 10), bot.color); th.position.y = -0.18; l.add(th);
       const knee = new THREE.Group(); knee.position.y = -0.38; l.add(knee);
       const sh = part(new THREE.CapsuleGeometry(0.06, 0.24, 4, 10), longBottom ? bot.color : skin); sh.position.y = -0.17; knee.add(sh);
-      if (bot.style === 'cargo') { const pk = part(new THREE.BoxGeometry(0.06, 0.1, 0.1), bot.color2, { outline: false }); pk.position.set(x > 0 ? 0.07 : -0.07, -0.2, 0); l.add(pk); }
+      if (bot.style === 'cargo') { const pk = part(new THREE.BoxGeometry(0.06, 0.1, 0.1), bot.color2); pk.position.set(x > 0 ? 0.07 : -0.07, -0.2, 0); l.add(pk); }
       const boot = shoes.style === 'sandals' ? part(new THREE.BoxGeometry(0.11, 0.03, 0.22), shoes.color) : part(new THREE.CapsuleGeometry(0.065, shoes.style === 'boots' ? 0.12 : 0.04, 4, 8), shoes.color);
-      if (shoes.style === 'sandals') { boot.position.set(0, -0.38, 0.03); const st = part(new THREE.BoxGeometry(0.1, 0.03, 0.03), shoes.color2, { outline: false }); st.position.set(0, -0.34, 0.06); knee.add(st); }
-      else if (shoes.style === 'boots') boot.position.set(0, -0.33, 0.01); else { boot.rotation.x = Math.PI / 2; boot.scale.set(1, 1.3, 0.8); boot.position.set(0, -0.37, 0.04); const sole = part(new THREE.BoxGeometry(0.12, 0.03, 0.22), shoes.color2, { outline: false }); sole.position.set(0, -0.41, 0.04); knee.add(sole); }
+      if (shoes.style === 'sandals') { boot.position.set(0, -0.38, 0.03); const st = part(new THREE.BoxGeometry(0.1, 0.03, 0.03), shoes.color2); st.position.set(0, -0.34, 0.06); knee.add(st); }
+      else if (shoes.style === 'boots') boot.position.set(0, -0.33, 0.01); else { boot.rotation.x = Math.PI / 2; boot.scale.set(1, 1.3, 0.8); boot.position.set(0, -0.37, 0.04); const sole = part(new THREE.BoxGeometry(0.12, 0.03, 0.22), shoes.color2); sole.position.set(0, -0.41, 0.04); knee.add(sole); }
       knee.add(boot); l.userData.knee = knee; return l;
     };
     P.legL = mkLeg(-0.09); P.legR = mkLeg(0.09);
@@ -653,27 +657,27 @@
     const torso = part(new THREE.CylinderGeometry(0.15, 0.135, 0.38, 14), top.color, top.tex ? { mat: { map: clothTex(top) } } : {}); torso.position.y = 0.28; body.add(torso); P.torso = torso;
     const chest = part(new THREE.SphereGeometry(0.155, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), top.color, top.tex ? { mat: { map: clothTex(top) } } : {}); chest.position.y = 0.46; chest.scale.y = 0.6; body.add(chest);
     if (top.style === 'vest' || top.style === 'jacket') {   // 前の開いたベスト／ジャケット（ポケットつき）
-      [-1, 1].forEach(s => { const v = part(new THREE.BoxGeometry(0.12, 0.36, 0.05), top.color2, { ol: 1.04 }); v.position.set(s * 0.085, 0.29, 0.13); v.rotation.y = s * 0.25; body.add(v);
-        const pk = part(new THREE.BoxGeometry(0.07, 0.06, 0.02), top.color2, { outline: false }); pk.position.set(s * 0.09, 0.22, 0.16); body.add(pk); });
-      const back = part(new THREE.BoxGeometry(0.3, 0.36, 0.05), top.color2, { ol: 1.04 }); back.position.set(0, 0.29, -0.13); body.add(back);
+      [-1, 1].forEach(s => { const v = part(new THREE.BoxGeometry(0.12, 0.36, 0.05), top.color2); v.position.set(s * 0.085, 0.29, 0.13); v.rotation.y = s * 0.25; body.add(v);
+        const pk = part(new THREE.BoxGeometry(0.07, 0.06, 0.02), top.color2); pk.position.set(s * 0.09, 0.22, 0.16); body.add(pk); });
+      const back = part(new THREE.BoxGeometry(0.3, 0.36, 0.05), top.color2); back.position.set(0, 0.29, -0.13); body.add(back);
     }
     if (top.style === 'hoodie') { const hood = part(new THREE.TorusGeometry(0.11, 0.05, 6, 12), top.color2); hood.rotation.x = Math.PI / 2.4; hood.position.set(0, 0.5, -0.06); body.add(hood);
-      const pk = part(new THREE.BoxGeometry(0.18, 0.08, 0.03), top.color2, { outline: false }); pk.position.set(0, 0.18, 0.14); body.add(pk); }
-    const collar = part(new THREE.TorusGeometry(0.075, 0.025, 6, 14), top.collar || top.color2 || 0xffffff, { outline: false }); collar.rotation.x = Math.PI / 2; collar.position.y = 0.5; body.add(collar);
-    const belt = part(new THREE.CylinderGeometry(0.145, 0.145, 0.04, 14), 0x5a3b22, { outline: false }); belt.position.y = 0.1; body.add(belt);
+      const pk = part(new THREE.BoxGeometry(0.18, 0.08, 0.03), top.color2); pk.position.set(0, 0.18, 0.14); body.add(pk); }
+    const collar = part(new THREE.TorusGeometry(0.075, 0.025, 6, 14), top.collar || top.color2 || 0xffffff); collar.rotation.x = Math.PI / 2; collar.position.y = 0.5; body.add(collar);
+    const belt = part(new THREE.CylinderGeometry(0.145, 0.145, 0.04, 14), 0x5a3b22); belt.position.y = 0.1; body.add(belt);
     const pack = part(new THREE.BoxGeometry(0.26, 0.24, 0.14), 0x4aa3df); pack.position.set(0, 0.3, -0.2); body.add(pack);   // クーラーボックス
-    const strap = part(new THREE.BoxGeometry(0.03, 0.42, 0.02), 0x3a3a52, { outline: false }); strap.position.set(0.06, 0.3, 0.15); strap.rotation.z = 0.45; body.add(strap);
+    const strap = part(new THREE.BoxGeometry(0.03, 0.42, 0.02), 0x3a3a52); strap.position.set(0.06, 0.3, 0.15); strap.rotation.z = 0.45; body.add(strap);
     // --- 首・頭 ---
-    const neck = part(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 10), skin, { outline: false }); neck.position.y = 0.55; body.add(neck);
+    const neck = part(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 10), skin); neck.position.y = 0.55; body.add(neck);
     const head = new THREE.Group(); head.position.y = 0.74; head.scale.setScalar(1.2); body.add(head); P.head = head;
     const skinMat = { emissive: 0x5a3a28 }, face = part(new THREE.SphereGeometry(0.155, 20, 16), skin, { mat: skinMat }); face.scale.set(0.95, 1.05, 1); head.add(face);
-    const chin = part(new THREE.SphereGeometry(0.1, 12, 10), skin, { outline: false, mat: skinMat }); chin.position.set(0, -0.08, 0.04); chin.scale.set(1.05, 0.9, 1); head.add(chin);
+    const chin = part(new THREE.SphereGeometry(0.1, 12, 10), skin, { mat: skinMat }); chin.position.set(0, -0.08, 0.04); chin.scale.set(1.05, 0.9, 1); head.add(chin);
     const decal = new THREE.Mesh(new THREE.SphereGeometry(0.1585, 24, 16, Math.PI / 2 - 0.66, 1.32, Math.PI * 0.4, Math.PI * 0.3), new THREE.MeshBasicMaterial({ map: faceTexture(top.eye || '#3fa7c9'), transparent: true }));
     decal.scale.set(0.95, 1.05, 1); head.add(decal);
     // 髪（ベース＋前髪の束＋横髪＋後ろ髪）
     const hb = part(new THREE.SphereGeometry(0.168, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairC); hb.position.y = 0.012; hb.scale.set(1, 1.05, 1.04); head.add(hb);
     const back = part(new THREE.SphereGeometry(0.165, 16, 12), hairC); back.position.set(0, -0.02, -0.035); back.scale.set(1.02, 1.02, 0.95); head.add(back);
-    const strand = (x, y, z, rx, rz, len, wid) => { const g = new THREE.ConeGeometry(wid, len, 5); g.translate(0, -len / 2, 0); const m = part(g, hairC, { ol: 1.06 }); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.scale.z = 0.55; head.add(m); };
+    const strand = (x, y, z, rx, rz, len, wid) => { const g = new THREE.ConeGeometry(wid, len, 5); g.translate(0, -len / 2, 0); const m = part(g, hairC); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.scale.z = 0.55; head.add(m); };
     [[-0.1, 0.45, 0.075], [-0.05, 0.2, 0.09], [0.0, -0.05, 0.095], [0.055, -0.25, 0.085], [0.1, -0.45, 0.07]].forEach(([x, rz, len]) => strand(x, 0.1, 0.135, -0.75, rz, len, 0.042));   // 前髪（目にかからない長さ）
     [-1, 1].forEach(s => strand(s * 0.15, 0.06, 0.02, 0, s * 0.12, 0.19, 0.038));   // 横髪
     [[-0.08, 0.25], [0, 0], [0.08, -0.25]].forEach(([x, rz]) => strand(x, 0.02, -0.14, 0.5, rz, 0.15, 0.05));   // 後ろ髪
@@ -685,9 +689,9 @@
       const lg = new THREE.Mesh(new THREE.CircleGeometry(0.035, 12), new THREE.MeshBasicMaterial({ color: hat.color2 || 0xffffff })); lg.position.set(0, 0.13, 0.15); lg.rotation.x = -0.6; head.add(lg); }
     else if (hat.style === 'bucket') { const c = part(new THREE.CylinderGeometry(0.15, 0.175, 0.12, 16), hat.color); c.position.y = 0.13; head.add(c); const br = part(new THREE.CylinderGeometry(0.175, 0.25, 0.05, 18, 1, true), hat.color); br.position.y = 0.06; head.add(br); }
     else if (hat.style === 'straw') { const c = part(new THREE.CylinderGeometry(0.13, 0.16, 0.1, 16), hat.color); c.position.y = 0.14; head.add(c); const br = part(new THREE.CylinderGeometry(0.33, 0.33, 0.015, 22), hat.color); br.position.y = 0.09; head.add(br);
-      const rib = part(new THREE.CylinderGeometry(0.162, 0.162, 0.035, 16), hat.color2, { outline: false }); rib.position.y = 0.11; head.add(rib); }
+      const rib = part(new THREE.CylinderGeometry(0.162, 0.162, 0.035, 16), hat.color2); rib.position.y = 0.11; head.add(rib); }
     else if (hat.style === 'beanie') { const c = part(new THREE.SphereGeometry(0.178, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), hat.color); c.position.y = 0.03; c.scale.y = 1.15; head.add(c);
-      const f = part(new THREE.CylinderGeometry(0.178, 0.178, 0.06, 16), hat.color2, { outline: false }); f.position.y = 0.04; head.add(f); const pom = part(new THREE.SphereGeometry(0.05, 8, 6), hat.color2); pom.position.y = 0.24; head.add(pom); }
+      const f = part(new THREE.CylinderGeometry(0.178, 0.178, 0.06, 16), hat.color2); f.position.y = 0.04; head.add(f); const pom = part(new THREE.SphereGeometry(0.05, 8, 6), hat.color2); pom.position.y = 0.24; head.add(pom); }
     // --- 腕（上腕＋前腕＋手）---
     const longSleeve = top.sleeve === 'long';
     const mkArm = x => { const a = new THREE.Group(); a.position.set(x, 0.44, 0); body.add(a);
@@ -698,23 +702,23 @@
     // --- 竿とリール（右手）---
     const rod = new THREE.Group(); rod.position.set(0.12, 0.18, 0.32); body.add(rod); P.rod = rod;   // 左手（+x 側。モデルは +z を向くので armR が左腕）で持つ
     const grip = part(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8), 0x2b2b3a); grip.rotation.x = Math.PI / 2; grip.position.z = 0.02; rod.add(grip);
-    const cork = part(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 8), 0xc9a06a, { outline: false }); cork.rotation.x = Math.PI / 2; cork.position.z = -0.08; rod.add(cork);
+    const cork = part(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 8), 0xc9a06a); cork.rotation.x = Math.PI / 2; cork.position.z = -0.08; rod.add(cork);
     const reel = new THREE.Group(); reel.position.set(0, -0.065, 0.1); rod.add(reel);
     const rb = part(new THREE.CylinderGeometry(0.055, 0.055, 0.085, 16), reelD.color); rb.rotation.z = Math.PI / 2; reel.add(rb);
-    const spool = part(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 16), 0xe8727a, { outline: false }); spool.rotation.x = Math.PI / 2; spool.position.z = 0.06; reel.add(spool);
+    const spool = part(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 16), 0xe8727a); spool.rotation.x = Math.PI / 2; spool.position.z = 0.06; reel.add(spool);
     const spin = new THREE.Group(); spin.position.set(-0.07, 0, 0); reel.add(spin); P.spin = spin;   // ハンドルは右手側
-    const arm = part(new THREE.BoxGeometry(0.018, 0.018, 0.13), 0x9aa4b0, { outline: false }); arm.position.z = 0.065; spin.add(arm);
-    const knob = part(new THREE.SphereGeometry(0.026, 8, 6), 0xff5a5a, { outline: false }); knob.position.set(-0.02, 0, 0.13); spin.add(knob); P.knob = knob;
+    const arm = part(new THREE.BoxGeometry(0.018, 0.018, 0.13), 0x9aa4b0); arm.position.z = 0.065; spin.add(arm);
+    const knob = part(new THREE.SphereGeometry(0.026, 8, 6), 0xff5a5a); knob.position.set(-0.02, 0, 0.13); spin.add(knob); P.knob = knob;
     const N = 7, len = 0.3; P.segs = []; let parent = rod, z = 0.2;
     for (let i = 0; i < N; i++) {
       const s = new THREE.Group(); s.position.z = z; parent.add(s);
-      const r0 = lerp(0.02, 0.007, i / N), r1 = lerp(0.02, 0.007, (i + 1) / N), m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 6), toon(i % 2 ? new THREE.Color(rodD.color).multiplyScalar(0.8).getHex() : rodD.color, rodD.rarity === 'legendary' || rodD.rarity === 'epic' ? { emissive: new THREE.Color(rodD.color).multiplyScalar(0.25) } : {})); m.rotation.x = Math.PI / 2; m.position.z = len / 2; s.add(m);
+      const r0 = lerp(0.02, 0.007, i / N) * SEE.rod, r1 = lerp(0.02, 0.007, (i + 1) / N) * SEE.rod, m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 6), toon(i % 2 ? new THREE.Color(rodD.color).multiplyScalar(0.8).getHex() : rodD.color, { emissive: new THREE.Color(rodD.color).multiplyScalar(rodD.rarity === 'legendary' || rodD.rarity === 'epic' ? 0.25 + SEE.rodGlow * 0.5 : SEE.rodGlow) })); m.rotation.x = Math.PI / 2; m.position.z = len / 2; s.add(m);
       if (i % 2 === 1) { const gd = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 4, 8), toon(rodD.rarity === 'legendary' || rodD.rarity === 'epic' ? 0xffd23a : 0xd8dde6)); gd.position.set(0, -0.02, len / 2); s.add(gd); }
       P.segs.push(s); parent = s; z = len;
     }
     P.tip = new THREE.Object3D(); P.tip.position.z = len; parent.add(P.tip);
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; root3.add(shadow); P.shadow = shadow;
-    P.body = body; P.root = root3; P.hip = HIP; return root3;
+    root3.traverse(m => { if (m.isMesh) m.castShadow = true; }); P.body = body; P.root = root3; P.hip = HIP; return root3;
   }
   // 服の柄（アロハ・ボーダー）
   const _clothTex = {};
@@ -753,6 +757,7 @@
   // 模様のテクスチャを側面に貼る。ひれ・尾はイラストを薄い板にして胴体に差し込む。尾に近いほど大きくくねって泳ぐ
   const fishU = { time: { value: 0 } }, fishArt = {}, Art = window.GameFishArt;
   // 魚影の濃さ（釣り中／泳いでいる魚）・大物とみなす大きさ（種の最小〜最大の割合）・背びれの色・寄ってくる距離
+  const OPENSEA = { fog: [16, 56] };   // 大型ボートで沖に出たとき。岸の木は描かず、この霧で隠す
   const SHADOW = { alpha: 0.9, shoalAlpha: 0.65, bigFrac: 0.7, fin: 0x1b2433, nearDist: 1.5 };
   function swimShader(mat, amp, speed) {
     mat.onBeforeCompile = sh => {
@@ -818,11 +823,11 @@
     loadFishArt(fish, e => {
       const sp = Art.spec(fish), thick = Art.THICK[sp.shape] || 0.5;
       // ひれ・尾（イラストの板。胴体の中に隠れた部分は見えない）
-      const card = new THREE.Mesh(new THREE.PlaneGeometry(1, Art.ASPECT, 24, 1), swimShader(new THREE.MeshToonMaterial({ map: e.tex, gradientMap: toonGrad, transparent: false, alphaTest: 0.5, side: THREE.DoubleSide }), amp, spd));
+      const card = new THREE.Mesh(new THREE.PlaneGeometry(1, Art.ASPECT, 24, 1), swimShader(new THREE.MeshStandardMaterial({ map: e.tex, roughness: 0.8, transparent: false, alphaTest: 0.5, side: THREE.DoubleSide }), amp, spd));
       g.add(card);
       const geo = fishBodyGeo(e.prof, thick);
       if (geo) {
-        const bodyM = swimShader(new THREE.MeshToonMaterial({ map: e.tex, gradientMap: toonGrad, emissive: 0x222222 }), amp, spd);
+        const bodyM = swimShader(new THREE.MeshStandardMaterial({ map: e.tex, roughness: 0.8, emissive: 0x222222 }), amp, spd);
         g.add(new THREE.Mesh(geo, bodyM));
         g.add(new THREE.Mesh(inflate(geo, 0.012), swimShader(new THREE.MeshBasicMaterial({ color: 0x1b1b2b, side: THREE.BackSide }), amp, spd)));
         // ぷっくりした目（光る白目と黒目）: イラストの目の位置に合わせる
@@ -852,12 +857,18 @@
     return g;
   }
   function buildFx() {
-    const lure = new THREE.Group(); lure.add(part(new THREE.SphereGeometry(0.07, 8, 6), 0xff5a5a, { ol: 1.15 }));
-    const tail = part(new THREE.ConeGeometry(0.05, 0.14, 6), 0xdfe6ee, { outline: false }); tail.rotation.x = Math.PI / 2; tail.position.z = -0.1; lure.add(tail); fx.lure = lure;
+    const lure = new THREE.Group(); lure.add(part(new THREE.SphereGeometry(0.07, 8, 6), 0xff5a5a));
+    const tail = part(new THREE.ConeGeometry(0.05, 0.14, 6), 0xdfe6ee); tail.rotation.x = Math.PI / 2; tail.position.z = -0.1; lure.add(tail); fx.lure = lure;
+    const fl = new THREE.Group(), flB = part(new THREE.SphereGeometry(0.08, 8, 6), 0xffffff), flC = part(new THREE.SphereGeometry(0.083, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2.4), 0xe5392e), flS = part(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 5), 0xe5392e);
+    flB.scale.y = 1.3; flC.scale.y = 1.3; flC.position.y = 0.02; flS.position.y = 0.2; [flB, flC, flS].forEach(o => fl.add(o)); fl.scale.setScalar(SEE.float); fx.float = fl;
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(16 * 3), 3));
-    fx.line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffffff })); fx.line.frustumCulled = false; fx.lineN = 16;
+    fx.line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffffff })); fx.line.frustumCulled = false; fx.lineN = 16; fx.line.visible = false;
+    { const n = fx.lineN, ix = []; for (let i = 0; i < n - 1; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);   // ラインのリボン（細い線だと遠くで見えない）
+      const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 2 * 3), 3)); rg.setIndex(ix);
+      fx.ribbon = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); fx.ribbon.frustumCulled = false; }
     const ringG = new THREE.RingGeometry(0.2, 0.28, 24); ringG.rotateX(-Math.PI / 2);
     fx.splash = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+    { const wg = new THREE.PlaneGeometry(1, 1); wg.rotateX(-Math.PI / 2); fx.wake = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); fx.wake.renderOrder = 5; }
     fx.aim = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
     // 魚影: 魚種ごとのシルエット（頭が -X）。大物は背びれが水面から出る
     const sg = new THREE.PlaneGeometry(1, Art.ASPECT); sg.rotateX(-Math.PI / 2);
@@ -865,10 +876,10 @@
     const finM = new THREE.MeshBasicMaterial({ color: SHADOW.fin, side: THREE.DoubleSide });
     const shadowMesh = alpha => { const m = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ transparent: true, opacity: alpha, depthWrite: false })); m.renderOrder = 2; m.userData.fin = new THREE.Mesh(finG, finM); m.add(m.userData.fin); return m; };
     fx.fish = shadowMesh(SHADOW.alpha);
-    [fx.lure, fx.line, fx.splash, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
+    [fx.lure, fx.float, fx.line, fx.ribbon, fx.splash, fx.wake, fx.aim, fx.fish].forEach(o => { o.visible = false; scene.add(o); });
     // 水中を泳ぐ魚影（なんとなく見える程度に薄く）
     fx.shoal = [];
-    for (let i = 0; i < 14; i++) { const m = shadowMesh(SHADOW.shoalAlpha); m.visible = false; Object.assign(m.userData, { a: Math.random() * 6.28, d: 2 + Math.random() * 11, sp: 0.2 + Math.random() * 0.5, ph: Math.random() * 6 }); scene.add(m); fx.shoal.push(m); }
+    for (let i = 0; i < root.GameCore.SHOAL.count; i++) { const m = shadowMesh(SHADOW.shoalAlpha); m.visible = false; scene.add(m); fx.shoal.push(m); }
   }
   // 影の形を魚種 fish・大きさ size にする（シルエットを読み込むまでは見せない）
   const shadowTex = {};
@@ -883,8 +894,8 @@
 
   // ===== 空・光（時刻と天気）=====
   const KEYS = [ // 時刻, 空色, 太陽色, 太陽の強さ, 環境光の強さ
-    [0, 0x0d1530, 0x7788ff, 0.25, 0.55], [5, 0x141c40, 0x8899ff, 0.3, 0.55], [6.5, 0xf2a98c, 0xffb27a, 0.7, 0.75], [8, 0x8fd3f4, 0xffffff, 1.0, 0.85],
-    [15.5, 0x8fd3f4, 0xffffff, 1.0, 0.85], [17.5, 0xf7a86a, 0xffa860, 0.85, 0.75], [19, 0x2a2f62, 0x9aa5ff, 0.35, 0.6], [21, 0x0d1530, 0x7788ff, 0.25, 0.55], [24, 0x0d1530, 0x7788ff, 0.25, 0.55]];
+    [0, 0x0d1530, 0x7788ff, 0.25, 0.55], [5, 0x141c40, 0x8899ff, 0.3, 0.55], [6.5, 0xf2a98c, 0xffb27a, 0.7, 0.75], [8, 0x9ccfe7, 0xffffff, 1.0, 0.85],
+    [15.5, 0x9ccfe7, 0xffffff, 1.0, 0.85], [17.5, 0xf7a86a, 0xffa860, 0.85, 0.75], [19, 0x2a2f62, 0x9aa5ff, 0.35, 0.6], [21, 0x0d1530, 0x7788ff, 0.25, 0.55], [24, 0x0d1530, 0x7788ff, 0.25, 0.55]];
   const cA = new THREE.Color(), cB = new THREE.Color(), tmpC = new THREE.Color();
   function sky(clock, weather) {
     let i = 0; while (i < KEYS.length - 2 && clock >= KEYS[i + 1][0]) i++;
@@ -893,7 +904,7 @@
     let sunI = lerp(a[3], b[3], t), amb = lerp(a[4], b[4], t);
     if (weather === 'cloudy') { skyC.lerp(new THREE.Color(0x9aa4ad), 0.55); sunI *= 0.7; }
     if (weather === 'rainy') { skyC.lerp(new THREE.Color(0x6a7684), 0.75); sunI *= 0.5; amb *= 0.9; }
-    return { skyC, sunC, sunI: sunI * 0.55, amb: amb * 0.52 };   // トゥーンは明るく出やすいので控えめに
+    return { skyC, sunC, sunI: sunI * LIGHT.sun, amb: amb * LIGHT.amb };
   }
 
   // ===== 初期化・更新 =====
@@ -901,10 +912,14 @@
     if (!THREE) return false;
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     renderer.setClearColor(0x8fd3f4);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = SUNSHADOW.exposure;   // sRGBEncoding は色が白っぽくなる（色の値を線形で持っていないため）。色の見直し（#41）のときに合わせて試す
+    renderer.shadowMap.enabled = !SUNSHADOW.off; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x8fd3f4, 22, 80);
     camera = new THREE.PerspectiveCamera(58, 1, 0.1, 200);
     hemi = new THREE.HemisphereLight(0xffffff, 0x88aa88, 0.85); scene.add(hemi);
-    sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(-8, 14, 6); scene.add(sun);
+    sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(-8, 14, 6); scene.add(sun, sun.target);
+    { const sc = sun.shadow, r = SUNSHADOW.range, px = matchMedia('(pointer: coarse)').matches ? SUNSHADOW.sizeCoarse : SUNSHADOW.size;
+      sun.castShadow = !SUNSHADOW.off; sc.mapSize.set(px, px); Object.assign(sc.camera, { left: -r, right: r, top: r, bottom: -r, near: SUNSHADOW.near, far: SUNSHADOW.far }); sc.camera.updateProjectionMatrix(); sc.bias = SUNSHADOW.bias; sc.normalBias = SUNSHADOW.normalBias; }
     // 空のドーム（上は濃い青、地平線は明るく）・太陽・ふわふわの雲
     skyU = { top: { value: new THREE.Color(0x4a9ee8) }, horizon: { value: new THREE.Color(0xbfe9ff) } };
     skyDome = new THREE.Mesh(new THREE.SphereGeometry(140, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
@@ -924,8 +939,20 @@
   R3.resize = function (w, h, dpr) { if (!R3.ready) return; renderer.setPixelRatio(dpr || 1); renderer.setSize(w, h, false); camera.aspect = w / h;
     // 縦長の画面では横の見える範囲が狭くなりすぎないよう、縦の視野角を広げる
     camera.fov = w / h >= 0.9 ? 58 : Math.min(76, 2 * Math.atan(Math.tan(29 * Math.PI / 180) * 0.9 / (w / h)) * 180 / Math.PI); camera.updateProjectionMatrix(); };
+  // 一人称のときは、ロッド以外のキャラのメッシュを隠す（元の見え方は userData._v に覚えておく）
+  let fpvOn = null, fpvRoot = null;
+  function applyFpv(on) {
+    if (on === fpvOn && P.root === fpvRoot) return; fpvOn = on; fpvRoot = P.root;
+    P.rod.position.set(on ? FPV.rodSide : 0.12, on ? 0.18 + FPV.rodUp : 0.18, on ? 0.32 + FPV.rodFwd : 0.32);
+    P.root.traverse(m => { if (!m.isMesh) return;
+      if (on) { if (m.userData._v === undefined) m.userData._v = m.visible; let inRod = false; for (let o = m; o; o = o.parent) if (o === P.rod) { inRod = true; break; } m.visible = inRod ? m.userData._v : false; }
+      else if (m.userData._v !== undefined) { m.visible = m.userData._v; delete m.userData._v; } });
+  }
   R3.camForward = () => ({ x: Math.sin(cam.yaw), y: Math.cos(cam.yaw) });
+  R3.playerRig = () => P;   // テスト・デバッグ用
   R3.cameraPos = () => camera && { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: cam.yaw };   // テスト・デバッグ用
+  R3.runFx = () => ({ wake: fx.wake.visible, dx: fx.wake.position.x - fx.fish.position.x, dz: fx.wake.position.z - fx.fish.position.z, shadow: fx.fish.visible });   // テスト・デバッグ用
+  R3.fishPos = () => fx.fightFish && fx.fightFish.visible ? { x: fx.fightFish.position.x, z: fx.fightFish.position.z, sx: fx.fightFish.position.clone().project(camera).x } : null;   // テスト・デバッグ用
   R3.zoom = k => { cam.dist = Math.min(10, Math.max(2.2, cam.dist * k)); };   // ホイール／ピンチでズーム
   R3.snap = () => { cam.init = false; };
   // 確認用: 魚の3Dモデルをカメラの前に並べる（R3.previewFish(['madai', ...], 列数)）
@@ -976,15 +1003,16 @@
     const indoor = !!view.interior;
     skyDome.visible = !indoor; clouds.forEach(c => { c.visible = !indoor; });
     if (indoor) { sunSprite.visible = false; renderer.setClearColor(0x2b2230); scene.fog.near = 200; scene.fog.far = 400; sun.color.set(0xfff0d8); sun.intensity = 0.38; hemi.intensity = 0.46; hemi.color.set(0xfff6ea); hemi.groundColor.set(0xb89a7a); }
-    else { const fg = (atm && atm.fog) || [22, 80], wet = state.weather === 'rainy' ? 0.6 : state.weather === 'cloudy' ? 0.85 : 1; scene.fog.near = fg[0] * wet; scene.fog.far = fg[1] * wet; hemi.color.set(0xffffff); }
+    else { const fg = game.big ? OPENSEA.fog : (atm && atm.fog) || [22, 80], wet = state.weather === 'rainy' ? 0.6 : state.weather === 'cloudy' ? 0.85 : 1; scene.fog.near = fg[0] * wet; scene.fog.far = fg[1] * wet; hemi.color.set(0xffffff); }
     updateLife(atm || {}, camera.position.x, camera.position.z, t, dt, state.clock, state.weather, indoor);
     { const lh = view.group && view.group.userData.lighthouse; if (lh) { lh.userData.beam.rotation.y = t * 0.8; lh.userData.beam.visible = night || state.clock >= 17.5 || state.weather !== 'sunny'; }
       const lamps = view.group && view.group.userData.lamps; if (lamps) lamps.forEach(m => m.color.set(night || state.clock >= 17.5 ? 0xfff0b0 : 0xd8d8d0));
       const bts = view.group && view.group.userData.boats; if (bts) bts.forEach(b => { b.position.y = Math.sin(t * 1.2 + b.userData.bob) * 0.05; b.rotation.z = Math.sin(t * 0.9 + b.userData.bob) * 0.04; }); }
     // 木: 霧の向こうは描かない。プレイヤーに近いかたまりだけ、見通し用の材質にする
+    if (view.group && view.group.userData.land) view.group.userData.land.visible = !game.big;   // 沖では陸（海の外の緑の縁）を描かない
     (view.group && view.group.userData.trees || []).forEach(({ im, center, tree }) => {
       const flat = (a) => Math.hypot(a.x - center.x, a.z - center.z);
-      im.visible = flat(camera.position) - 26 < scene.fog.far;
+      im.visible = !game.big && flat(camera.position) - 26 < scene.fog.far;
       im.material = flat({ x: game.x * U, z: game.y * U }) < 34 ? tree.fade : tree.plain; });
     if (!indoor) clouds.forEach(c => { const u = c.userData; u.a += 0.004 * dt; c.position.set(camera.position.x + Math.cos(u.a) * u.d, camera.position.y + u.y - 6, camera.position.z + Math.sin(u.a) * u.d); c.material.opacity = state.weather === 'sunny' ? 0.92 : 1; c.material.color.copy(night ? new THREE.Color(0x44507a) : state.weather === 'rainy' ? new THREE.Color(0x8a94a2) : new THREE.Color(0xffffff)); c.visible = true; });
 
@@ -1012,6 +1040,7 @@
     if (bk.visible) { if (game.riding) { bk.position.set(game.x * U, 0, game.y * U); bk.rotation.y = P.root.rotation.y; } else { bk.position.set(park.x * U, 0, park.y * U); bk.rotation.y = park.yaw; } }
     // --- プレイヤー ---
     const fyaw = Math.atan2(game.face.x, game.face.y), px = game.x * U, pz = game.y * U;
+    sun.target.position.set(px, 0, pz); sun.position.set(px - 8, 14, pz + 6);   // 影の範囲がキャラについていく（光の向きは変えない）
     const onBoat = !!game.boat, groundY = game.big ? 1.0 : onBoat ? WATER_Y + 0.2 : (area.tileAtPx(game.x, game.y) === 'd' ? 0.06 : 0);
     // 船では、腰が座る場所（カヤックの座席・大型ボートのいす）に来る高さに立たせる
     const seatY = game.big ? CRUISER_Y + CRUISER_SEAT + 0.08 : onBoat ? WATER_Y + 0.25 : null;
@@ -1038,7 +1067,11 @@
       else if (u < 0.5) { const k = (u - 0.3) / 0.2; rodX = lerp(-2.35, 0.15, k); armX = lerp(-2.3, -1.0, k); bend = lerp(-0.2, 0.7, k); }
       else { const k = (u - 0.5) / 0.25; rodX = lerp(0.15, -0.6, k); armX = -1.0; bend = lerp(0.7, 0.1, k); }
     } else if (phase === 'retrieve') { rodX = -0.55 + Math.sin(t * 3) * 0.02; bend = 0.1; }
-    else if (phase === 'fight') { rodX = -0.95; bend = 0.25 + 0.75 * Math.min(1, Math.max(0, fs.tension)) + Math.sin(t * 25) * 0.03 * (fs.mode === 'run' ? 1 : 0.3); armX = -1.25; }
+    else if (phase === 'fight') { rodX = -0.95; bend = 0.25 + 0.75 * Math.min(1, Math.max(0, fs.tension)) + Math.sin(t * 25) * 0.03 * (fs.mode === 'run' ? 1 : 0.3) + (fs.root ? ROOT_FX.bend * (fs.root.s === 'warn' ? 1 : 1 + ROOT_FX.holeBend) + Math.sin(t * ROOT_FX.hz) * ROOT_FX.shake : 0) + root.GameFishing.edge(fs.tension) * (EDGE_BEND.add + Math.sin(t * EDGE_BEND.hz) * EDGE_BEND.shake); armX = -1.25; }
+    const isLure = !!fs.bait && fs.bait.kind === 'lure', nibbling = phase === 'retrieve' && !!fs.nibble;
+    if (nibbling && isLure) { const { el, k } = nibPhase(fs); bend += fs.peck === 'pre' ? Math.sin(t * 35) * ROD_BITE.pre * Math.sin(Math.PI * k) : fs.peck === 'tap' ? ROD_BITE.tap * Math.sin(Math.PI * k) : fs.peck === 'bite' ? ROD_BITE.bite * Math.min(1, el / ROD_BITE.biteSec) + Math.sin(t * 40) * 0.06 : 0; }   // ルアー: アタリは竿に出る
+    if ((fs.strikeSeq || 0) !== strikeSeen) { strikeSeen = fs.strikeSeq || 0; strikeT = t; strikeK = phase === 'fight' ? 1 : STRIKE.early; }   // あわせ: 竿を上へあおる
+    if (fishing && t - strikeT < STRIKE.dur) { const f = Math.sin((t - strikeT) / STRIKE.dur * Math.PI) * strikeK; rodX -= STRIKE.rod * f; armX -= STRIKE.arm * f; bend += STRIKE.bend * f; }
     P.rod.rotation.x += (rodX - P.rod.rotation.x) * Math.min(1, 18 * dt);
     P.armR.rotation.x += (armX - P.armR.rotation.x) * Math.min(1, 18 * dt);
     P.segs.forEach((s, i) => { s.rotation.x += ((bend / N) * (0.6 + i * 0.12) - s.rotation.x) * Math.min(1, 18 * dt); });
@@ -1068,46 +1101,53 @@
     P.root.updateMatrixWorld(true); P.tip.getWorldPosition(tipPos);
 
     { const bt = root.GameData.BAITS.find(b => b.id === state.bait); if (bt && bt.hex && fx.lureHex !== bt.hex) { fx.lureHex = bt.hex; fx.lure.children[0].children[0].material.color.set(bt.hex); } }
-    fx.lure.visible = fx.line.visible = fishing;
+    fx.ribbon.visible = fishing; fx.lure.visible = fishing && !(fs.bait && fs.bait.kind !== 'lure'); fx.float.visible = fishing && !!fs.bait && fs.bait.kind !== 'lure';
     const nib = phase === 'retrieve' && fs.nibble, shadowFish = phase === 'fight' ? fs : nib;
     if (shadowFish) setShadow(fx.fish, shadowFish.fish, shadowFish.size);
     fx.fish.visible = !!shadowFish && fx.fish.userData.ready; if (fx.fightFish && phase !== 'fight') fx.fightFish.visible = false;
     if (fishing) {
       const dist = (phase === 'fight' ? fs.fishDist : fs.dist), cd = game.castDir;
       const land = tmp.set((game.x + cd.x * dist * T) * U, WATER_Y + 0.05 + Math.sin(t * 4) * 0.015, (game.y + cd.y * dist * T) * U);
+      const rk = phase === 'fight' ? Math.min(1, Math.abs(fs.lat || 0) / root.GameFishing.TUNE.latRange) : 0;   // 走っている強さ 0〜1
+      let lat = phase === 'fight' ? (fs.lat || 0) * RUNFX.view : 0;   // 走る向き（右＝投げた向きから見て右）へ魚が横にふれる。陸にはみ出さないよう、水の上までに止める
+      { const wet = k => game.area.isWaterPx((land.x - cd.y * lat * k) * T, (land.z + cd.x * lat * k) * T); let k = 1; while (k > 0 && !wet(k)) k -= 0.25; fx.latK = (fx.latK == null ? k : fx.latK) + (k - (fx.latK == null ? k : fx.latK)) * Math.min(1, 8 * dt); lat *= fx.latK; }
+      land.x -= cd.y * lat; land.z += cd.x * lat; if (phase === 'fight' && fs.root) land.y -= ROOT_FX.dip;
       if (u < 0.3) lurePos.copy(tipPos).y -= 0.25;
       else if (u < 0.8) { const s = (u - 0.3) / 0.5, e = s * s * (3 - 2 * s); lurePos.lerpVectors(tipPos, land, e); lurePos.y += Math.sin(Math.PI * s) * 2.4; }
       else lurePos.copy(land);
       if (u >= 0.8 && splashT < -1) splashT = t;
       fx.lure.position.copy(lurePos); fx.lure.rotation.y = fyaw;
+      let fdy = 0; if (nib && !isLure) { const { el, k } = nibPhase(fs); fdy = fs.peck === 'pre' ? Math.sin(t * 35) * FLOAT.pre * Math.sin(Math.PI * k) : fs.peck === 'tap' ? -FLOAT.tap * Math.sin(Math.PI * k) : fs.peck === 'bite' ? -FLOAT.bite * Math.min(1, el / FLOAT.biteSec) + Math.sin(t * 50) * 0.01 : 0; }   // 餌: アタリはウキに出る（食うとぐっと沈む）
+      fx.float.position.set(lurePos.x, lurePos.y + 0.04 + fdy, lurePos.z);
       const pos = fx.line.geometry.attributes.position, sag = phase === 'fight' ? (1 - Math.min(1, fs.tension * 1.2)) * 0.25 : (u < 0.8 ? 0.15 : 0.5);
       for (let i = 0; i < fx.lineN; i++) { const k = i / (fx.lineN - 1); pos.setXYZ(i, lerp(tipPos.x, lurePos.x, k), lerp(tipPos.y, lurePos.y, k) - Math.sin(Math.PI * k) * sag * Math.max(0.3, Math.min(3, tipPos.distanceTo(lurePos) * 0.2)), lerp(tipPos.z, lurePos.z, k)); }
       pos.needsUpdate = true;
+      { const rp = fx.ribbon.geometry.attributes.position, n = fx.lineN, a = new THREE.Vector3(), b = new THREE.Vector3(), tg = new THREE.Vector3(), vw = new THREE.Vector3(), sd = new THREE.Vector3();
+        for (let i = 0; i < n; i++) { a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, Math.min(n - 1, i + 1)); tg.copy(b).sub(a.fromBufferAttribute(pos, Math.max(0, i - 1))); a.fromBufferAttribute(pos, i); vw.copy(a).sub(camera.position);
+          sd.crossVectors(tg, vw).normalize().multiplyScalar(Math.max(SEE.lineMin, vw.length() * SEE.linePx * 0.0016) / 2); rp.setXYZ(2 * i, a.x - sd.x, a.y - sd.y, a.z - sd.z); rp.setXYZ(2 * i + 1, a.x + sd.x, a.y + sd.y, a.z + sd.z); }
+        rp.needsUpdate = true; }
       const sp = t - splashT; fx.splash.visible = sp >= 0 && sp < 0.7 || phase === 'fight';
-      if (fx.splash.visible) { const k = phase === 'fight' ? (t * 1.5) % 1 : sp / 0.7; fx.splash.position.set(lurePos.x, WATER_Y + 0.03, lurePos.z); fx.splash.scale.setScalar(0.6 + k * 2.2); fx.splash.material.opacity = (1 - k) * 0.85; }
+      if (fx.splash.visible) { const k = phase === 'fight' ? (t * 1.5) % 1 : sp / 0.7; fx.splash.position.set(lurePos.x, WATER_Y + 0.03, lurePos.z); fx.splash.scale.setScalar((0.6 + k * 2.2) * (1 + RUNFX.splash * rk)); fx.splash.material.opacity = Math.min(1, (1 - k) * (0.85 + 0.3 * rk)); }
       if (phase === 'fight') {
         if (fx.fightKey !== fs.fish.id + fs.size) { if (fx.fightFish) scene.remove(fx.fightFish); fx.fightKey = fs.fish.id + fs.size;
           const ff = new THREE.Group(), m = buildFish3D(fs.fish, { amp: 0.14, speed: 20 }); m.scale.setScalar(fishLen(fs.size, 0.95)); ff.add(m); fx.fightFish = ff; scene.add(ff); }
         const ff = fx.fightFish, jumpT = (t * 0.55 + (fs.size % 7) * 0.13) % 1, jump = jumpT < 0.18 ? Math.sin(jumpT / 0.18 * Math.PI) : 0;
-        ff.visible = true; ff.position.set(lurePos.x, WATER_Y - 0.06 + jump * (0.5 + 0.3 * Math.min(1, fs.size / 100)), lurePos.z);
-        ff.rotation.set(0, Math.atan2(cd.x, cd.y) + Math.PI / 2 + Math.sin(t * 5) * 0.6, jump ? (jumpT / 0.18 - 0.5) * -1.4 : Math.sin(t * 7) * 0.25, 'YXZ');
+        ff.visible = true; ff.position.set(lurePos.x, WATER_Y - 0.06 - (fs.root ? ROOT_FX.sink : 0) + jump * (0.5 + 0.3 * Math.min(1, fs.size / 100)), lurePos.z);
+        ff.rotation.set(0, Math.atan2(cd.x, cd.y) + Math.PI / 2 + Math.sin(t * 5) * 0.6 + Math.max(-1, Math.min(1, lat / root.GameFishing.TUNE.latRange)) * SWIM.turn, jump ? (jumpT / 0.18 - 0.5) * -1.4 : Math.sin(t * 7) * 0.25, 'YXZ');
       }
       if (phase === 'fight') { fx.fish.position.set(lurePos.x, WATER_Y + 0.02, lurePos.z); fx.fish.rotation.y = fx.fightFish.rotation.y; }
       // アタリ中: 沖側から仕掛けへ寄ってきて、つつく間は小さく揺れる（頭は仕掛けの方）
       if (nib) { const n = fs.nibble, k = fs.peck === 'near' ? n.t / n.seq[0].t : 0, off = SHADOW.nearDist * k + fx.fish.userData.len * 0.5 + (fs.peck === 'tap' ? Math.sin(t * 40) * 0.04 : 0);
         fx.fish.position.set(lurePos.x + cd.x * off, WATER_Y + 0.01, lurePos.z + cd.y * off); fx.fish.rotation.y = Math.atan2(-cd.y, cd.x) + Math.sin(t * 6) * 0.08; }
-      fx.fish.scale.setScalar(fx.fish.userData.len);
-    } else fx.splash.visible = false;
-    // 泳いでいる魚影は、今の場所・時間・天気・餌で釣れる魚から選ぶ
-    const GC = root.GameCore;
-    if (fx.shoalKey !== state.location && GC.fishWeights(state).length) { fx.shoalKey = state.location; fx.shoal.forEach(m => { const f = GC.rollFish(state); setShadow(m, f, GC.rollSize(f)); }); }
-    fx.shoal.forEach(m => { const u2 = m.userData;
-      // 魚は自分の場所を泳ぐ（人について来ない）。遠く離れたら、人の近くの別の場所に移す
-      if (u2.cx == null || Math.hypot(u2.cx - px, u2.cz - pz) > 18) { u2.cx = px + (Math.random() - 0.5) * 24; u2.cz = pz + (Math.random() - 0.5) * 24; }
-      u2.a += u2.sp * dt * 0.5; const x = u2.cx + Math.cos(u2.a) * u2.d, z = u2.cz + Math.sin(u2.a * 1.3 + u2.ph) * u2.d;
-      const wet = area.isWaterPx(x * T, z * T); m.visible = wet && !onBoat === wet; if (!wet) { m.visible = false; return; }
-      m.visible = !!u2.ready; m.position.set(x, WATER_Y + 0.01, z); m.scale.setScalar(u2.len * (1 + 0.05 * Math.sin(t * 3 + u2.ph)));
-      m.rotation.y = Math.atan2(1.3 * Math.cos(u2.a * 1.3 + u2.ph), Math.sin(u2.a)); });   // 頭(-X)を進む向きへ
+      fx.fish.scale.setScalar(phase === 'fight' ? Math.max(RUNFX.minLen, fx.fish.userData.len * RUNFX.shadow) * (1 + RUNFX.shadowRun * rk) : fx.fish.userData.len);
+      { const w = fx.wake, dir = phase === 'fight' && fs.lat ? Math.sign(fs.lat) : 0, on = rk > 0.15 && dir;   // 走る向きの後ろへ白い航跡（魚が進む向きがひと目で分かる）
+        w.visible = !!on; if (on) { const dx = -cd.y * dir, dz = cd.x * dir, L = RUNFX.wakeLen * rk; w.position.set(lurePos.x - dx * L / 2, WATER_Y + 0.06, lurePos.z - dz * L / 2); w.rotation.y = -Math.atan2(dz, dx); w.scale.set(L, 1, RUNFX.wakeW); w.material.opacity = RUNFX.wakeAlpha * Math.min(1, rk * 1.3) * (0.8 + 0.2 * Math.sin(t * 12)); } }
+    } else { fx.splash.visible = false; fx.wake.visible = false; }
+    // 泳いでいる魚影は釣りの側（game.shoal）が持っている。ここは描くだけ
+    fx.shoal.forEach((m, i) => { const sh = game.shoal[i], u2 = m.userData;
+      if (!sh || !sh.wet || game.area.interior) { m.visible = false; return; }
+      setShadow(m, sh.fish, sh.size);
+      m.visible = !!u2.ready; m.position.set(sh.x, WATER_Y + 0.01, sh.z); m.scale.setScalar(u2.len * (1 + 0.05 * Math.sin(t * 3 + sh.ph))); m.rotation.y = sh.rot; });
     fx.aim.visible = phase === 'idle' && !!game.aim;
     if (fx.aim.visible) { fx.aim.position.set(game.aim.x * U, WATER_Y + 0.04, game.aim.y * U); fx.aim.scale.setScalar(1 + Math.sin(t * 5) * 0.12); }
 
@@ -1116,6 +1156,8 @@
     if (indoor) { cam.yaw = Math.PI; cam.pitch = 0.74; }   // 室内は奥の壁の方を、少し上から見る（手前の壁は低い）
     camTarget.set(px, groundY + (so ? 1.9 : 1.15), pz);
     if (!cam.init) { cam.pivot.copy(camTarget); cam.init = true; } else cam.pivot.lerp(camTarget, 1 - Math.exp(-14 * dt));
+    const fpv = !!state.fpv && !indoor && !so;
+    if (fpv && fishing && u < FPV.turnSec) cam.yaw += angDiff(cam.yaw, fyaw) * Math.min(1, 6 * dt);   // 投げた直後は、投げた方（ウキの方）へ顔を向ける
     const pitch = so ? lerp(cam.pitch, 0.06, Math.min(1, so.t * 2.5)) : cam.pitch, cp = Math.cos(pitch), sp2 = Math.sin(pitch), fx0 = Math.sin(cam.yaw), fz0 = Math.cos(cam.yaw);
     let dist = indoor ? 8.4 * (camera.aspect < 0.9 ? 1.25 : 1) : camera.aspect < 0.9 && !so ? cam.dist * 0.78 * (phase === 'fight' ? 0.92 : 1) : so ? lerp(cam.dist, 5, Math.min(1, so.t * 2.5)) : cam.dist * (phase === 'fight' ? 0.92 : 1);
     for (let k = 0; k < 10 && !indoor; k++) { // 建物・地面に埋まるときは手前に寄る
@@ -1123,8 +1165,13 @@
       if (cy > groundY + 0.35 && ch !== 'h' && ch !== 'b' && ch !== 'g') break;   // 木は透けるので寄らない
       dist = Math.max(1.3, dist - 0.5);
     }
+    applyFpv(fpv);
+    if (fpv) { const el = FPV.level - cam.pitch, ce = Math.cos(el); camera.position.set(cam.pivot.x + fx0 * FPV.fwd, cam.pivot.y + FPV.eye, cam.pivot.z + fz0 * FPV.fwd);
+      camera.lookAt(camera.position.x + fx0 * ce, camera.position.y + Math.sin(el), camera.position.z + fz0 * ce); }
+    else {
     camera.position.set(cam.pivot.x - fx0 * cp * dist, Math.max(groundY + 0.35, cam.pivot.y + sp2 * dist), cam.pivot.z - fz0 * cp * dist);
     if (indoor) camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1, cam.pivot.z - 1.6); else camera.lookAt(cam.pivot.x, cam.pivot.y + 0.1 - (so ? Math.min(1, so.t * 2.5) * 1.1 : 0), cam.pivot.z);
+    }
 
     // --- 雨 ---
     rain.visible = state.weather === 'rainy' && !view.interior;

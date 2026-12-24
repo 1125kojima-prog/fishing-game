@@ -21,7 +21,4 @@ module.exports = () => run('メニューに戻る', async (p, { ev, assert }) =>
   await p.waitForFunction(() => !document.getElementById('bag-overlay').hidden, null, { timeout: 5000 });
   await p.click('#btn-bag-close');
   await p.waitForFunction(() => !document.getElementById('menu').hidden && document.getElementById('menu-panel').classList.contains('mode-hub'), null, { timeout: 5000 });
-  // 画面右上のバッグボタンから開いたときは、閉じてもメニューは出ない
-  await ev(() => { document.getElementById('menu').hidden = true; }); await p.click('#btn-bag'); await p.click('#btn-bag-close');
-  assert(!(await vis('menu')), 'バッグボタンからはメニューに戻らない');
 }, { width: 1100, height: 700 });

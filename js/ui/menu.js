@@ -179,7 +179,6 @@
     function backToMenu() { const to = returnTo; returnTo = null; $('bag-overlay').hidden = true; if (to) openMenu(to === 'equip' ? 'equip' : undefined); }
     // そうび画面の「かえる」から開いて1つ選んだら、すぐそうび画面に戻る（服は何枚か選ぶので、閉じたときに戻る）
     function picked() { if (returnTo === 'equip' && bagTab !== 'wear' && bagTab !== 'fish' && idle()) backToMenu(); }
-    $('btn-bag').onclick = () => { if (!app.paused()) openBag(); };
     $('btn-bag-close').onclick = () => backToMenu();
 
     // ---------- メニュー（プロフィール＋タイル）----------
@@ -235,7 +234,7 @@
     function renderHelp() {
       const H = [['移動', '左のスティック（キーボードは WASD・矢印キー）。画面をドラッグするとカメラが回る（Q / E）'],
         ['なげる', '水の方を向いて右の丸ボタン（Space）。キャストはカメラの正面へ飛ぶ'],
-        ['巻く', '釣り中は丸ボタンを指で時計回りにぐるぐる（R、Shift+R で速く）。逆U字ゲージの端まで行くとラインが切れる'],
+        ['巻く', '釣り中は丸ボタンを指でぐるぐる（どちら回りでもOK）（R、Shift+R で速く）。逆U字ゲージの端まで行くとラインが切れる'],
         ['餌とルアー', 'ルアーは一定の速さで巻く。餌は止めて待つと食いつきやすい。右下のボタンで持ち替え'],
         ['売る', 'ホテル前のカウンターで売ってコインに。夜（19時）になるとホテルに戻って売り、朝まで休む'],
         ['ボート・バイク', '川のボートに近づいて「のる」（B）。バイクはホテル前の駐輪場の自販機で買える（' + C.BIKE_PRICE.toLocaleString() + 'コイン）。買うと駐輪場に止まっている'],
@@ -261,8 +260,6 @@
       $('menu').hidden = false;
     }
     $('btn-menu').onclick = () => openMenu();
-    $('progress').onclick = () => openMenu('book');   // 上の「図鑑」を押すと図鑑の表紙
-    $('progress').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu('book'); } };
     $('btn-shop').onclick = () => { if (!app.paused() && idle()) openMenu('shop', true); };
     $('btn-menu-close').onclick = close;
 

@@ -78,6 +78,11 @@
     },
     fail() { if (!ac()) return; const t = ctx.currentTime; tone(t, 392, 0.25, 'triangle', 0.08, 8); tone(t + 0.18, 311, 0.45, 'triangle', 0.08, 8); },
     coin() { if (!ac()) return; const t = ctx.currentTime; bell(t, 1567.98, 0.12); bell(t + 0.07, 2093, 0.12); },
+    strike() { if (!ac()) return; const t = ctx.currentTime; noise(t, 0.22, 'bandpass', 500, 2600, 0.3, 2.5); },   // あわせ: 竿を上へあおる「ヒュッ」
+    near() { if (!ac()) return; const t = ctx.currentTime; noise(t, 0.5, 'bandpass', 500, 900, 0.07, 1.2); },   // 魚影が寄ってくる、水の小さなゆれ
+    flock() { if (!ac()) return; const t = ctx.currentTime; for (let i = 0; i < 6; i++) chirp(t + i * 0.11, 2600 + (i % 3) * 300, 3600, 0.09, 0.03); noise(t + 0.2, 0.6, 'lowpass', 2400, 500, 0.12, 0.7); },   // 時合い: 鳥の群れ・魚のはね
+    nushi() { if (!ac()) return; const t = ctx.currentTime; noise(t, 1.2, 'lowpass', 400, 60, 0.4, 0.8); tone(t, 55, 1.2, 'sawtooth', 0.08, 10); tone(t + 0.1, 82.4, 1.0, 'sawtooth', 0.05, 8); },   // 主: 低いうなり
+    levelup() { if (!ac()) return; const t = ctx.currentTime; [523.3, 659.3, 784, 1046.5, 1318.5].forEach((f, i) => bell(t + i * 0.1, f, 0.12)); },   // ランクアップ・昇格試験の合格
     step(sand) { if (!ac()) return; noise(ctx.currentTime, 0.06, sand ? 'highpass' : 'lowpass', sand ? 2500 : 900, sand ? 4000 : 500, 0.05, 0.8); },
     door() { if (!ac()) return; const t = ctx.currentTime; bell(t, 1318.5, 0.09); bell(t + 0.12, 1046.5, 0.09); },
   };
@@ -85,4 +90,5 @@
   S.muted = () => muted;
   S.setMuted = m => { muted = !!m; try { localStorage.setItem('fishing-sound', muted ? 'off' : 'on'); } catch (e) {} if (master) master.gain.setTargetAtTime(muted ? 0 : VOL, ctx.currentTime, 0.05); };
   root.GameSfx = S;
+  if (typeof module !== 'undefined') module.exports = S;
 })(typeof window !== 'undefined' ? window : globalThis);

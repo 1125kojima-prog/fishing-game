@@ -17,6 +17,8 @@
       rod: 'keiryu', bait: 'mimizu', location: 'stream',
       time: 'morning', weather: 'sunny',
       clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
+      fpv: false,   // 一人称視点（false は三人称。画面右上のボタンで切りかえ）
+      tipSeen: false,   // はじめの案内を出したか（初回だけ出す。古いセーブは出さない）
       pos: null,   // 最後にいた場所 { area, x, y }（再読み込みで続きから。main.js の save() が入れる）
       ad: null,    // ホテルの掲示板の広告 { type:'bigboat' } / { type:'tourney', kind:'size'|'count', area }
       entry: null, // 釣り大会の参加登録 { kind, area, day }（開催日の朝に始まる）
@@ -191,6 +193,8 @@
     return null;
   }
   const startJiai = (s, area, x, y) => { s.jiai = { area, x, y, until: s.clock + JIAI.hours }; return s.jiai; };
+  // 泳ぐ魚影（#33）: 仕掛けが魚影の radius タイル以内にあると、その魚影が bite 倍で食いつく
+  const SHOAL = { count: 14, bite: 3, radius: 2.5, far: 18, spread: 24, dMin: 2, dSpan: 11, spMin: 0.2, spSpan: 0.5, wave: 0.5, shore: 6, offUp: 0.3 };   // shore: 岸からこのタイル数より遠い沖では、影のない所の魚が大きめ（offUp）
   const inJiai = (s, area, x, y, tile) => !!s.jiai && s.jiai.area === area && Math.hypot(x - s.jiai.x, y - s.jiai.y) <= JIAI.radius * tile;   // tile: 1タイルの長さ（world.js の T）
   function sleep(s, rng = Math.random) { s.jiai = null; s.day += 1; s.clock = 6; s.time = 'morning'; s.weather = forecast(s, rng); s.nextWeather = null; forecast(s, rng); s.today = newToday(); rollAd(s, rng); }
   const clockText = s => { const h = Math.floor(s.clock) % 24, m = Math.floor((s.clock % 1) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
@@ -210,7 +214,7 @@
     return { rank, exp, cur: Math.min(exp - base, rankNeed(rank)), next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX, waiting, world: Math.max(1, state.worldRank || 1), cap };
   }
 
-  root.GameCore = { nushiHere, nushiFish, JIAI, jiaiTick, startJiai, inJiai, forecast, rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
+  root.GameCore = { nushiHere, nushiFish, JIAI, SHOAL, jiaiTick, startJiai, inJiai, forecast, rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
     BOAT_PRICE, buyBoat, KAYAK_PRICE, buyKayak,BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);
