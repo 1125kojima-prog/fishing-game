@@ -19,14 +19,16 @@
     A.zoneAtPx = (x, y) => A.zones[A.tileAtPx(x, y)] || null;
     A.isWaterPx = (x, y) => WATER.includes(A.tileAtPx(x, y));
     // mode: 'foot'（草地・砂・桟橋）/ 'boat'（小型ボートが入れる水面）。判定は体の四隅。
+    A.solids = [];   // 建物の外に出ている物（[x0, y0, x1, y1] ピクセル）。歩き・バイクは通れない
     A.canStand = (x, y, mode, half = 8) => {
+      if (mode !== 'boat' && A.solids.some(([x0, y0, x1, y1]) => x + half > x0 && x - half < x1 && y + half > y0 && y - half < y1)) return false;
       const ok = mode === 'boat' ? A.boatWater : '.adqcF';   // F=屋内の床   // q=岩場 c=コンクリート（歩ける）
       return ok !== '' && [[-half, -half], [half, -half], [-half, half], [half, half]].every(([dx, dy]) => ok.includes(A.tileAtPx(x + dx, y + dy)));
     };
     A.createBoats = () => A.boatSpots.map(b => ({ id: b.id, kayak: !!b.kayak, x: (b.c + 0.5) * T, y: (b.r + 0.5) * T }));
     A.findLanding = (x, y, face) => { // ボートの近くの陸（向いている方向を優先）
       const base = Math.atan2(face.y, face.x);
-      for (const rad of [30, 42, 54]) for (let k = 0; k < 16; k++) {
+      for (const rad of [40, 48, 56, 30]) for (let k = 0; k < 16; k++) {
         const ang = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8, px = x + Math.cos(ang) * rad, py = y + Math.sin(ang) * rad;
         if (A.canStand(px, py, 'foot')) return { x: px, y: py };
       }
@@ -169,15 +171,34 @@
   harbor.forest(0.7, 51, 8, 0.5); harbor.border();
   harbor.placeWaypoints('harbor', ['港の入口', '第一埠頭', '岸壁の南', '防波堤の根元', '漁協のそば', '灯台の見える岸'], [86, 60]);
   [20, 45, 70, 95, 120].forEach((r, i) => harbor.addWaypoint('harbor_pier' + (i + 1), '第' + (i + 1) + '埠頭の先', 130, r + 1));
+  harbor.waypoints = harbor.waypoints.filter(w => w.id.startsWith('harbor_pier') || !harbor.waypoints.some(q => q.id.startsWith('harbor_pier') && Math.hypot(q.c - w.c, q.r - w.r) < 4));   // 埠頭の先と重なる自動配置の印は、埠頭の方だけ残す
 
   // 防波堤（堤防）の南の端: 自家用の船と、売主が1人。話しかけると買える（はじめからいる。3Dのモデルは見た目担当）
   harbor.boatSale = { seller: { x: 150.6 * T, y: 131.6 * T, yaw: Math.PI / 2 }, boat: { x: 154.2 * T, y: 131.2 * T, yaw: Math.PI / 2 } };
   harbor.extraSpots = [{ act: 'boatseller', label: '船の売主に話しかける', x: 151.6 * T, y: 130.6 * T }];
 
+  // ---- 建物のまわりの物の当たり判定（m）。位置は tools/blender_hotels.py・blender_shop.py と合わせる ----
+  // [建物の中心からの左右, 正面の壁から前への距離, 半分の幅, 半分の奥行き]
+  const SHOP_SOLIDS = [[-4.9, 1.2, 0.55, 0.3], [-5.8, 1.2, 0.55, 0.3], [5.75, 1.2, 0.45, 0.3],   // のぼり
+    [-3.35, 0.5, 0.6, 0.4], [-3.3, 1.35, 0.65, 0.4],   // エサの自販機・活きエサの水槽
+    [3.55, 0.65, 0.8, 0.2], [4.55, 0.2, 0.5, 0.15], [3.54, 1.35, 0.45, 0.25], [5, -0.75, 0.45, 0.7]];   // ロッドスタンド・タモ網・バケツ・クーラー
+  const flagAt = (x, front = 0) => [x, front, 0.1, 0.1], pair = (x, front, hw, hd) => [[-x, front, hw, hd], [x, front, hw, hd]];
+  const HOTEL_SOLIDS = {
+    sand: [...pair(5.9, 0.3, 0.6, 0.6), flagAt(8)],
+    stream: [flagAt(8)],
+    biglake: [...pair(2.55, 0.85, 0.2, 0.2), [7.7, -5.5, 0.75, 0.5], flagAt(-8.8)],
+    amazon: [...pair(7.9, 0, 0.2, 0.2), flagAt(-9.8, 1)],
+    tropical: [...pair(2.7, 0.65, 0.15, 0.15), ...pair(7.3, 0.65, 0.15, 0.15), ...pair(3.6, 0.6, 0.15, 0.15), [-6.2, 0.6, 0.7, 0.15], flagAt(9, 1.5)],
+    rocks: [flagAt(8)],
+    harbor: [...pair(6.4, 0.55, 0.35, 0.35), ...pair(2.9, 0.55, 0.35, 0.35), flagAt(-8.8)],
+  };
+  const addSolids = (A, h, list) => list.forEach(([x, front, hw, hd]) => { const cx = h.c + h.w / 2 + x, cy = h.r + h.h + front; A.solids.push([(cx - hw) * T, (cy - hd) * T, (cx + hw) * T, (cy + hd) * T]); });
+
   // ---- 各エリアにホテル（カウンター・掲示板つき）。入口のワープポイントの近くの空き地に建てる ----
   [stream, biglake, amazon, sand, rocks, harbor, tropical].forEach(A => {
     const g = A.spawn, gc = Math.floor(g.x / T), gr = Math.floor(g.y / T), landOk = ch => '.aqc#'.includes(ch);
-    // 実物大: ホテル 14×9m（3階建て）、その右に釣具屋 9×7m。正面（南）に広場、ホテルの左に駐輪場と掲示板
+    // 実物大: ホテル 14×9m（3階建て）、その右に釣具屋 9×7m。正面（南）に広場、ホテルの左に駐輪場、右手前に掲示板
+    const BULLETIN_DX = 11;   // 掲示板はホテルのドアの右手前（駐輪場・自販機は左）
     const X0 = -4, X1 = 29, Y0 = -2, Y1 = 13;   // 建物と広場で使う範囲（c, r からの相対）
     let best = null, bd = 1e9;
     for (let r = gr - 30; r <= gr + 30; r++) for (let c = gc - 30; c <= gc + 30; c++) {
@@ -190,10 +211,11 @@
     const [c, r] = best;
     for (let dy = Y0; dy <= Y1; dy++) for (let dx = X0; dx <= X1; dx++) { const ch = A.tileAt(c + dx, r + dy); if (ch === '#') A.grid[r + dy][c + dx] = '.'; }
     // どちらも正面のドアから中に入れる
-    A.rect(c, r, c + 13, r + 8, 'h'); A.set(c - 2, r + 10, 'b'); A.rect(c + 17, r + 2, c + 25, r + 8, 'g');   // g=釣具屋
-    A.hotel = { c, r, w: 14, h: 9 }; A.bulletin = { c: c - 2, r: r + 10 };
+    A.rect(c, r, c + 13, r + 8, 'h'); A.set(c + BULLETIN_DX, r + 10, 'b'); A.rect(c + 17, r + 2, c + 25, r + 8, 'g');   // g=釣具屋
+    A.hotel = { c, r, w: 14, h: 9 }; A.bulletin = { c: c + BULLETIN_DX, r: r + 10 };
     A.shop = { c: c + 17, r: r + 2, w: 9, h: 7 };
     A.hotelDoor = { x: (c + 7) * T, y: (r + 9.8) * T }; A.shopDoor = { x: (c + 21.5) * T, y: (r + 9.8) * T };
+    addSolids(A, A.hotel, HOTEL_SOLIDS[A.id]); addSolids(A, A.shop, SHOP_SOLIDS);
     A.home = A.hotelDoor;   // 外に出たとき・大型ボートから戻ったときの場所
     // ホテル前の駐輪場（はじめからある。バイクを買っていなくても）。ドアの左手前、4m×3m に3台分
     // バイクはまん中の区画に、前輪をホテル側に向けて止まっている。駐輪場の中で降りると近い区画にきちんと止まる
@@ -204,6 +226,10 @@
     A.spots = [{ act: 'door', to: 'hotel_in', label: 'ホテルに入る', x: A.hotelDoor.x, y: A.hotelDoor.y }, { act: 'door', to: 'shop_in', label: '釣具屋に入る', x: A.shopDoor.x, y: A.shopDoor.y },
       { act: 'vending', label: 'じはんき（バイク）', x: (c + 0.5) * T, y: (r + 11.3) * T }].concat(A.extraSpots || []);
   });
+  // ---- 木を間引く（地図の外周は残す）。建物や桟橋を置いたあとなので、ほかの配置は変わらない ----
+  const TREE_THIN = 0.75, JUNGLE_THIN = 0.85;   // 密林は木が大きいので多めに
+  [stream, biglake, amazon, sand, rocks, harbor, tropical].forEach(A => { for (let r = 1; r < A.H - 1; r++) for (let c = 1; c < A.W - 1; c++) if (A.grid[r][c] === '#' && hash(c, r, 97) < (A === amazon ? JUNGLE_THIN : TREE_THIN)) A.grid[r][c] = '.'; });
+
   // ---- 建物の中（どのエリアのホテル・釣具屋も同じ間取り。出口から元のエリアへ戻る）----
   // F=床 W=壁 X=家具など（通れない）。props は3D描画用の家具、spots は話しかけ・出入りできる場所
   function makeRoom(id, name, W, H, opts) {

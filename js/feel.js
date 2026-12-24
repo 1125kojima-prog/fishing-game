@@ -2,7 +2,7 @@
 // - 強さ k（0〜1）は魚の手ごわさ（difficulty）と大きさで決まる。大物ほど強い
 // - 振動は navigator.vibrate の配列（ms）。画面のゆれは毎フレーム step() でずれ（px）を出す
 (function (root) {
-  const SHAKE_SEC = 0.45, SHAKE_PX = 4, SHAKE_PX_BIG = 10;
+  const SHAKE_SEC = 0.35, SHAKE_PX = 14, SHAKE_PX_BIG = 30;   // 一瞬、激しく
 
   // 魚の手ごわさ（1〜5くらい）と、その魚の中での大きさ（0〜1）から強さ 0〜1
   function hitStrength(fish, size) {

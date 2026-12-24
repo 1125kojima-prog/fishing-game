@@ -4,7 +4,7 @@ module.exports = () => run('メニュー・売却の早送り・自販機と駐�
   await click('btn-menu'); assert(await ev(() => document.getElementById('menu-panel').classList.contains('mode-hub')), 'メニューはタイルの画面');
   assert.strictEqual(await ev(() => document.querySelectorAll('#menu-grid .tile').length), 8, 'タイル8つ');
   await click('tile-records'); assert(await vis('tab-records'), '釣り記録'); await click('btn-menu-back');
-  for (const [width, height] of [[844, 390], [1100, 700]]) { await p.setViewportSize({ width, height });
+  for (const [width, height] of [[360, 740], [844, 390], [1100, 700]]) { await p.setViewportSize({ width, height });
     const t = await ev(() => { const x = document.querySelector('#tile-help span'); return { text: x.textContent, fits: x.getClientRects().length === 1 && x.scrollWidth <= x.parentElement.clientWidth }; }); assert.deepStrictEqual(t, { text: '操作手順書', fits: true }, '操作手順書のタイル ' + width);
     await click('tile-help'); assert(await vis('tab-help'), '操作手順書が開く');
     const h = await ev(() => { const m = document.getElementById('menu-main'), l = [...document.querySelectorAll('.help-item')].pop(); l.scrollIntoView(); const a = l.getBoundingClientRect(), b = m.getBoundingClientRect(); return { groups: document.querySelectorAll('#help-body h3').length, last: a.bottom <= b.bottom + 1 && a.right <= b.right + 1 }; });
