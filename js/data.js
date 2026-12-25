@@ -257,7 +257,6 @@ kanehira|カネヒラ|Acheilognathus rhombeus|stream|uncommon|8-15|neriesa|1|90|
 motsugo|モツゴ|Pseudorasbora parva|stream|common|5-9|neriesa,mimizu|1|20|N|S
 tamoroko|タモロコ|Gnathopogon elongatus|stream|common|6-12|neriesa,mimizu|1|25|N|C
 honmoroko|ホンモロコ|Gnathopogon caerulescens|stream|uncommon|8-14|neriesa|1|120|M|C
-mugitsuku|ムギツク|Pungtungia herzi|stream|common|8-14|mimizu|1|30|N|S
 dojou|ドジョウ|Misgurnus anguillicaudatus|stream|common|8-18|mimizu|1|35|G|R
 shimadojou|シマドジョウ|Cobitis biwae|stream|uncommon|6-12|mimizu|1|60|N|S
 gigi|ギギ|Tachysurus nudiceps|stream|uncommon|15-30|mimizu,ebi|2|110|G|R
@@ -267,7 +266,6 @@ unagi|ニホンウナギ|Anguilla japonica|stream|rare|40-100|mimizu,ebi|4|400|G
 ayu|アユ|Plecoglossus altivelis|stream|uncommon|12-28|minnow,spinner|2|150|M|S
 sakuramasu|サクラマス|Oncorhynchus masou masou|stream|epic|40-70|minnow,spoon|5|800|M|R
 biwamasu|ビワマス|Oncorhynchus masou subsp.|stream|epic|35-70|spoon,minnow|4|750|M|C
-gogi|ゴギ|Salvelinus leucomaenis imbrius|stream|rare|15-35|mimizu,spinner|3|300|M|C,R
 oyanirami|オヤニラミ|Coreoperca kawamebari|stream|rare|8-14|mimizu,minnow|2|220|N|S
 medaka|メダカ|Oryzias latipes|stream|common|2-4|neriesa|1|10|N|S
 hasu|ハス|Opsariichthys uncirostris|stream|uncommon|15-30|minnow,spinner|2|90|N|S
@@ -280,7 +278,6 @@ ukigori|ウキゴリ|Gymnogobius urotaenia|stream|common|6-12|mimizu|1|25|N|C
 numachichibu|ヌマチチブ|Tridentiger brevispinis|stream|common|5-10|mimizu|1|20|N|S
 akame|アカメ|Lates japonicus|stream|legendary|60-130|minnow,swimbait|5|1800|G|R
 tenagaebi|テナガエビ|Macrobrachium nipponense|stream|common|5-12|mimizu|1|40|G|C
-wataka|ワタカ|Ischikauia steenackeri|stream|uncommon|15-30|neriesa|1|80|N|S
 hokkyokuiwana|ホッキョクイワナ|Salvelinus alpinus|biglake|rare|30-70|spoon,minnow|4|450|M|C
 walleye|ウォールアイ|Sander vitreus|biglake|uncommon|30-70|jighead,worm,minnow|3|220|E,G|C
 yellowperch|イエローパーチ|Perca flavescens|biglake|common|15-30|mimizu,jighead|1|60|N|S
@@ -293,13 +290,11 @@ cutthroat|カットスロートトラウト|Oncorhynchus clarkii|biglake|rare|30
 oshorokoma|オショロコマ|Salvelinus malma|biglake,stream|uncommon|15-35|spinner,mimizu|2|150|M|C
 kawahimemasu|カワヒメマス|Thymallus arcticus|biglake|rare|25-50|spinner|3|350|N|S
 lakesturgeon|レイクスタージョン|Acipenser fulvescens|biglake|epic|100-200|mimizu,sanma|5|1200|G|C
-burbot|バーボット|Lota lota|biglake|uncommon|30-80|sanma,jighead|3|160|G|C
 rockbass|ロックバス|Ambloplites rupestris|biglake|common|15-30|worm,spinner|1|50|N|S
 crappie|ブラッククラッピー|Pomoxis nigromaculatus|biglake|common|15-35|jighead,minnow|1|60|E|C
 pumpkinseed|パンプキンシード|Lepomis gibbosus|biglake|common|10-25|mimizu|1|40|N|S
 bullhead|ブラウンブルヘッド|Ameiurus nebulosus|biglake|common|20-40|mimizu|1|50|G|R
 longnosegar|ロングノーズガー|Lepisosteus osseus|biglake|rare|60-150|minnow,swimbait|4|420|N|S
-bowfin|ボウフィン|Amia calva|biglake|rare|45-90|minnow,worm|4|380|E|C
 fwdrum|フレッシュウォータードラム|Aplodinotus grunniens|biglake|common|30-60|mimizu|2|70|N|C
 buffalo|ビッグマウスバッファロー|Ictiobus cyprinellus|biglake|uncommon|50-100|neriesa|3|150|N|S
 himemasu|ヒメマス|Oncorhynchus nerka|biglake|uncommon|25-40|spoon,neriesa|2|180|M|C
@@ -309,7 +304,6 @@ whitebass|ホワイトバス|Morone chrysops|biglake|common|25-45|spinner,crank|
 stripedbass|ストライプドバス|Morone saxatilis|biglake|rare|60-120|swimbait,pencil|4|500|E|C
 goldenshiner|ゴールデンシャイナー|Notemigonus crysoleucas|biglake|common|8-20|neriesa|1|20|N|S
 fathead|ファットヘッドミノー|Pimephales promelas|biglake|common|4-8|neriesa|1|10|N|S
-sculpin|スリミースカルピン|Cottus cognatus|biglake|common|5-10|mimizu|1|20|G|C
 cisco|シスコ|Coregonus artedi|biglake|common|20-40|spoon|2|70|M|C
 umiyatsume|ウミヤツメ|Petromyzon marinus|biglake|uncommon|40-80|mimizu|2|90|G|R
 americaunagi|アメリカウナギ|Anguilla rostrata|biglake|rare|50-100|mimizu|3|350|G|R
@@ -350,7 +344,6 @@ uaru|ウアル|Uaru amphiacanthoides|amazon|uncommon|15-25|neriesa|2|140|N|S
 aimara|アイマラ|Hoplias aimara|amazon|rare|50-100|swimbait,zarigani|4|520|E|C
 corvina|コルビナ|Plagioscion squamosissimus|amazon|uncommon|30-60|jighead,ebi|3|180|E|C
 matrinxa|マトリンシャン|Brycon amazonicus|amazon|uncommon|30-60|spinner,neriesa|3|170|N|S
-jacunda|ジャクンダ|Crenicichla lugubris|amazon|uncommon|20-40|minnow,worm|2|150|M|C
 amazonpuffer|アマゾンパファー|Colomesus asellus|amazon|common|5-10|ebi|1|50|N|S
 pimelodus|ピメロドゥス・ピクタス|Pimelodus pictus|amazon|common|8-15|mimizu|1|40|G|C
 headstander|ヘッドスタンダー|Abramites hypselonotus|amazon|common|8-14|neriesa|1|40|N|S
@@ -394,7 +387,6 @@ sazanamiyakko|サザナミヤッコ|Pomacanthus semicirculatus|tropical|uncommon
 tatejimakinchaku|タテジマキンチャクダイ|Pomacanthus imperator|tropical|rare|20-40|okiami|2|350|N|S
 nishikiyakko|ニシキヤッコ|Pygoplites diacanthus|tropical|rare|15-25|okiami|2|380|N|S
 herayagara|ヘラヤガラ|Aulostomus chinensis|tropical|common|30-80|minnow|2|70|N|S
-akakukuri|アカククリ|Platax pinnatus|tropical|rare|20-45|okiami,ebi|2|300|N|C
 hatatatedai|ハタタテダイ|Heniochus acuminatus|tropical|common|12-25|okiami|1|60|N|S
 hirenagakanpachi|ヒレナガカンパチ|Seriola rivoliana|tropical,offshore|rare|60-120|jig|4|500|M|S
 ittoudai|イットウダイ|Sargocentron spinosissimum|tropical|common|12-20|ebi|1|50|G|C
@@ -413,7 +405,6 @@ nizadai|ニザダイ|Prionurus scalprum|rocks|common|25-45|okiami|2|50|N|S
 takanohadai|タカノハダイ|Goniistius zonatus|rocks|common|20-40|aoimushi|1|50|N|C
 sasanohabera|ササノハベラ|Pseudolabrus eoethinus|rocks|common|10-22|aoimushi|1|30|N|S
 kyusen|キュウセン|Parajulis poecileptera|rocks,sand|common|12-25|aoimushi|1|50|N|S
-ohagurobera|オハグロベラ|Pteragogus aurigarius|rocks|common|8-18|aoimushi|1|30|N|S
 haokoze|ハオコゼ|Paracentropogon rubripinnis|rocks,harbor|common|5-10|aoimushi|1|20|G|C
 oniokoze|オニオコゼ|Inimicus japonicus|rocks|rare|15-25|ebi|3|380|G|C
 akahata|アカハタ|Epinephelus fasciatus|rocks|uncommon|20-40|ebi,worm|2|200|N|C
@@ -426,14 +417,12 @@ torafugu|トラフグ|Takifugu rubripes|rocks|epic|40-70|ebi,ikagire|4|1100|G|C
 sorasuzumedai|ソラスズメダイ|Pomacentrus coelestis|rocks|common|5-8|okiami|1|15|N|S
 nenbutsudai|ネンブツダイ|Ostorhinchus semilineatus|rocks,harbor|common|6-12|okiami|1|15|G|C
 gonzui|ゴンズイ|Plotosus japonicus|rocks,harbor|common|12-25|aoimushi|1|20|G|C
-akayagara|アカヤガラ|Fistularia petimba|rocks|uncommon|50-150|minnow|2|220|N|S
 hedai|ヘダイ|Rhabdosargus sarba|rocks|uncommon|25-45|okiami,aoimushi|2|160|M|C
 ishigakifugu|イシガキフグ|Chilomycterus reticulatus|rocks|uncommon|30-55|ebi|2|140|N|S
 koshoudai|コショウダイ|Plectorhinchus cinctus|rocks|uncommon|30-60|ebi|3|200|G|C
 korodai|コロダイ|Diagramma pictum|rocks|rare|40-80|ebi,ikagire|4|380|G|C
 ira|イラ|Choerodon azurio|rocks|common|25-40|ebi|2|60|N|S
 tengudai|テングダイ|Evistias acutirostris|rocks|rare|30-60|ebi|3|400|N|C
-matsukasauo|マツカサウオ|Monocentris japonica|rocks|uncommon|10-15|ebi|1|150|G|C
 minokasago|ミノカサゴ|Pterois lunulata|rocks|uncommon|20-30|ebi|2|150|E|C
 tachiuo|タチウオ|Trichiurus lepturus|harbor|uncommon|60-130|sanma,jig,minnow|3|260|E,G|C
 anago|マアナゴ|Conger myriaster|harbor|uncommon|30-90|aoimushi,sanma|2|180|G|R
@@ -448,14 +437,11 @@ katakuchi|カタクチイワシ|Engraulis japonica|harbor,sand|common|8-15|okiam
 urumeiwashi|ウルメイワシ|Etrumeus micropus|harbor|common|10-25|okiami|1|30|M|S
 sappa|サッパ|Sardinella zunasi|harbor|common|8-15|okiami|1|15|N|S
 kibinago|キビナゴ|Spratelloides gracilis|harbor|common|6-10|okiami|1|15|M|S
-tougorou|トウゴロウイワシ|Hypoatherina valenciennei|harbor|common|6-12|okiami|1|10|N|S
 meitagarei|メイタガレイ|Pleuronichthys lighti|harbor|uncommon|15-30|aoimushi|2|180|N|C
 ishigarei|イシガレイ|Platichthys bicoloratus|harbor,sand|uncommon|25-50|aoimushi|2|200|N|C
 hoshigarei|ホシガレイ|Verasper variegatus|harbor|epic|30-60|aoimushi,ebi|4|1000|M|C
 aigo|アイゴ|Siganus fuscescens|harbor,rocks|common|20-40|okiami,neriesa|2|50|N|S
 ginpo|ギンポ|Pholis nebulosa|harbor|common|10-25|aoimushi|1|40|G|C
-dainanginpo|ダイナンギンポ|Dictyosoma burgeri|harbor,rocks|common|15-30|aoimushi|1|30|G|C
-anahaze|アナハゼ|Pseudoblennius percoides|harbor|common|8-15|aoimushi|1|30|N|C
 magochi|マゴチ|Platycephalus sp.|harbor,sand|rare|35-70|minnow,worm,jighead|3|380|M|S
 kouika|コウイカ|Sepia esculenta|harbor|uncommon|15-25|egi|2|220|N|C
 yariika|ヤリイカ|Heterololigo bleekeri|harbor|uncommon|20-40|egi|2|200|G|C
@@ -474,8 +460,6 @@ akashitabirame|アカシタビラメ|Cynoglossus joyneri|sand|uncommon|15-25|aoi
 kanagashira|カナガシラ|Lepidotrigla microptera|sand|common|15-30|aoimushi|1|60|N|C
 maeso|マエソ|Saurida macrolepis|sand|common|20-40|minnow,aoimushi|2|50|N|S
 nibe|ニベ|Nibea mitsukurii|sand|uncommon|30-60|aoimushi|3|180|E|C
-kaiwari|カイワリ|Kaiwarinus equula|sand|uncommon|15-30|okiami|2|160|N|S
-tamaganzou|タマガンゾウビラメ|Pseudorhombus pentophthalmus|sand|common|12-25|aoimushi|1|50|N|C
 sawara|サワラ|Scomberomorus niphonius|sandfar|uncommon|50-100|jig,minnow|3|250|M|C
 kanpachi|カンパチ|Seriola dumerili|sandfar,offshore|rare|60-120|jig|4|500|N|S
 hiramasa|ヒラマサ|Seriola lalandi|sandfar,offshore,rocks|epic|70-150|jig,popper|5|900|M|S
@@ -490,7 +474,6 @@ yoshikirizame|ヨシキリザメ|Prionace glauca|offshore|rare|150-300|sanma|4|5
 aozame|アオザメ|Isurus oxyrinchus|offshore|epic|180-350|sanma,swimbait|5|1300|M|C
 kinmedai|キンメダイ|Beryx splendens|offshore|rare|25-50|ikagire|3|650|G|C
 akaamadai|アカアマダイ|Branchiostegus japonicus|sandfar|rare|30-50|aoimushi,okiami|3|550|N|C
-matoudai|マトウダイ|Zeus faber|sandfar|uncommon|30-60|minnow,ikagire|3|220|N|C
 manbou|マンボウ|Mola mola|offshore|legendary|150-330|ikagire|5|3000|N|S
 `;
   { const TM = { M, N, E, G }, WM = { S, C, R };
@@ -531,6 +514,8 @@ manbou|マンボウ|Mola mola|offshore|legendary|150-330|ikagire|5|3000|N|S
     { id: 'tropical', loc: 'tropical', name: 'ビーチの主・大ナポレオン',   title: '南の海の主を釣った者', base: 'napoleon',  size: [210, 250], time: 'noon',    weather: 'sunny',  bait: 'ebi' },
     { id: 'amazon',   loc: 'amazon',   name: 'アマゾンの主・大ピラルク',   title: '大河の主を釣った者', base: 'arapaima',    size: [310, 360], time: 'morning', weather: 'cloudy', bait: 'jig' },
   ] };
-  root.GameData = { PRICE_SCALE, NUSHI, FISH_PRICE_JITTER, REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
+  // 消した魚（id: レア度）。古いセーブの記録を引き継ぐときだけ使う（C.dropRemovedFish）
+  const REMOVED_FISH = { mugitsuku: 'common', anahaze: 'common', dainanginpo: 'common', tougorou: 'common', sculpin: 'common', ohagurobera: 'common', tamaganzou: 'common', wataka: 'uncommon', burbot: 'uncommon', akayagara: 'uncommon', matsukasauo: 'uncommon', kaiwari: 'uncommon', jacunda: 'uncommon', matoudai: 'uncommon', gogi: 'rare', bowfin: 'rare', akakukuri: 'rare' };
+  root.GameData = { REMOVED_FISH, PRICE_SCALE, NUSHI, FISH_PRICE_JITTER, REELS, CLOTHES, SLOT_NAME, LOCATIONS, RODS, BAITS, FISH, TIMES, WEATHERS };
   if (typeof module !== 'undefined') module.exports = root.GameData;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,7 +13,7 @@ GameFont.ready(function () {
   let loadFailed = false, state = load();
   const flow = Fl.create();
   function load() {
-    try { const raw = JSON.parse(localStorage.getItem(KEY)) || {}, s = Object.assign(C.newState(), raw), D0 = GameData; if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
+    try { const raw = JSON.parse(localStorage.getItem(KEY)) || {}, s = Object.assign(C.newState(), raw), D0 = GameData; C.dropRemovedFish(s); if (!s.ownedBaits.includes('spoon')) s.ownedBaits.push('spoon'); if (!s.lastBait) s.lastBait = { bait: 'mimizu', lure: 'spoon' };
       ['nohat', 'cap', 'vest', 'jeans', 'boots'].forEach(id => { if (!s.ownedClothes.includes(id)) s.ownedClothes.push(id); });
       if (!s.ownedReels || !s.ownedReels.length) s.ownedReels = ['basic']; if (!s.reel) s.reel = 'basic'; if (raw.worldRank == null) s.worldRank = Math.max(1, Math.ceil(C.anglerRank(Object.assign({}, s, { worldRank: 12 })).rank / 5));   // 古いセーブ: いまのランクまでは試験なしで
       if (raw.priceScale !== D0.PRICE_SCALE) { const k = D0.PRICE_SCALE / (raw.priceScale || 1); s.coins = Math.round((s.coins || 0) * k); s.cooler.forEach(c => { c.coins = Math.round(c.coins * k); }); (s.quests || []).forEach(q => { q.coins = Math.round(q.coins * k); }); s.priceScale = D0.PRICE_SCALE; }   // 古いセーブの所持金も同じ桁に
