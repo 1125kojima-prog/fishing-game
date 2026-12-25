@@ -225,6 +225,9 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
   assert(h.boatSale && h.boatSale.seller && h.boatSale.boat && h.spots.some(p => p.act === 'boatseller'), '売主と船がいる');
   const sp = h.spots.find(p => p.act === 'boatseller'); assert(h.canStand(sp.x, sp.y), '話しかける場所に立てる');
   assert([h.boatSale.seller, h.boatSale.boat].every(o => Math.hypot(o.x - sp.x, o.y - sp.y) < T * 4), '売主と船が近くにある');
+  { const m = require('./js/models.js'); let half = 0; assert(m.boat_private && m.boat_private_sign, '売り物の船と札のモデルがある');   // 防波堤に横づけ（render3d.js で +0.35）してもめり込まない
+    m.boat_private.parts.forEach(p => { const b = Buffer.from(p[3], 'base64'); for (let i = 0; i < b.length; i += 6) half = Math.max(half, Math.abs(b.readInt16LE(i)) / 1000); });
+    assert(half > 1 && h.boatSale.boat.x / T + 0.35 - half >= 153, '船が防波堤にめり込まない ' + half); }
   assert(h.tileAt(Math.floor(sp.x / T), Math.floor(sp.y / T)) === 'c' && Math.floor(sp.y / T) >= 128, '堤防（防波堤）の端にある');
   s.coins = C.BOAT_PRICE - 1; assert(!C.buyBoat(s) && !s.ownedBoat, '足りないと買えない'); s.coins = C.BOAT_PRICE + 5; assert(C.buyBoat(s) && s.ownedBoat && s.coins === 5, '買える'); assert(!C.buyBoat(s) && s.coins === 5, '二度は買えない'); }
 // 北の湖のカヤック（10万コイン）。桟橋の先の横に置いてあり、桟橋の上に売主
