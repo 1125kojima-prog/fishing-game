@@ -1,6 +1,6 @@
 # リアルな魚。assets/models/fish_<id>.blend と確認用の画像 preview_fish_<id>_*.png を作る。
 # 使い方: blender -b --factory-startup -P tools/blender_fish.py -- yamame   （id は下の FISH。省くと nijimasu）
-# 単位は m。どの魚も体長 0.55 で形を作り、最後に実物の体長（len）へ縮める。頭は -Y、背は +Z。素材は Blender の手続き素材（テクスチャ画像なし）。
+# 単位は m。どの魚も体長 0.55 で形を作り、最後に実物の全長（len。尾びれの先まで）に合わせる。頭は -Y、背は +Z。素材は Blender の手続き素材（テクスチャ画像なし）。
 import bpy, bmesh, math, os, sys
 from mathutils import Vector
 
@@ -17,7 +17,7 @@ BOT = [0, .018, .040, .060, .074, .098, .114, .118, .110, .094, .074, .057, .048
 HW = [0, .018, .036, .048, .057, .064, .067, .066, .060, .051, .040, .028, .016, .002]
 
 # ---------- 魚ごとの設定（ニジマスが基準。ほかの魚は違うところだけ書く） ----------
-# depth/width: 体高・体幅の倍率 / eye: 目の大きさの倍率 / mouth: 口の長さ / fork: 尾の切れこみ
+# len: 実物でよく見る大きさの全長 (m) / depth/width: 体高・体幅の倍率 / eye: 目の大きさの倍率 / mouth: 口の長さ / fork: 尾の切れこみ
 # base: 腹(0)→背(1) の色 / band: 体の横の帯 (色, 強さ, 幅) / gill: エラの赤み (色, 強さ) / black: 黒点の (細かさ, しきい値)
 # parr: 小判形の模様 (数, 色, 濃さ, 縦の大きさ) / dots: 丸い点 [(細かさ, 半径, 出る割合, 色, 腹側の端, 背側の端)]
 # net: うろこの網目 (細かさ, 濃さ) / eye_at: 目の位置 (t, 角度) / gill_t: エラぶたの位置 / barbel: ひげ / scute: ぜいご
@@ -525,5 +525,6 @@ if os.environ.get('FISH_NO_RENDER') != '1':
     dy = (P['fin'][0] - 0.17) * L  # 尾が長い魚は、そのぶん後ろを撮る
     shoot('side', (1.7, dy, 0.06), (0, dy, 0))
     shoot('three_quarter', (1.0, -1.15 + dy, 0.5), (0, 0.02 + dy, 0))
-root.scale = [P['len'] / L] * 3  # 撮り終えてから実物の大きさにする
+total = L * (1 + P['fin'][0]) - 0.03  # 吻の先から尾びれの先まで（尾は付け根が 0.03 もぐっている）
+root.scale = [P['len'] / total] * 3  # 撮り終えてから実物の大きさにする
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(MODELS, 'fish_%s.blend' % ID))
