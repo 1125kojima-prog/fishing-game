@@ -1,4 +1,4 @@
-# 船3種: 小型=カヤック / 中型=遊漁船 / 大型=豪華なフィッシングクルーザー。原点は船の中央、船首は -Y。
+# 船4種: 小型=カヤック / 中型=遊漁船 / 自家用の船（売り物） / 大型=豪華なフィッシングクルーザー。原点は船の中央、船首は -Y。
 import os
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blender_common.py'), encoding='utf-8').read())
 
@@ -180,7 +180,65 @@ def cruiser(at):  # 大型の豪華なクルーザー
     box(g, (0.62, 0.12, 0.6), (0, 4.02, 1.85), white, line=0.022)
 
 
+def private_boat(at):  # 自家用の船（港の売り物）。防波堤に横づけするので幅は 2.6m まで
+    g = group('boat_private', at)
+    L, W = 7.4, 2.6
+    sheer = lambda t: 0.62 + 0.5 * max(0, (t - 0.5) / 0.5) ** 2
+    hullc, white, teak, glass, chrome, cream, dark = 0x1f7f86, 0xfdfaf2, 0xb5793f, 0x1d3550, 0xe4e9f2, 0xf2e2c4, 0x2b2b33
+    hull(g, L, W, width_boat, sheer, 1.05, 0x8a3b2e, hullc, 0xf2b84b, white, white, line=0.035)
+    for i in range(11):  # 後ろのチーク甲板
+        box(g, (0.18, 2.5, 0.03), (-0.9 + i * 0.18, 2.3, 0.635), teak if i % 2 else 0xc48a4e, bevel=0.004)
+    # 操縦席: 台・舵輪・風防・いす・屋根
+    box(g, (1.15, 0.8, 0.95), (0, -0.1, 1.08), white, bevel=0.12, line=0.025)
+    box(g, (0.85, 0.05, 0.3), (0, 0.31, 1.32), dark, bevel=0.02)
+    tube(g, [(0.2 * math.cos(a), 0.42, 1.2 + 0.2 * math.sin(a)) for a in [i * math.pi / 8 for i in range(17)]], 0.022, chrome)
+    box(g, (1.2, 0.06, 0.6), (0, -0.36, 1.8), glass, (math.radians(-24), 0, 0), bevel=0.02, line=0.015, glow=0.15)
+    box(g, (1.05, 0.5, 0.5), (0, 1.12, 0.88), white, bevel=0.08, line=0.02)
+    box(g, (1.05, 0.5, 0.14), (0, 1.12, 1.2), cream, bevel=0.06, line=0.018)
+    box(g, (1.05, 0.13, 0.5), (0, 1.36, 1.5), cream, bevel=0.06, line=0.018)
+    for sx in (-1, 1):
+        tube(g, [(sx * 0.68, -0.35, 0.62), (sx * 0.72, -0.25, 2.62)], 0.035, chrome)
+        tube(g, [(sx * 0.68, 1.3, 0.62), (sx * 0.72, 1.25, 2.62)], 0.035, chrome)
+    box(g, (1.8, 2.2, 0.13), (0, 0.5, 2.68), hullc, bevel=0.06, line=0.03)
+    box(g, (1.5, 1.9, 0.06), (0, 0.5, 2.77), white, bevel=0.025)
+    cyl(g, 0.22, 0.18, 0.16, (0, 0.1, 2.88), white, 20, line=0.018)
+    tube(g, [(0.6, 1.3, 2.75), (0.66, 1.5, 4.0)], 0.012, dark)
+    for x in (-0.6, -0.2, 0.2, 0.6):  # 屋根の後ろの竿立て
+        cyl(g, 0.04, 0.04, 0.3, (x, 1.62, 2.75), chrome, 10)
+    for x in (-0.6, 0.2):
+        rod(g, (x, 1.62, 2.8), math.radians(6 if x > 0 else -6), length=1.6)
+    # 船首のクッションと手すり、いかり
+    box(g, (1.25, 1.0, 0.24), (0, -1.45, 0.84), cream, bevel=0.1, line=0.02)
+    box(g, (0.8, 0.6, 0.24), (0, -2.2, 0.94), cream, bevel=0.1, line=0.02)
+    rail(g, L, W, width_boat, sheer, 0.55, 0.98, 0.42, chrome, posts=8)
+    cyl(g, 0.07, 0.07, 0.22, (0, -3.2, 1.12), chrome, 12, X90)
+    # 船尾: いけす・クーラー・船外機
+    box(g, (1.5, 0.5, 0.42), (0, 3.2, 0.83), white, bevel=0.08, line=0.02)
+    box(g, (0.6, 0.4, 0.03), (-0.35, 3.2, 1.05), 0x6ec6e6, bevel=0.01)
+    box(g, (0.62, 0.42, 0.36), (0.55, 1.95, 0.83), 0xe8503a, bevel=0.07, line=0.018)
+    for sx in (-1, 1):
+        box(g, (0.44, 0.56, 0.62), (sx * 0.42, 3.98, 1.0), dark, bevel=0.14, line=0.022)
+        box(g, (0.46, 0.4, 0.08), (sx * 0.42, 3.98, 0.95), 0xf2b84b, bevel=0.02)
+        box(g, (0.18, 0.3, 1.1), (sx * 0.42, 3.95, 0.2), dark, bevel=0.05)
+        for y in (-0.9, 0.7, 2.3):  # 防げん材
+            x = sx * (width_boat((L / 2 - y) / L, W / 2) * 1.03 + 0.05)
+            cyl(g, 0.075, 0.075, 0.42, (x, y, 0.36), white, 12, line=0.012)
+            tube(g, [(x, y, 0.55), (x - sx * 0.06, y, 0.68)], 0.012, dark)
+
+
+def sale_sign(at):  # 売り物の札。買ったら消すので船と別のモデル。原点は船と同じ
+    g = group('boat_private_sign', at)
+    for y in (-2.05, -0.75):
+        cyl(g, 0.035, 0.035, 1.0, (-1.0, y, 1.15), 0x8a5a2b, 8)
+    box(g, (0.07, 1.7, 0.72), (-1.0, -1.4, 1.75), 0xd9483b, bevel=0.03, line=0.02)
+    for sx in (-1, 1):
+        box(g, (0.02, 1.54, 0.56), (-1.0 + sx * 0.035, -1.4, 1.75), 0xfffaf0, bevel=0.005)
+        word(g, '売り物', 0.44, (-1.0 + sx * 0.055, -1.4, 1.75), 0xc0392b, sx * math.radians(90))
+
+
 kayak((5.2, -2.0, 0.14))
 yugyosen((1.0, 0.0, 0.3))
 cruiser((-5.4, 0.8, 0.5))
-finish('boats', (-0.6, 0.2, 1.2), (17, -20, 12), lens=56, water=True)
+private_boat((8.6, 2.0, 0.3))
+sale_sign((8.6, 2.0, 0.3))
+finish('boats', (1.4, 0.2, 1.2), (19, -20, 12), lens=48, water=True)
