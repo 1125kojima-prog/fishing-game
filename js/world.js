@@ -226,9 +226,9 @@
     A.spots = [{ act: 'door', to: 'hotel_in', label: 'ホテルに入る', x: A.hotelDoor.x, y: A.hotelDoor.y }, { act: 'door', to: 'shop_in', label: '釣具屋に入る', x: A.shopDoor.x, y: A.shopDoor.y },
       { act: 'vending', label: 'じはんき（バイク）', x: (c + 0.5) * T, y: (r + 11.3) * T }].concat(A.extraSpots || []);
   });
-  // ---- 木を間引く（地図の外周は残す）。建物や桟橋を置いたあとなので、ほかの配置は変わらない ----
-  const TREE_THIN = 0.875, JUNGLE_THIN = 0.925;   // 密林は木が大きいので多めに
-  [stream, biglake, amazon, sand, rocks, harbor, tropical].forEach(A => { for (let r = 1; r < A.H - 1; r++) for (let c = 1; c < A.W - 1; c++) if (A.grid[r][c] === '#' && hash(c, r, 97) < (A === amazon ? JUNGLE_THIN : TREE_THIN)) A.grid[r][c] = '.'; });
+  // ---- 木を間引く（外周の木が消えても、地図の外は tileAt が '#' を返すので出られない）。建物や桟橋を置いたあとなので、ほかの配置は変わらない ----
+  const TREE_THIN = 0.875, JUNGLE_THIN = 0.925, EDGE_THIN = 0.5;   // 密林は木が大きいので多めに
+  [stream, biglake, amazon, sand, rocks, harbor, tropical].forEach(A => { for (let r = 0; r < A.H; r++) for (let c = 0; c < A.W; c++) { const edge = !r || !c || r === A.H - 1 || c === A.W - 1; if (A.grid[r][c] === '#' && hash(c, r, 97) < (edge ? EDGE_THIN : A === amazon ? JUNGLE_THIN : TREE_THIN)) A.grid[r][c] = '.'; } });
 
   // ---- 建物の中（どのエリアのホテル・釣具屋も同じ間取り。出口から元のエリアへ戻る）----
   // F=床 W=壁 X=家具など（通れない）。props は3D描画用の家具、spots は話しかけ・出入りできる場所
