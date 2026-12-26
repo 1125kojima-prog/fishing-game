@@ -98,7 +98,7 @@
 - 形は `tools/blender_*.py` → `assets/models/*.blend` → `tools/blender_export.py` → `js/models.js`。ホテルはエリアごと、釣具店・灯台・カヤック・遊漁船（港に停泊・飾り）・クルーザー（大型ボート）。
 - 当たり判定は `js/world.js` の `SHOP_SOLIDS` / `HOTEL_SOLIDS`（矩形）。建物の外に出る飾りを動かしたら合わせて直す。港の遊漁船は見た目だけ。
 - ボート: カヤックは全長3m、クルーザーは全長11m（キャラは船尾のいす。船尾が釣る方向を向く）。
-- 木は `tools/blender_trees.py`（エリアごとに2種類）。間引く割合は `js/world.js` の `TREE_THIN` / `JUNGLE_THIN`。
+- 木は `tools/blender_trees.py`（エリアごとに2種類）。間引く割合は `js/world.js` の `TREE_THIN` / `JUNGLE_THIN` / `EDGE_THIN`（外周）。
 - 港の売り物の船（`boatSale`）: `boat_private`（全長7.4m・幅2.6m）を防波堤に横づけ。札 `boat_private_sign` は買う（`state.ownedBoat`）と消える。売主など人物の 3D は持ち主が作る（AI は作らない）。
 - 一部だけ書き出すときは `blender -b --factory-startup -P tools/blender_export.py -- boats`（ほかのモデルは今のまま）。`js/models.js` は1行なので、別々のブランチで同時に書き出すと合流でぶつかる。ぶつかったら合流後に書き出し直す。
 - 大型ボートで沖に出たときは岸の木を描かず、霧（OPENSEA.fog）で隠す。掲示板から乗った場所を game.bigFrom に覚え、「もどる」・夜のホテルはそこへ戻る（砂浜に飛ばない）。
