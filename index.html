@@ -9,6 +9,21 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <!-- ロード画面: 最初の1枚が描けたら main.js が done を付けて消す。スクリプトの読み込みや起動ができなかったら failed -->
+  <div id="loading">
+    <div class="ld-title">釣りコレクション</div>
+    <div class="ld-water"><div class="ld-ring"></div><div class="ld-ring"></div><div class="ld-float"></div></div>
+    <div class="ld-wait" role="status">読み込み中…<small>はじめてのときは、少し時間がかかります</small></div>
+    <div class="ld-fail" role="alert">読み込めませんでした<small>つながりを確かめて、もう一度お試しください</small><button onclick="location.reload()">もう一度</button></div>
+  </div>
+  <script>
+    (function () {
+      const el = document.getElementById('loading'), fail = () => { if (!el.classList.contains('done')) el.classList.add('failed'); };
+      addEventListener('error', e => { if (e.target === window || e.target.tagName === 'SCRIPT') fail(); }, true);
+      addEventListener('unhandledrejection', fail);
+    })();
+  </script>
+
   <canvas id="world"></canvas>
 
   <canvas id="minimap" width="132" height="92" title="タップで地図（M）"></canvas>
