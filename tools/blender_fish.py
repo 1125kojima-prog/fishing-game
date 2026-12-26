@@ -544,9 +544,12 @@ def fin_mat(part, spines=0):
     q = P[part]
     s, r = np.meshgrid((np.arange(768) + 0.5) / 768, (np.arange(384) + 0.5) / 384)
     col, ray = fin_paint(part, s, r, spines)
-    alpha = np.clip(q['a'] + (1 - q['a']) * np.maximum(ray, 1 - step(0.0, 0.25, r)) - 0.12 * r * (1 - ray), 0, 1)
+    solid = 1 - (step(0.4, 0.8, r) if part == 'tail' else step(0.0, 0.25, r))  # 尾は体の端が届く所まで透けない（境目が見えないように）
+    alpha = np.clip(q['a'] + (1 - q['a']) * np.maximum(ray, solid) - 0.12 * r * (1 - ray), 0, 1)
     if 'front' in q:
         alpha = np.maximum(alpha, 1 - step(0.05, 0.11, s))
+    if part == 'paired':  # 付け根は体の色へ溶けこませる
+        alpha = alpha * step(0.02, 0.13, r)
     m, nt, b = new_mat('fish_' + part, 0.42, 0.1)
     t = tex(nt, picture(part + '_color', np.clip(col, 0, 1), alpha))
     nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
@@ -606,7 +609,8 @@ if P['adipose']:  # あぶらびれ
 
 def pectoral(s, r):
     t0, a0, long, p0, p1, shape = P['pec']
-    base = surf(np.full_like(s, t0) + 0.006 * s, rad(a0 - 10 * s))  # 細い付け根から扇形に広がる
+    wide = 1.1 / herm(T, P['bot'], t0)  # 付け根の角度の幅。高い体の魚でも同じ長さになる
+    base = surf(t0 + 0.012 * s - 0.010 * np.sin(np.pi * s), rad(a0 - wide * s))  # 細く丸い付け根から扇形に広がる
     phi = rad(p0 + (p1 - p0) * s)
     d = long * L * even(shape, s) * rounded(s, 0.06, 0.12) * ragged(s, P['paired']['n']) * r
     return base[..., 0] - 0.003 + d * (0.30 - 0.10 * r) + 0.004 * np.sin(np.pi * s) * r, base[..., 1] + d * np.cos(phi) * 0.96, base[..., 2] + d * (np.sin(phi) - 0.12 * r)
