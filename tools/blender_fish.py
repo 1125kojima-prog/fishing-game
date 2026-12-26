@@ -23,7 +23,7 @@ T = [0, .015, .05, .10, .16, .25, .35, .45, .55, .65, .75, .85, .93, 1]
 # mouth: 口 (長さ, 下がり, すき間, 上あごの板の太さ, 下あごの出) / lip: 唇の色（なければ体の色のまま）
 # gill: エラぶた (後ろの端の t, 弓なりの深さ)
 # base: 腹(0)→背(1) の色 / cheek: ほおの色 (色, 強さ) / shine: 銀色の強さ
-# scale: うろこ (前後の数, 片側の段数, 濃さ, 凹凸) / line: 側線の濃さ
+# scale: うろこ (前後の数（頭のぶんも入る。エラから後ろは約7割）, 片側の段数, 濃さ, 凹凸) / line: 側線の濃さ
 # fins: 背とおなかのヒレ [(素材, 背=1 腹=-1, 始まり, 幅, 後ろへの傾き(前,後ろ), 高さ, 前→後ろの高さの形, とげの数)]
 # pec: むなびれ (t, 角度, 長さ, 上のふちの向き, 下のふちの向き, 長さの形) / pel: はらびれ (t, 長さ) / fin: 尾 (長さ, 高さ, 付け根の高さ, 切れこみ)
 # ヒレの色: dict(c=(付け根, 先), n=すじの数, ray=すじの色, a=膜の不透明度, front=前のふちの色, end=先のふちの色, low=下半分の色, spot=黒点)
@@ -56,7 +56,11 @@ FISH = {
     'nijimasu': NIJIMASU,
     'yamame': YAMAME,
     # アマゴ: ヤマメに朱点、尾のふちが赤い
-    'amago': dict(YAMAME, eye=(0.098, 20, 0.031, 0.5), tail=F(0x6e6a50, 0x7e6c50, 22, low=0xb4442c, end=0x9a4a34), adipose=F(0x7a7450, 0xb8543a, 1, a=1)),
+    'amago': dict(
+        YAMAME,
+        top=[0, .022, .044, .067, .089, .116, .133, .134, .120, .098, .075, .057, .048, .046],
+        bot=[0, .020, .043, .067, .091, .119, .136, .139, .127, .103, .075, .054, .046, .045],
+        eye=(0.098, 20, 0.031, 0.5), tail=F(0x6e6a50, 0x7e6c50, 22, low=0xb4442c, end=0x9a4a34), adipose=F(0x7a7450, 0xb8543a, 1, a=1)),
     # イワナ: 背は虫食い状につながる白い点、腹は橙、ヒレの前のふちが白い、口が目の後ろまで届く
     'iwana': dict(
         NIJIMASU, len=0.30, shine=0.12, scale=(170, 58, 0.12, 0.12),
@@ -69,7 +73,7 @@ FISH = {
         tail=F(0x66543a, 0x74563a, 22, low=0x9a5a34), adipose=F(0x6a5a40, 0xa06a3c, 1, a=1), fin=(0.16, 0.12, 0.039, 0.12)),
     # マダイ: 高い体、急なひたい、低い口、赤銅色に青い点、長くとがったむなびれ
     'madai': dict(
-        PLAIN, len=0.60, nose=-0.062, shine=0.35, scale=(52, 21, 0.42, 0.5), line=0.55,
+        PLAIN, len=0.60, nose=-0.062, shine=0.35, scale=(79, 32, 0.34, 0.45), line=0.55,
         top=[0, .034, .082, .136, .180, .222, .238, .234, .210, .172, .124, .076, .052, .047],
         bot=[0, .022, .050, .084, .118, .160, .192, .200, .190, .158, .112, .066, .048, .045],
         hw=[0, .020, .038, .054, .067, .080, .085, .082, .071, .056, .040, .025, .014, .0015],
@@ -94,7 +98,7 @@ FISH = {
         pec=(0.325, 6, 0.21, -4, -24, [0.9, 1, 0.66, 0.42, 0.27, 0.2]), pel=(0.345, 0.085), fin=(0.21, 0.20, 0.016, 0.66), extra=['keel']),
     # ブラックバス: 緑の背、ふぞろいな斑点がつながる帯、目の後ろまで裂けた大きな口、出っぱった下あご
     'bass': dict(
-        PLAIN, len=0.40, nose=-0.004, shine=0.2, scale=(64, 25, 0.32, 0.35), line=0.3,
+        PLAIN, len=0.40, nose=-0.004, shine=0.2, scale=(88, 34, 0.32, 0.35), line=0.3,
         top=[0, .024, .050, .076, .102, .136, .156, .154, .138, .114, .087, .065, .054, .051],
         bot=[0, .026, .054, .080, .102, .126, .138, .137, .126, .104, .078, .058, .050, .048],
         hw=[0, .021, .041, .056, .067, .077, .080, .076, .066, .053, .039, .026, .015, .0015],
@@ -106,7 +110,7 @@ FISH = {
         tail=F(0x5a6240, 0x747a56, 20, a=0.75), pec=(0.315, -34, 0.155, 2, -48, [0.75, 0.95, 1, 0.92, 0.75, 0.55]), pel=(0.345, 0.12), fin=(0.19, 0.135, 0.049, 0.16), extra=[]),
     # コイ: 大きなうろこ、低く小さな口とひげ2対、長い背びれ、尾の下半分と腹側のヒレが橙
     'koi': dict(
-        PLAIN, len=0.60, nose=-0.050, shine=0.15, scale=(36, 13, 0.75, 1.0), line=0.4, barbel=True,
+        PLAIN, len=0.60, nose=-0.050, shine=0.15, scale=(48, 17, 0.75, 1.0), line=0.4, barbel=True,
         top=[0, .026, .060, .094, .124, .160, .180, .178, .156, .126, .094, .069, .057, .054],
         bot=[0, .020, .040, .064, .088, .120, .142, .146, .134, .108, .080, .060, .052, .050],
         hw=[0, .024, .045, .061, .074, .088, .093, .089, .076, .059, .043, .028, .016, .0015],
@@ -186,8 +190,8 @@ def dots(x, y, cell, r0, r1, keep, seed, wob=0.3):
             dx, dy = (i + 0.15 + 0.7 * q[0]) * cell - x, (j + 0.15 + 0.7 * q[1]) * cell - y
             some = keep
             if np.ndim(keep) == 2:  # 点の中心の値で決める（ピクセルごとに決めると点が欠ける）
-                ky = np.clip(np.arange(H)[:, None] + dy / girth[None, :] * H, 0, H - 1).astype(int)
-                some = keep[ky, np.clip(np.arange(W)[None, :] + dx * W, 0, W - 1).astype(int)]
+                kx = np.clip((x + dx) * W, 0, W - 1).astype(int)
+                some = keep[ROW[np.clip((y + dy - arc.min()) / np.ptp(arc) * (H - 1), 0, H - 1).astype(int), kx], kx]
             out = np.maximum(out, (1 - step(0.75, 1.1, np.hypot(dx, dy) * w / r)) * (q[3] < some))
     return out
 
@@ -206,6 +210,7 @@ def surf(t, th):
     x = herm(T, P['hw'], t) * pw(c)
     if 'keel' in P['extra']:  # 尾の付け根の横の出っぱり
         x = x + np.sign(c) * 0.013 * bell(t - 0.955, 0.035) * bell(z, 0.007)
+    x = x * (1 - 0.95 * step(0.95, 1.0, t))  # 端を尾びれの厚みの中へ沈め、境目の段をなくす
     y = t - 0.5 + 0.008 * np.clip((t - 0.9) / 0.1, 0, 1) ** 2 * c * c  # 尾の付け根は後ろへ丸くふくらむ
     return np.stack(np.broadcast_arrays(x * L, y * L, z * L), -1)
 
@@ -236,19 +241,19 @@ def features(t, a):
     # エラぶた: 後ろの端は弓なり。手前にもう1本の溝
     bow = lambda q: ((q - 8) / 65) ** 2
     te = GILL_T - GILL_BOW * bow(a) * np.where(a < 8, 1.0, 0.8) + 0.006 * bell(a - 14, 12) + 0.003 * np.sin(a / 9)
-    s, fade = t - te, step(-86, -72, a) * (1 - step(34, 56, a))
-    flap = step(-0.07, -0.004, s) * (1 - step(0, 0.0045, s)) * fade
-    slot = bell(s - 0.0055, 0.0038) * fade
-    pre = bell(t - (te - 0.30 * GILL_T - 0.012 + 0.02 * np.clip(-a / 60, 0, 1)), 0.0036) * step(-62, -48, a) * (1 - step(18, 34, a))
+    s, fade = t - te, step(-86, -72, a) * (1 - step(22, 58, a))
+    flap = step(-0.07, -0.004, s) * (1 - step(0, 0.007, s)) * fade
+    slot = bell(s - 0.0065, 0.0055) * fade
+    pre = bell(t - (te - 0.30 * GILL_T - 0.012 + 0.02 * np.clip(-a / 60, 0, 1)), 0.0055) * step(-62, -48, a) * (1 - step(18, 34, a))
     mid = bell(a + 22 + 260 * (s + 0.05), 2.2) * step(-0.075, -0.06, s) * (1 - step(-0.012, -0.004, s))  # エラぶたの骨の継ぎ目
     # 目のくぼみと鼻のあな
     e = np.hypot(t - EYE_T, z - EYE_Z) / EYE_R
     socket, ring = 1 - step(0.86, 1.02, e), bell(e - 1.16, 0.14)
     nose = sum(bell(np.hypot(t - EYE_T + EYE_R * f + 0.004, (z - EYE_Z - EYE_R * 0.15) * 1.2), 0.0026) for f in (1.35, 1.75))
     hw = herm(T, P['hw'], t)
-    out = (-np.minimum(0.020, 0.012 + 0.35 * hw) * slit + 0.0042 * plate + 0.0030 * lip - 0.0018 * rim + 0.0062 * flap - 0.0045 * slot
-           - 0.0020 * pre - 0.0010 * mid - 0.0065 * socket + 0.0016 * ring - 0.0028 * nose)
-    dark = np.clip(0.75 * slot + 0.42 * pre + 0.2 * mid + 0.34 * rim + 0.85 * nose + 0.35 * bell(e - 1.03, 0.05), 0, 1)
+    out = (-np.minimum(0.020, 0.012 + 0.35 * hw) * slit + 0.0042 * plate + 0.0030 * lip - 0.0018 * rim + 0.0050 * flap - 0.0030 * slot
+           - 0.0013 * pre - 0.0006 * mid - 0.0065 * socket + 0.0016 * ring - 0.0028 * nose)
+    dark = np.clip(0.42 * slot + 0.18 * pre + 0.08 * mid + 0.34 * rim + 0.85 * nose + 0.35 * bell(e - 1.03, 0.05), 0, 1)
     shift = -jut * (1 - step(0, 0.09, t)) * (1 - step(-0.004, 0.003, d))
     return out, dark, slit, np.maximum(plate * (1 - k * 0.4), lip), shift, step(0.0, 0.004, s)
 
@@ -261,6 +266,7 @@ dv = 0.5 + 0.5 * np.sin(rad(aa))
 arc = np.cumsum(np.linalg.norm(np.diff(pos, axis=0, prepend=pos[:1]), axis=2), axis=0)  # 腹の中心からの長さ
 girth = arc[-1]
 arc = arc - arc[H // 2] + 1.0  # 脇腹のまん中を基準にする
+ROW = np.stack([np.interp(np.linspace(arc.min(), arc.max(), H), arc[:, c], np.arange(H)) for c in range(W)], 1).astype(int)  # 長さ→画像の行
 relief, dark, slit, lips, _, behind = features(tt, aa)
 
 
@@ -287,6 +293,30 @@ def scales(n, rows):
             hit = (r < 1) & (c < best)  # 頭側のうろこが上に重なる
             best, near, idr = np.where(hit, c, best), np.where(hit, r, near), np.where(hit, tab[(i0 + di) & 255, j & 255], idr)
     return near, idr
+
+
+def fin_paint(part, s, r, spines=0):
+    """ヒレの色と、すじ（先で枝分かれ）の濃さ。s は前→後ろ、r は付け根→先"""
+    q = P[part]
+    n = spines or q['n']
+    f = (s * n) % 1
+    if spines:  # とげは1本の太いすじ。歯の前側に立つ
+        ray = bell(f - 0.09, 0.075)
+    else:
+        split = 0.20 * step(0.35, 1.0, r)
+        ray = np.maximum(bell(f - 0.5 - split, 0.085), bell(f - 0.5 + split, 0.085)) * (1 - 0.35 * r)
+    col = np.stack([np.interp(r, [0, 1], [rgb(c)[k] for c in q['c']]) for k in range(3)], -1)
+    if 'low' in q:  # 尾の下半分（s=0 が下）
+        col = lay(col, q['low'], 0.75 * (1 - step(0.12, 0.5, s)) * step(0.1, 0.7, r))
+    col = lay(col, q['ray'], 0.42 * ray)
+    col = col * (1 + 0.18 * (noise(s * 9, r * 5, 81) - 0.5) + 0.10 * (np.sin(r * 90) > 0.6) * ray)[..., None]  # 節のあるすじ
+    if 'front' in q:
+        col = lay(col, q['front'], 0.95 * (1 - step(0.05, 0.11, s)))
+    if 'end' in q:
+        col = lay(col, q['end'], 0.9 * step(0.86, 0.96, r + 0.04 * (noise(s * 20, r * 4, 82) - 0.5)))
+    if 'spot' in q:
+        col = lay(col, 0x1c1e18, 0.9 * dots(s, r * 0.8, 0.09 if part != 'adipose' else 0.3, 0.018, 0.030, 0.8, 83))
+    return col, ray
 
 
 def paint_body():
@@ -318,18 +348,19 @@ def paint_body():
         col = lay(col, 0x1c1e18, 0.92 * dots(x, y, 0.0150, 0.0026, 0.0046, keep, 11, wob=0.2))
     if ID in ('yamame', 'amago'):
         col = lay(col, 0xd08878, (0.42 if ID == 'yamame' else 0.25) * bell(dv - 0.52, 0.09) * step(0.24, 0.34, tt))
-        rng = np.random.default_rng(5 if ID == 'yamame' else 9)
+        num, fat, seed = (9, 1, 5) if ID == 'yamame' else (8, 1.18, 23)  # 数と太さは個体差。2匹が同じ並びに見えないように変える
+        rng = np.random.default_rng(seed)
         marks = np.zeros(tt.shape)
-        for i in range(9):  # パーマーク: 大きさのそろわない縦長の小判形
-            tc = 0.315 + 0.073 * i + rng.uniform(-0.006, 0.006)
+        for i in range(num):  # パーマーク: 大きさのそろわない縦長の小判形
+            tc = 0.315 + 0.584 / (num - 1) * i + rng.uniform(-0.009, 0.009)
             tall = np.interp(tc, [0.3, 0.55, 0.9], [0.056, 0.054, 0.028]) * rng.uniform(0.85, 1.12)
-            wide = np.interp(tc, [0.3, 0.9], [0.0195, 0.0155]) * rng.uniform(0.85, 1.15)
+            wide = np.interp(tc, [0.3, 0.9], [0.0195, 0.0155]) * fat * rng.uniform(0.85, 1.15)
             r = np.hypot((x - tc - 0.06 * (y - 1)) / wide, (y - 1.0 - rng.uniform(-0.004, 0.006)) / tall) + 0.5 * (noise(x * 60, y * 40, 21) - 0.5)
             marks = np.maximum(marks, 1 - step(0.72, 1.08, r))
         col = lay(col, 0x4a585e, 0.70 * marks)
         keep = 0.62 * step(0.62, 0.78, dv)
-        col = lay(col, 0x22241c, 0.88 * dots(x, y, 0.021, 0.0030, 0.0055, keep, 12))
-        col = lay(col, 0x55606a, 0.65 * dots(x, y, 0.036, 0.0045, 0.0085, 0.55 * step(0.2, 0.26, dv) * (1 - step(0.34, 0.4, dv)) * behind, 14))  # 腹側の薄い点
+        col = lay(col, 0x22241c, 0.88 * dots(x, y, 0.021, 0.0030, 0.0055, keep, seed + 7))
+        col = lay(col, 0x55606a, 0.65 * dots(x, y, 0.036, 0.0045, 0.0085, 0.55 * step(0.2, 0.26, dv) * (1 - step(0.34, 0.4, dv)) * behind, seed + 9))  # 腹側の薄い点
         if ID == 'amago':
             keep = 0.62 * step(0.42, 0.50, dv) * (1 - step(0.80, 0.9, dv)) * behind
             m = dots(x, y, 0.030, 0.0034, 0.0056, keep, 31, wob=0.2)
@@ -383,7 +414,16 @@ def paint_body():
 
     if P['lip']:
         col = lay(col, P['lip'], 0.7 * lips)
-    col = lay(col, P['tail']['c'][0], 0.8 * step(0.91, 1.0, tt + 0.05 * wob))  # 尾びれの色へなじませる
+    # 尾びれの色とすじを体の端まで続ける（tail() の式を逆にたどって同じ場所に描く）
+    long, tall, foot, fork = P['fin']
+    z = pos[..., 2] / foot
+    for _ in range(3):
+        r = np.clip((pos[..., 1] - 0.5 + 0.03 / L) / long / (1 - fork + fork * np.abs(z) ** 1.5), 0, 1)
+        z = np.clip(pos[..., 2] / (foot * 0.96 + r ** 0.62 * (tall - foot)), -1, 1)
+    c, ray = fin_paint('tail', (z + 1) / 2, r)
+    m = step(0.948, 0.985, tt + 0.05 * wob)
+    col = col + (c - col) * m[..., None]
+    bump = bump * (1 - m) + 1.4 * ray * m
     col = col * (1 - 0.72 * dark)[..., None]
     col = lay(col, 0x4a2622, slit)
     grain = noise(tt * 420, arc * 420, 3, 2) - 0.5
@@ -501,27 +541,9 @@ bm.free()
 
 # ---------- ヒレ ----------
 def fin_mat(part, spines=0):
-    """すじ（先で枝分かれ）と膜を描いた素材。横が前→後ろ、縦が付け根→先"""
     q = P[part]
     s, r = np.meshgrid((np.arange(768) + 0.5) / 768, (np.arange(384) + 0.5) / 384)
-    n = spines or q['n']
-    f = (s * n) % 1
-    if spines:  # とげは1本の太いすじ。歯の前側に立つ
-        ray = bell(f - 0.09, 0.075)
-    else:
-        split = 0.20 * step(0.35, 1.0, r)
-        ray = np.maximum(bell(f - 0.5 - split, 0.085), bell(f - 0.5 + split, 0.085)) * (1 - 0.35 * r)
-    col = np.stack([np.interp(r, [0, 1], [rgb(c)[k] for c in q['c']]) for k in range(3)], -1)
-    if 'low' in q:  # 尾の下半分（s=0 が下）
-        col = lay(col, q['low'], 0.75 * (1 - step(0.12, 0.5, s)) * step(0.1, 0.7, r))
-    col = lay(col, q['ray'], 0.42 * ray)
-    col = col * (1 + 0.18 * (noise(s * 9, r * 5, 81) - 0.5) + 0.10 * (np.sin(r * 90) > 0.6) * ray)[..., None]  # 節のあるすじ
-    if 'front' in q:
-        col = lay(col, q['front'], 0.95 * (1 - step(0.05, 0.11, s)))
-    if 'end' in q:
-        col = lay(col, q['end'], 0.9 * step(0.86, 0.96, r + 0.04 * (noise(s * 20, r * 4, 82) - 0.5)))
-    if 'spot' in q:
-        col = lay(col, 0x1c1e18, 0.9 * dots(s, r * 0.8, 0.09 if part != 'adipose' else 0.3, 0.018, 0.030, 0.8, 83))
+    col, ray = fin_paint(part, s, r, spines)
     alpha = np.clip(q['a'] + (1 - q['a']) * np.maximum(ray, 1 - step(0.0, 0.25, r)) - 0.12 * r * (1 - ray), 0, 1)
     if 'front' in q:
         alpha = np.maximum(alpha, 1 - step(0.05, 0.11, s))
