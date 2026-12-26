@@ -71,7 +71,7 @@
 ## 2026-12-16 の追加（見た目担当への連絡を含む）
 - 見た目担当（design ブランチ）にお願い: ①港の防波堤の南端の **船の売主と船のモデル**（位置は `Wd.areas.harbor.boatSale.seller / .boat` の x・y・yaw）。いまは当たり判定と「話しかける」ボタンだけで、3D の姿はない。②あわせるボタン `#btn-strike`（css/style.css の末尾に最小のスタイルを足してある）と、竿を振りあげるモーション（#7）。
 - 持ち主の依頼で `js/render3d.js` の魚影を変えた: 魚種ごとのシルエット（`fishart.js` の silhouette）・濃さ・大物の背びれ。数値は render3d.js の `SHADOW`。アタリ中は仕掛けへ寄ってくる影も出る。design と合流するときはここがぶつかるかもしれない。
-- 見た目担当にお願い（#19 時合い）: 鳥が群れて飛ぶ様子と水面のしぶきを `js/render3d.js` に。場所は `state.jiai`（{ area, x, y, until }、x・y はピクセル）。効く範囲は `C.JIAI.radius` タイル。いまはミニマップと地図の印（js/ui/map.js）と知らせだけ。
+- 時合いの鳥の群れと水しぶき（#19）: `js/render3d.js` の `FLOCK`・`updateFlock`。`state.jiai` の場所（{ area, x, y, until }、x・y はピクセル）に鳥が集まって突っこみ、小魚のしぶきが上がる。終わると散る。効く範囲は `C.JIAI.radius` タイルで、鳥もその中を飛ぶ。動きは時刻だけで決まる。全エリア同じ鳥（カモメ風）。
 - 泳ぐ魚影（#33）: 位置と魚種は `js/shoal.js`（`game.shoal`）が持つようにした。`render3d.js` の魚影の描画は `game.shoal[i]`（x・z はタイル、rot、fish、size、wet）を描くだけに変えてある（動きの計算は消した）。design 側で魚影まわりを触っているなら、ここの差分に注意。数字は `C.SHOAL`。
 - カヤック（#38）: 乗り物の上でも魚影が見える・ねらえるようにした（`render3d.js` の魚影の描画から `onBoat` の条件を外した）。沖（岸から `C.SHOAL.shore` タイル以上）では、影のない所の魚が大きめ（`C.SHOAL.offUp`）。
 - 材質（#39）: `toon()` を `MeshStandardMaterial` に替え、輪郭線（`outlineMat`・`outlineGeo`・`part()` の裏面）を消した。光の強さの倍率は `LIGHT`（`render3d.js` 冒頭）。#40 のトーンマッピングを入れたら見直す。

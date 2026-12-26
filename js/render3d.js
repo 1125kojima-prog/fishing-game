@@ -515,6 +515,57 @@
     life.gulls.forEach((g, i) => { g.visible = kind === 'gulls' && !night && weather !== 'rainy'; if (!g.visible) return; const u = g.userData, a = u.a + t * u.sp;
       g.position.set(cx + Math.cos(a) * u.r, u.y + Math.sin(t * 0.8 + i) * 0.5, cz + Math.sin(a) * u.r); const flap = 0.7 + 0.3 * Math.abs(Math.sin(t * 6 + i)); g.scale.set(0.9, 0.45 * flap, 1); });
   }
+  // ===== 時合いの鳥の群れと水しぶき（state.jiai の場所。#19）=====
+  // birds: 数 / y: 飛ぶ高さ / span: はねの先まで（m） / dive: 突っこむ間かくと時間（秒） / leap: 小魚がはねる場所の数 / far: 集まる前の遠さ
+  const FLOCK = { birds: 9, y: [2.4, 4.6], span: 0.68, dive: [4.5, 1.5], leap: 7, drops: 9, far: 5, inT: 2, outT: 3 };
+  const flock = { k: 0, area: null, x: 0, z: 0, birds: null };
+  function buildFlock() {
+    const mat = toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), col = new THREE.Color();
+    const geoOf = (pos, colors, index) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colors.flatMap(c => col.set(c).toArray()), 3)); g.setIndex(index); g.computeVertexNormals(); return g; };
+    // 体: くちばし（+z）から尾へ、輪切りを並べる [z, 横, 縦, 高さ, 色]
+    const rings = [[0.36, 0.004, 0.004, 0.02, 0xf0a030], [0.27, 0.022, 0.022, 0.03, 0xf0a030], [0.265, 0.04, 0.04, 0.035, 0xffffff], [0.2, 0.06, 0.06, 0.04, 0xffffff], [0.12, 0.06, 0.06, 0.02, 0xffffff], [0, 0.085, 0.085, 0, 0xffffff], [-0.14, 0.065, 0.06, 0, 0xf2f4f8], [-0.24, 0.05, 0.02, 0.01, 0xf2f4f8], [-0.38, 0.1, 0.006, 0.01, 0xffffff]], SEG = 8;
+    const bp = [], bc = [], bi = [];
+    rings.forEach(([z, w, h, y, c], r) => { for (let s = 0; s < SEG; s++) { const a = s / SEG * Math.PI * 2; bp.push(Math.cos(a) * w, y + Math.sin(a) * h, z); bc.push(c); if (r) { const n = (s + 1) % SEG, p = (r - 1) * SEG, q = r * SEG; bi.push(p + s, p + n, q + s, p + n, q + n, q + s); } } });
+    // はね: 付け根→ひじ→先（先は黒い）。左右は別の形にして、面の向きをそろえる
+    const wing = s => { const L = FLOCK.span, p = [[0.04, 0.02, 0.1], [0.04, 0.02, -0.1], [L * 0.45, 0.07, 0.15], [L * 0.45, 0.07, -0.07], [L * 0.8, 0.05, 0.06], [L * 0.8, 0.05, -0.07], [L, 0.03, -0.09]];
+      const f = [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5]; return geoOf(p.flatMap(v => [v[0] * s, v[1], v[2]]), [0xdfe5ee, 0xffffff, 0xb9c3d2, 0xdfe5ee, 0x3a3f4c, 0x3a3f4c, 0x22252e], s > 0 ? f : f.slice().reverse()); };
+    const inst = (g, m, n) => { const im = new THREE.InstancedMesh(g, m, n); im.frustumCulled = false; im.visible = false; scene.add(im); return im; };
+    flock.birds = [geoOf(bp, bc, bi), wing(1), wing(-1)].map(g => inst(g, mat, FLOCK.birds));
+    const n = FLOCK.birds + FLOCK.leap; flock.rings = inst(new THREE.RingGeometry(0.6, 1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }), n);
+    const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * FLOCK.drops * 3), 3));
+    flock.drops = new THREE.Points(dg, new THREE.PointsMaterial({ map: dotTex('rgba(255,255,255,1)', 'rgba(255,255,255,0.8)'), color: 0xffffff, size: 0.32, transparent: true, depthWrite: false, toneMapped: false })); flock.drops.frustumCulled = false; flock.rings.renderOrder = flock.drops.renderOrder = 3;   // 水面（半透明）より後に描く。前に描くと水に塗りつぶされる
+    flock.drops.visible = false; scene.add(flock.drops);
+  }
+  const flockM = new THREE.Matrix4(), flockW = new THREE.Matrix4(), flockE = new THREE.Euler(0, 0, 0, 'YXZ'), flockQ = new THREE.Quaternion(), flockP = new V3(), flockS = new V3(1, 1, 1);
+  // 鳥 i の時刻 t の位置。すべて t だけで決まる（前のフレームを覚えない）
+  function birdAt(i, t, out) {
+    const R = root.GameCore.JIAI.radius, away = 1 - flock.k, far = 1 + away * away * FLOCK.far, dir = i % 3 ? 1 : -1, a = i * 2.4 + dir * t * (0.75 + (i % 4) * 0.12), r = R * (0.3 + 0.55 * hash(i, 1, 7)) * far;
+    const u = (t + i * 1.7) % (FLOCK.dive[0] + i * 0.6), d = u < FLOCK.dive[1] ? Math.sin(u / FLOCK.dive[1] * Math.PI) ** 2 : 0, y = FLOCK.y[0] + (FLOCK.y[1] - FLOCK.y[0]) * hash(i, 2, 7) + Math.sin(t * 1.1 + i) * 0.25;
+    out.set(flock.x + Math.cos(a) * r, y + away * 7, flock.z + Math.sin(a) * r); out.y += (WATER_Y + 0.12 - out.y) * d * (away < 0.3 ? 1 : 0); return u;
+  }
+  function updateFlock(j, area, t, dt, hide) {
+    if (!flock.birds) { if (!j) return; buildFlock(); }
+    const on = !!j && j.area === area.id && !hide;
+    if (flock.area !== area || hide) { flock.area = area; flock.k = 0; }
+    if (on) { flock.x = j.x * U; flock.z = j.y * U; }
+    flock.k = Math.min(1, Math.max(0, flock.k + (on ? dt / FLOCK.inT : -dt / FLOCK.outT)));
+    const show = flock.k > 0; [...flock.birds, flock.rings, flock.drops].forEach(o => { o.visible = show; }); if (!show) return;
+    const next = new V3(), dp = flock.drops.geometry.attributes.position, wet = (x, z) => area.isWaterPx(x * T, z * T);
+    // しぶき n: (x, z) で age 秒前に上がった
+    const splash = (n, x, z, age, size) => { const ok = age >= 0 && age < 0.8 && wet(x, z), k = age / 0.8;
+      flockS.setScalar(ok ? size * (0.25 + k * 0.9) * Math.min(1, (1 - k) * 3) : 0); flockM.compose(flockP.set(x, WATER_Y + 0.05, z), flockQ.identity(), flockS); flock.rings.setMatrixAt(n, flockM);
+      for (let q = 0; q < FLOCK.drops; q++) { const a = q * 2.4 + n, v = size * (0.5 + 0.6 * hash(n, q, 3)); dp.setXYZ(n * FLOCK.drops + q, x + Math.cos(a) * v * age, ok ? Math.max(WATER_Y, WATER_Y + (2.8 + 1.8 * hash(q, n, 5)) * size * age - 4.9 * age * age) : -50, z + Math.sin(a) * v * age); } };
+    for (let i = 0; i < FLOCK.birds; i++) {
+      const u = birdAt(i, t, flockP), diving = u < FLOCK.dive[1]; birdAt(i, t + 0.05, next); next.sub(flockP);
+      const yaw = Math.atan2(next.x, next.z), pitch = -Math.atan2(next.y, Math.hypot(next.x, next.z)) * 0.8, flap = diving && u < FLOCK.dive[1] / 2 ? 0.75 : Math.sin(t * (8 + i % 3) + i * 2) * 0.55 + 0.12;   // 突っこむときははねをすぼめて上げる
+      flockM.compose(flockP, flockQ.setFromEuler(flockE.set(pitch, yaw, (i % 3 ? 1 : -1) * 0.25)), flockS.setScalar(1)); flock.birds[0].setMatrixAt(i, flockM);
+      flock.birds[1].setMatrixAt(i, flockW.makeRotationZ(flap).premultiply(flockM)); flock.birds[2].setMatrixAt(i, flockW.makeRotationZ(-flap).premultiply(flockM));
+      const age = u - FLOCK.dive[1] / 2; birdAt(i, t - age, next); splash(i, next.x, next.z, flock.k > 0.7 ? age : -1, 1);
+    }
+    for (let i = 0; i < FLOCK.leap; i++) { const P = 1.1 + i * 0.17, n = Math.floor(t / P), a = hash(n, i, 11) * 6.28, r = root.GameCore.JIAI.radius * 0.8 * Math.sqrt(hash(n, i, 12));   // 小魚がはねる
+      splash(FLOCK.birds + i, flock.x + Math.cos(a) * r, flock.z + Math.sin(a) * r, on ? t - n * P : -1, 0.8); }
+    [...flock.birds, flock.rings].forEach(o => { o.instanceMatrix.needsUpdate = true; }); dp.needsUpdate = true;
+  }
   function buildTerrain(area) {
     if (area.interior) return buildInterior(area);
     const W = area.W, H = area.H, G = area.grid, group = new THREE.Group();
@@ -956,6 +1007,7 @@
   R3.playerRig = () => P;   // テスト・デバッグ用
   R3.cameraPos = () => camera && { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: cam.yaw };   // テスト・デバッグ用
   R3.runFx = () => ({ wake: fx.wake.visible, dx: fx.wake.position.x - fx.fish.position.x, dz: fx.wake.position.z - fx.fish.position.z, shadow: fx.fish.visible });   // テスト・デバッグ用
+  R3.flockInfo = () => ({ k: flock.k, visible: !!flock.birds && flock.birds[0].visible, x: flock.x, z: flock.z });   // テスト・デバッグ用
   R3.fishPos = () => fx.fightFish && fx.fightFish.visible ? { x: fx.fightFish.position.x, z: fx.fightFish.position.z, sx: fx.fightFish.position.clone().project(camera).x } : null;   // テスト・デバッグ用
   R3.zoom = k => { cam.dist = Math.min(10, Math.max(2.2, cam.dist * k)); };   // ホイール／ピンチでズーム
   R3.snap = () => { cam.init = false; };
@@ -1009,6 +1061,7 @@
     if (indoor) { sunSprite.visible = false; renderer.setClearColor(0x2b2230); scene.fog.near = 200; scene.fog.far = 400; sun.color.set(0xfff0d8); sun.intensity = 0.38; hemi.intensity = 0.46; hemi.color.set(0xfff6ea); hemi.groundColor.set(0xb89a7a); }
     else { const fg = game.big ? OPENSEA.fog : (atm && atm.fog) || [22, 80], wet = state.weather === 'rainy' ? 0.6 : state.weather === 'cloudy' ? 0.85 : 1; scene.fog.near = fg[0] * wet; scene.fog.far = fg[1] * wet; hemi.color.set(0xffffff); }
     updateLife(atm || {}, camera.position.x, camera.position.z, t, dt, state.clock, state.weather, indoor);
+    updateFlock(state.jiai, area, t, dt, indoor || !!game.big);
     { const lh = view.group && view.group.userData.lighthouse; if (lh) { lh.userData.beam.rotation.y = t * 0.8; lh.userData.beam.visible = night || state.clock >= 17.5 || state.weather !== 'sunny'; }
       const lamps = view.group && view.group.userData.lamps; if (lamps) lamps.forEach(m => m.color.set(night || state.clock >= 17.5 ? 0xfff0b0 : 0xd8d8d0));
       const bts = view.group && view.group.userData.boats; if (bts) bts.forEach(b => { b.position.y = Math.sin(t * 1.2 + b.userData.bob) * 0.05; b.rotation.z = Math.sin(t * 0.9 + b.userData.bob) * 0.04; }); }

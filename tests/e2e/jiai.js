@@ -13,4 +13,8 @@ module.exports = () => run('時合い', async (p, { ev, assert }) => {
     g.castDir = { x: dx / d, y: dy / d }; Object.assign(g.fs, { phase: 'retrieve', dist: d / 32 + off, rod: GameCore.rodOf(window.__game.state()), reel: GameCore.reelOf(window.__game.state()), bait: GameData.BAITS[0], nibble: null, peck: null, peckSeq: 0, coolT: 99, msg: '' }); }, off);
   await put(0); await p.waitForTimeout(300); assert(await ev(() => window.__game.game.fs.jiai === true), '仕掛けが時合いの場所にある');
   await put(-6); await p.waitForTimeout(300); assert(await ev(() => window.__game.game.fs.jiai === false), '離れると効かない');
+  // 鳥の群れが、その場所の上に集まり、終わると散って消える
+  await p.waitForFunction(() => { const f = GameRender3D.flockInfo(), j = window.__game.state().jiai; return j && f.visible && f.k === 1 && Math.abs(f.x - j.x / 32) < 0.01 && Math.abs(f.z - j.y / 32) < 0.01; }, null, { timeout: 15000 });
+  await ev(() => { window.__game.state().jiai = null; });
+  await p.waitForFunction(() => !GameRender3D.flockInfo().visible, null, { timeout: 20000 });
 }, { width: 1100, height: 700 });
