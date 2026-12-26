@@ -441,6 +441,15 @@ assert(!W.areas.shop_in.props.some(p => p.type === 'bikestand'), '釣具屋に�
   // 広げた分の余白（片側）がゆれの幅より大きい: 横向きスマホ・縦向きスマホ・PC
   for (const [w, h] of [[844, 390], [390, 844], [1920, 1080]]) { const k = Fe.coverScale(Fe.SHAKE_PX_BIG, w, h); assert((k - 1) * Math.min(w, h) / 2 > Fe.SHAKE_PX_BIG && k >= 1.03, 'ゆれてもすき間が出ない ' + w + 'x' + h); } }
 
+// 消した魚: 古いセーブに残っていても、経験値と売値は残して片づける
+{ const ids = Object.keys(D.REMOVED_FISH), s = C.newState(), x = { id: 'gogi', size: 20, coins: 70 }, aji = { id: 'aji', size: 20, coins: 30 };
+  assert(ids.length === 17 && !D.FISH.some(f => ids.includes(f.id)) && ['オヤニラミ', 'ペーシュカショーロ'].every(n => D.FISH.some(f => f.name === n)), '17種だけ消えている');
+  Object.assign(s, { coins: 5, cooler: [x, aji], quests: [{ fish: 'gogi' }, { fish: 'aji' }, { type: 'rarity' }], exam: { fish: 'gogi' }, today: { count: 2, coins: 0, newFish: ['gogi', 'aji'], records: [x] } });
+  s.event = { player: { catches: [x, aji] }, bots: [{ catches: [x] }] }; s.book = { gogi: { count: 2, maxSize: 20 }, aji: { count: 1, maxSize: 20 } };
+  C.dropRemovedFish(s);
+  assert.deepStrictEqual([s.bonusExp, C.anglerRank(s).exp, s.coins, s.cooler, Object.keys(s.book), s.quests.length, s.exam, s.today.newFish, s.today.records, s.event.player.catches, s.event.bots[0].catches],
+    [150, 190, 75, [aji], ['aji'], 2, null, ['aji'], [], [aji], []], '消した魚の片づけ'); }
+
 // ---- 明朝体フォント: ソースの文字がすべて同梱フォント（必要な文字だけに絞ったもの）に入っている ----
 // 落ちたら文字を足したということ → python3 tools/subset-font.py を実行し直す
 { const fs = require('fs'), path = require('path');

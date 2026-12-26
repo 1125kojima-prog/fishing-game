@@ -205,6 +205,15 @@
   const RANK_STEP = 5;   // 世界ランク1つにつき、釣り人ランクが5上がれる
   const RANK_EXP = { common: 10, uncommon: 25, rare: 60, epic: 120, legendary: 250 }, RANK_MAX = 60;
   const rankNeed = r => 100 + (r - 1) * 40;   // ランク r → r+1 に必要な経験値
+  // 古いセーブに残っている、消した魚をのぞく。経験値は残し、クーラーの魚は売値ぶんのコインにする
+  function dropRemovedFish(s) {
+    const gone = id => id in D.REMOVED_FISH, keep = x => !gone(x.id);
+    for (const id of Object.keys(s.book).filter(gone)) { s.bonusExp = (s.bonusExp || 0) + 30 + (s.book[id].count || 0) * RANK_EXP[D.REMOVED_FISH[id]]; delete s.book[id]; }
+    s.cooler.forEach(x => { if (gone(x.id)) s.coins += x.coins; }); s.cooler = s.cooler.filter(keep);
+    if (s.today) { s.today.newFish = (s.today.newFish || []).filter(id => !gone(id)); s.today.records = (s.today.records || []).filter(keep); }
+    s.quests = (s.quests || []).filter(q => !gone(q.fish)); if (s.exam && gone(s.exam.fish)) s.exam = null;   // 試験は受け直せる
+    if (s.event) [s.event.player, ...s.event.bots].forEach(x => { x.catches = x.catches.filter(keep); });
+  }
   function anglerRank(state) {
     let exp = state.bonusExp || 0, caught = 0, kinds = 0;
     for (const id in state.book) { const f = byId(D.FISH, id); if (!f) continue; const n = state.book[id].count || 0; caught += n; kinds++; exp += 30 + n * (RANK_EXP[f.rarity] || 10); }
@@ -215,6 +224,6 @@
   }
 
   root.GameCore = { nushiHere, nushiFish, JIAI, SHOAL, jiaiTick, startJiai, inJiai, forecast, rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
-    BOAT_PRICE, buyBoat, KAYAK_PRICE, buyKayak,BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
+    dropRemovedFish, BOAT_PRICE, buyBoat, KAYAK_PRICE, buyKayak,BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);
