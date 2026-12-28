@@ -43,6 +43,7 @@ Three.js（`js/vendor/three.min.js`）。座標: 1タイル(32px)=3Dの1ユニ�
 | 要素 | 内容 |
 |---|---|
 | `#world`（canvas） | 3D描画（WebGL）。WebGLが使えないときは `render.js` の2D描画に切り替わる |
+| `#loading` | ロード画面。最初の1枚が描けたら `done` で消える。読み込みに失敗したら `failed` で「もう一度」ボタン |
 | `#minimap` / `#map-canvas` / `#map-tabs` / `#wp-list` | ミニマップ／地図（エリアのタブ・ワープポイント一覧）。地図を閉じるのは右上の大きな **×**（`#btn-map-close`） |
 | `#hud` | エリア名・日付時刻・天気・コイン・クーラー・図鑑数・メニュー |
 | `#event-hud` | 釣り大会中の順位・残り時間 |

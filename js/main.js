@@ -212,6 +212,7 @@ GameFont.ready(function () {
     app.tickShake(dt);
     try { if (use3d) R3.render(game, state, (now - t0) / 1000, dt); else R.draw(ctx, cv.width, cv.height, devicePixelRatio || 1, game, state, (now - t0) / 1000); }
     catch (e) { if (!frame.err) { frame.err = true; console.error(e); document.title = 'ERR ' + e.message; } }
+    $('loading').classList.add('done');   // 最初の1枚が描けたらロード画面を消す
     miniT -= dt; if (miniT <= 0) { app.drawMinimap(); miniT = 0.1; }
     app.drawMapIfOpen();
     requestAnimationFrame(frame);
