@@ -1,7 +1,8 @@
 # assets/models/*.blend をゲーム用の js/models.js にする。
 # 使い方: blender -b --factory-startup -P tools/blender_export.py
+# 一部だけ更新: 末尾に -- boats のように .blend の名前を付ける（ほかのモデルは今の js/models.js のまま）
 # 形は色ごとにまとめる。文字はメッシュにせず、位置と内容だけ出す（ゲーム側が同じ明朝体で描く）。
-import bpy, os, json, base64
+import bpy, os, sys, json, base64
 from array import array
 from mathutils import Matrix, Vector
 
@@ -10,9 +11,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 C = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))  # Blender (x,y,z) → three.js (x,z,-y)
 b64 = lambda t, v: base64.b64encode(array(t, v).tobytes()).decode()
 rnd = lambda v: [round(x, 3) for x in v]
-models = {}
+OUT = os.path.join(ROOT, 'js', 'models.js')
+only = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+models = json.loads(open(OUT, encoding='utf-8').read().split('root.GameModels = ', 1)[1].split(';\n', 1)[0]) if only else {}
 
-for name in ('hotels', 'tackle_shop', 'lighthouse', 'boats', 'trees'):
+for name in only or ('hotels', 'tackle_shop', 'lighthouse', 'boats', 'trees'):
     bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, 'assets', 'models', name + '.blend'))
     lines = {}
     for o in bpy.data.objects:
@@ -58,7 +61,7 @@ for name in ('hotels', 'tackle_shop', 'lighthouse', 'boats', 'trees'):
                                        for (c, g, l), (vs, ix) in parts.items()], 'labels': labels}
         print('MODEL', root.name, sum(len(ix) for _, ix in parts.values()) // 3, 'tris')
 
-with open(os.path.join(ROOT, 'js', 'models.js'), 'w', encoding='utf-8', newline='\n') as f:
+with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
     f.write('// tools/blender_export.py が作る。手で直さない（形は tools/blender_*.py で直す）。\n')
     f.write('(function (root) { root.GameModels = %s;\n  if (typeof module !== "undefined") module.exports = root.GameModels; })(typeof window !== "undefined" ? window : globalThis);\n'
             % json.dumps(models, ensure_ascii=False, separators=(',', ':')))

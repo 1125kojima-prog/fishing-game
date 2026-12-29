@@ -86,6 +86,8 @@ let evs = 0; for (let t = 0; t < 600; t += 0.5) { const e = C.tick(sc, 0.5); if 
 assert(C.isNight(sc) && sc.clock >= 19 && sc.clock < 19.1);
 C.sleep(sc); assert(sc.day === 2 && sc.time === 'morning' && sc.clock === 6);
 assert(C.slotOf(23) === 'night' && C.slotOf(2) === 'night' && C.slotOf(12) === 'noon');
+// 外周の木を間引いても、地図の外へは出られない
+for (const id of W.order) { const A = W.areas[id], w = A.W * 32, h = A.H * 32; for (const m of ['foot', 'boat']) { for (let x = 0; x <= w; x += 16) assert(!A.canStand(x, 0, m) && !A.canStand(x, h, m), id + ' 上下の端'); for (let y = 0; y <= h; y += 16) assert(!A.canStand(0, y, m) && !A.canStand(w, y, m), id + ' 左右の端'); } }
 for (const id of W.order) { const A = W.areas[id]; assert(!A.canStand((A.hotel.c + 0.5) * 32, (A.hotel.r + 0.5) * 32, 'foot'), id + ' hotel is solid'); assert(!A.canStand((A.bulletin.c + 0.5) * 32, (A.bulletin.r + 0.5) * 32, 'foot'), id + ' board is solid'); assert(A.canStand(A.home.x, A.home.y, 'foot'), id + ' home'); assert(!A.canStand((A.shop.c + 0.5) * 32, (A.shop.r + 0.5) * 32, 'foot') && A.canStand(A.shopDoor.x, A.shopDoor.y, 'foot') && A.canStand(A.hotelDoor.x, A.hotelDoor.y, 'foot'), id + ' shop'); }
 // 建物の中: 出入口・家具の前に立てる
 for (const A of Object.values(W.interiors)) { assert(A.canStand(A.spawn.x, A.spawn.y, 'foot'), A.id + ' spawn'); A.spots.forEach(s => assert(A.canStand(s.x, s.y, 'foot') || A.canStand(s.x, s.y - 16, 'foot'), A.id + ' spot ' + s.label)); if (A.counter) assert(A.canStand(A.counter.x, A.counter.y, 'foot')); if (A.shopCounter) assert(A.canStand(A.shopCounter.x, A.shopCounter.y, 'foot')); }
@@ -225,6 +227,9 @@ const PS = D.PRICE_SCALE; assert(PS === 20 && Tn.prizeFor(1) === 1000 * PS && Tn
   assert(h.boatSale && h.boatSale.seller && h.boatSale.boat && h.spots.some(p => p.act === 'boatseller'), '売主と船がいる');
   const sp = h.spots.find(p => p.act === 'boatseller'); assert(h.canStand(sp.x, sp.y), '話しかける場所に立てる');
   assert([h.boatSale.seller, h.boatSale.boat].every(o => Math.hypot(o.x - sp.x, o.y - sp.y) < T * 4), '売主と船が近くにある');
+  { const m = require('./js/models.js'); let half = 0; assert(m.boat_private && m.boat_private_sign, '売り物の船と札のモデルがある');   // 防波堤に横づけ（render3d.js で +0.35）してもめり込まない
+    m.boat_private.parts.forEach(p => { const b = Buffer.from(p[3], 'base64'); for (let i = 0; i < b.length; i += 6) half = Math.max(half, Math.abs(b.readInt16LE(i)) / 1000); });
+    assert(half > 1 && h.boatSale.boat.x / T + 0.35 - half >= 153, '船が防波堤にめり込まない ' + half); }
   assert(h.tileAt(Math.floor(sp.x / T), Math.floor(sp.y / T)) === 'c' && Math.floor(sp.y / T) >= 128, '堤防（防波堤）の端にある');
   s.coins = C.BOAT_PRICE - 1; assert(!C.buyBoat(s) && !s.ownedBoat, '足りないと買えない'); s.coins = C.BOAT_PRICE + 5; assert(C.buyBoat(s) && s.ownedBoat && s.coins === 5, '買える'); assert(!C.buyBoat(s) && s.coins === 5, '二度は買えない'); }
 // 北の湖のカヤック（10万コイン）。桟橋の先の横に置いてあり、桟橋の上に売主
