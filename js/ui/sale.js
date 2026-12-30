@@ -31,7 +31,7 @@
     }
     // after: 閉じたあとに呼ぶ（夜の帰宅・ベッドでは、売ってから眠る）
     function openSale(after) {
-      const r = C.sellAll(app.state); app.save(); app.renderHud();
+      const r = C.sellAll(app.state); if (r.items.length) C.guideDone(app.state, 2); app.save(); app.renderHud();
       sale = { items: r.items, total: r.total, i: 0, after, busy: false, done: false, ff: false, timer: 0 };
       $('sell-stage').innerHTML = ''; $('sell-stage').classList.remove('fast'); subBtns(); $('sell-overlay').hidden = false;
       if (r.items.length) showFish(0); else showSummary();
