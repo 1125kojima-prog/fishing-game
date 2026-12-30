@@ -85,8 +85,8 @@
       $('btn-bulletin').textContent = state.ad ? '掲示板（新着！）' : '掲示板';
       $('meters').hidden = fs.phase !== 'fight'; $('arch').hidden = fs.phase !== 'fight'; if (fs.phase !== 'fight') { gs.last = 0; $('danger-edge').hidden = true; }
       if (fs.phase === 'fight') { drawArch(fs.tension); $('bar-dist').style.width = Math.max(0, 100 - (fs.fishDist / fs.maxDist) * 100) + '%'; }
-      if (fishing) { if (fs.msg || msgTimer <= 0) say(fs.msg + (C.isNight(state) ? '　🌙 夜：終わったらホテルへ' : ''), 1); }   // 釣りの文が空のあいだは、時合いなどのニュースを消さない
-      else if (msgTimer <= 0) $('message').textContent = '';
+      if (fishing) { if (fs.msg || msgTimer <= 0) say((fs.msg || (state.guide === 1 && fs.phase === 'retrieve' ? C.GUIDE[1] : '')) + (C.isNight(state) ? '　🌙 夜：終わったらホテルへ' : ''), 1); }   // 釣りの文が空のあいだは、時合いなどのニュースを消さない
+      else if (msgTimer <= 0) $('message').textContent = C.GUIDE[state.guide] || '';   // 知らせがないあいだは、はじめの案内
       game.aim = null;
       if (!fishing) { const tg = game.area.findCastTarget(game.x, game.y, app.aimDir(), 3 + C.rodOf(state).power, game.big); if (tg) game.aim = tg; }
     }

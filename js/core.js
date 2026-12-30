@@ -19,6 +19,7 @@
       clock: 6, day: 1, waypoints: ['sand_gate', 'stream_gate', 'biglake_gate', 'amazon_gate', 'rocks_gate', 'harbor_gate', 'tropical_gate'], // clock = ゲーム内の時刻(時)。1日=現実の10分
       fpv: false,   // 一人称視点（false は三人称。画面右上のボタンで切りかえ）
       tipSeen: false,   // はじめの案内を出したか（初回だけ出す。古いセーブは出さない）
+      guide: 0,   // はじめの案内（なげる→釣る→売る→買う）の何番目か。GUIDE.length で終わり
       pos: null,   // 最後にいた場所 { area, x, y }（再読み込みで続きから。main.js の save() が入れる）
       ad: null,    // ホテルの掲示板の広告 { type:'bigboat' } / { type:'tourney', kind:'size'|'count', area }
       entry: null, // 釣り大会の参加登録 { kind, area, day }（開催日の朝に始まる）
@@ -37,6 +38,13 @@
    // 今日の依頼（js/quest.js）／依頼でもらった経験値
     };
   }
+
+  // はじめの案内: 1つずつ、できるまで出す（釣り中に出すのは「釣る」だけ。hud.js）
+  const GUIDE = ['水辺へ行って「なげる」をおそう',
+    'まわして誘い、ウキがぐっと沈んだら（ルアーは竿が大きくしなったら）「あわせる！」',
+    'ホテルに入って、フロントで魚を売ろう',
+    '釣具屋に入って、奥のレジで道具や餌を買ってみよう'];
+  const guideDone = (s, step) => { s.guide = Math.max(s.guide, step + 1); };   // 先の段をやったら、手前は飛ばす
 
   const rodOf = s => byId(D.RODS, s.rod);
   const reelOf = s => byId(D.REELS, s.reel) || D.REELS[0];
@@ -214,7 +222,7 @@
     return { rank, exp, cur: Math.min(exp - base, rankNeed(rank)), next: rank >= RANK_MAX ? 0 : rankNeed(rank), caught, kinds, max: RANK_MAX, waiting, world: Math.max(1, state.worldRank || 1), cap };
   }
 
-  root.GameCore = { nushiHere, nushiFish, JIAI, SHOAL, jiaiTick, startJiai, inJiai, forecast, rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
+  root.GameCore = { GUIDE, guideDone, nushiHere, nushiFish, JIAI, SHOAL, jiaiTick, startJiai, inJiai, forecast, rankReq, anglerRank, buyCloth, wear, BIKE_PRICE, buyBike, newState, rodOf, reelOf, locOf, canFish, fishWeights, rollFish, rollSize,
     BOAT_PRICE, buyBoat, KAYAK_PRICE, buyKayak,BAIT_MAX, BAIT_PACK, finiteBait, baitLeft, baitUsable, baitPrice, buyBait, useBait, fixBait, AREA_RANK, areaRank, areaUnlocked, hitZoneWidth, sellPrice, recordCatch, sellAll, buy, advance, tick, rollAd, BIGBOAT_FEE, TOURNEY_AREAS, isNight, sleep, slotOf, clockText, DAY_SECONDS, progress, byId };
   if (typeof module !== 'undefined') module.exports = root.GameCore;
 })(typeof window !== 'undefined' ? window : globalThis);
